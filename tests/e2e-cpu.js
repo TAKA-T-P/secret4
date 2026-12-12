@@ -192,7 +192,7 @@ function layoutChecks(r, cfg, label) {
 
 /** 対戦設定を行って開始する */
 async function setup(page, cfg, label) {
-  await page.locator('.title-btn').nth(cfg.mode === 'cpu' ? 1 : 0).click();
+  await page.locator('.title-btn[data-menu="' + cfg.mode + '"]').click();
   await page.waitForSelector('#screen-setup.is-active');
   check((await page.locator('#setup-title').textContent()) === (cfg.mode === 'cpu' ? 'CPU対戦 設定' : '対戦設定'), label + 'setup title');
   await page.locator(`.seg-count[data-count="${cfg.n}"]`).click();
@@ -477,12 +477,12 @@ async function finishAndResult(page, cfg, label, vp, skipped) {
     await page.goto(URL);
     await page.evaluate(fast);
     // 設定：CPUの速さ
-    await page.locator('.title-btn').nth(3).click();
+    await page.locator('.title-btn[data-menu="settings"]').click();
     await page.locator('.seg-speed [data-speed="fast"]').click();
     check(await G(page, () => JSON.parse(localStorage.getItem('secret4.settings.v1')).cpuSpeed === 'fast'), label + 'cpu speed saved');
     await page.locator('#settings-back').click();
     // CPU対戦：4人・Lv.5
-    await page.locator('.title-btn').nth(1).click();
+    await page.locator('.title-btn[data-menu="cpu"]').click();
     await page.locator('.seg-count[data-count="4"]').click();
     await page.locator('.player-row[data-player="2"] .lv-btn[data-level="5"]').click();
     await page.locator('#setup-start').click();
@@ -498,7 +498,7 @@ async function finishAndResult(page, cfg, label, vp, skipped) {
     check(await G(page, () => S4.App.game.phase === 'hand_selection' && S4.App.game.publicLog.length === 0 && S4.App.battle === null), label + 'no stale CPU action after restart');
     // みんなで対戦：3人・2PをCPU
     await G(page, () => S4.App.goTitle());
-    await page.locator('.title-btn').nth(0).click();
+    await page.locator('.title-btn[data-menu="versus"]').click();
     await page.locator('.seg-count[data-count="3"]').click();
     await page.locator('.player-row[data-player="1"] .type-btn[data-type="cpu"]').click();
     await page.locator('#setup-start').click();
@@ -509,17 +509,17 @@ async function finishAndResult(page, cfg, label, vp, skipped) {
     check(!JSON.stringify(saved).match(/hand|center|memory/i), label + 'no hands/center/memory saved');
     // 再読み込み後も復元される
     await page.reload();
-    await page.locator('.title-btn').nth(1).click();
+    await page.locator('.title-btn[data-menu="cpu"]').click();
     check(await page.locator('.seg-count[data-count="4"]').evaluate((b) => b.classList.contains('is-selected')), label + 'CPU mode count restored');
     check(await page.locator('.player-row[data-player="2"] .lv-btn[data-level="5"]').evaluate((b) => b.classList.contains('is-selected')), label + 'CPU level restored');
     await page.locator('#setup-back').click();
-    await page.locator('.title-btn').nth(0).click();
+    await page.locator('.title-btn[data-menu="versus"]').click();
     check(await page.locator('.seg-count[data-count="3"]').evaluate((b) => b.classList.contains('is-selected')), label + 'versus count restored');
     check((await page.locator('.player-row.is-cpu').count()) === 1, label + 'versus types restored');
     // 古い保存データ（第2段階）でも読み込める
     await G(page, () => localStorage.setItem('secret4.settings.v1', JSON.stringify({ soundEnabled: true, lastDifficulty: 'basic', lastFirstPlayer: 'random', lastPlayerCount: 4 })));
     await page.reload();
-    await page.locator('.title-btn').nth(1).click();
+    await page.locator('.title-btn[data-menu="cpu"]').click();
     check(await page.locator('.seg-count[data-count="2"]').evaluate((b) => b.classList.contains('is-selected')), label + 'old save → CPU mode defaults');
     check((await page.locator('.lv-btn.is-selected').allTextContents()).every((t) => t === 'Lv.3'), label + 'default level Lv.3');
     check(errors.length === 0, label + 'no console errors: ' + errors.join(' / '));

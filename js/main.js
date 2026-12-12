@@ -3,6 +3,8 @@
  * アプリ全体の画面遷移を管理する。
  *   タイトル → 対戦設定（みんなで対戦／CPU対戦） → (交代画面 → 手札選択) × 人間の人数 → 対戦 → リザルト
  *   CPUの手札は手札選択の前に自動で決定する。人間が1人だけなら交代画面は表示しない。
+ *   名探偵への道（ミッションモード）：S4.MissionMode（mission-ui.js）が画面を進め、
+ *   対戦は startMission() で既存のCPU対戦と同じ仕組みで行う（通常対戦の設定は変更しない）。
  * ========================================================= */
 (function (root) {
   'use strict';
@@ -11,7 +13,7 @@
 
   const App = {
     prefs: null, // 保存される設定
-    mode: 'versus', // 'versus'（みんなで対戦）／'cpu'（CPU対戦）
+    mode: 'versus', // 'versus'（みんなで対戦）／'cpu'（CPU対戦）／'mission'（名探偵への道）
     modeSettings: null, // { versus: {...}, cpu: {...} } モードごとに独立
     settings: null, // 今回のモードの対戦設定（modeSettings のどちらか）
     game: null,
@@ -83,6 +85,10 @@
 
     onTitleMenu: function (id) {
       const self = this;
+      if (id === 'mission') {
+        this.mode = 'mission';
+        return S4.MissionMode.enter(this);
+      }
       if (id === 'versus' || id === 'cpu') return this.goSetup(id);
       if (id === 'howto') {
         UI.renderHowto(function () { self.goTitle(); });
@@ -94,6 +100,7 @@
     goTitle: function () {
       this.endBattle();
       this.game = null;
+      if (S4.StoryUI) S4.StoryUI.stop();
       this.show('title');
     },
 
@@ -176,6 +183,8 @@
 
     /** 同じ設定で手札選択から開始（前回のデータ・CPUの記憶は引き継がない） */
     startMatch: function () {
+      // ミッションモードでは同じステージの新しい挑戦
+      if (this.mode === 'mission') return S4.MissionMode.retry();
       this.endBattle();
       const s = this.settings;
       for (let i = 0; i < 4; i++) s.names[i] = String(s.names[i] || '').trim().slice(0, S4.NAME_MAX_LENGTH);
@@ -184,6 +193,31 @@
       // 実際に使ったレベルを設定に反映（未設定のCPUに既定値が入った場合）
       lineup.forEach(function (p, i) { if (p.type === 'cpu') s.levels[i] = p.level; });
       this.saveSettings();
+      this.createGame(s, lineup);
+      this.handFlow(0);
+    },
+
+    /**
+     * 名探偵への道：ステージの固定設定（人数・ルール・CPUのレベル・先攻）で対戦を作る。
+     * 通常のCPU対戦・みんなで対戦の設定（this.settings／保存データ）は変更しない。
+     */
+    startMission: function (stage) {
+      this.endBattle();
+      this.mode = 'mission';
+      const s = {
+        mode: 'cpu',
+        playerCount: stage.playerCount,
+        difficulty: stage.difficulty,
+        firstPlayer: stage.firstPlayer,
+        names: [S4.MISSION_PLAYER_NAME, '', '', ''],
+        levels: [null].concat(stage.cpuLevels)
+      };
+      this.createGame(s, S4.buildLineup(s));
+      this.handFlow(0);
+    },
+
+    /** 新しい対戦（ゲーム・CPU）を作る。CPUの手札は人間の手札選択より前に決めて確定する */
+    createGame: function (s, lineup) {
       this.game = new S4.Game({
         playerCount: s.playerCount,
         difficulty: s.difficulty,
@@ -197,7 +231,12 @@
       this.driver = Object.keys(cpus).length ? new S4.CpuDriver(this.game, cpus) : null;
       this.humanIds = this.game.players.filter(function (p) { return p.type === 'human'; }).map(function (p) { return p.id; });
       this.solo = this.humanIds.length === 1;
-      this.handFlow(0);
+    },
+
+    /** 手札選択を中断して戻る先（ミッションモードはステージ詳細、それ以外は対戦設定） */
+    backFromHand: function () {
+      if (this.mode === 'mission') return S4.MissionMode.openDetail(S4.MissionMode.stageId);
+      this.goSetup();
     },
 
     /* ---------- 手札選択（人間のみ。CPUの手札は決定済み） ---------- */
@@ -215,9 +254,10 @@
         .filter(function (o) { return o.id !== p.id && o.type === 'human'; })
         .map(function (o) { return o.name; })
         .join('・');
+      const mission = this.mode === 'mission';
       const quit = function () {
-        UI.confirmDialog('手札選択を中断して対戦設定に戻りますか？', rotation, '戻る').then(function (ok) {
-          if (ok) self.goSetup();
+        UI.confirmDialog(mission ? '手札選択を中断してステージ詳細に戻りますか？' : '手札選択を中断して対戦設定に戻りますか？', rotation, '戻る').then(function (ok) {
+          if (ok) self.backFromHand();
         });
       };
       const showHand = function () {
@@ -228,6 +268,7 @@
           rule: game.rule,
           rotation: rotation,
           onQuit: humans.length === 1 ? quit : null,
+          quitLabel: mission ? 'ステージ詳細に戻る' : null,
           onConfirm: function (values) {
             if (self.game !== game) return;
             const r = game.setHand(index, values);
@@ -257,17 +298,23 @@
     beginBattle: function () {
       const game = this.game;
       if (!game.startBattle().ok) return;
+      const mission = this.mode === 'mission' ? S4.MissionMode.stage() : null;
       this.show('battle');
       this.battle = new S4.Battle(this, game, {
         driver: this.driver,
         solo: this.solo,
-        speed: S4.CPU_SPEEDS[this.prefs.cpuSpeed].factor
+        speed: S4.CPU_SPEEDS[this.prefs.cpuSpeed].factor,
+        mission: mission ? { label: 'STAGE ' + S4.Mission.stageLabel(mission.id) } : null
       });
+      // ミッションモード：対戦が始まった時点で挑戦回数を記録する
+      if (mission) S4.MissionMode.onBattleStart(game);
       this.battle.mount();
       this.battle.start();
     },
 
     endBattle: function () {
+      // ミッションモード：人間の脱落で敗北が確定していれば、観戦を打ち切っても敗北として1回だけ記録する
+      if (this.mode === 'mission' && this.game) S4.MissionMode.onLeaveBattle(this.game);
       if (this.battle) {
         this.battle.destroy();
         this.battle = null;
@@ -281,18 +328,43 @@
       if (battle) battle.pause();
       const resume = function () { if (self.battle === battle && battle) battle.resume(); };
       const ph = this.prefHandlers();
+      const mission = this.mode === 'mission';
+      const quitMsg = '今回の挑戦を終了しますか？\nすでに獲得した★やストーリーは失われません。';
       UI.openMenu(rotation, function () { return self.prefs; }, Object.assign(ph, {
         onSpeed: this.driver ? ph.onSpeed : null,
         onSkip: battle && battle.spectating ? function () { battle.skipToResult(); } : null,
         onRestart: function () { self.startMatch(); },
         onTitle: function () { self.goTitle(); },
-        onClose: resume
+        onClose: resume,
+        // ミッションモードの項目
+        onMission: mission ? function () { self.openMissionCheck(rotation, true); } : null,
+        onStageSelect: mission ? function () { S4.MissionMode.openSelect({ focus: S4.MissionMode.stageId }); } : null,
+        confirmText: mission ? { restart: quitMsg, title: quitMsg, stage: quitMsg } : null
       }));
+    },
+
+    /** 対戦中のミッション確認（MENUと同じくCPUの次の操作を止め、閉じたら再開する） */
+    openMissionCheck: function (rotation, fromMenu) {
+      const self = this;
+      const battle = this.battle;
+      if (!battle || this.mode !== 'mission') return;
+      battle.pause();
+      S4.MissionMode.openCheck(this.game, rotation, function () {
+        if (fromMenu) return self.openMenu(rotation);
+        if (self.battle === battle) battle.resume();
+      });
+    },
+
+    /** 決着した瞬間（勝利演出の前）：ミッションモードでは結果を記録する */
+    onGameOver: function (game) {
+      if (this.mode === 'mission' && game === this.game) S4.MissionMode.onGameOver(game);
     },
 
     /** 人間が全員脱落したとき：Promise<'watch'|'skip'|'again'> */
     askSpectate: function () {
       const self = this;
+      // ミッションモード：人間の脱落で敗北が確定した時点で記録する
+      if (this.mode === 'mission' && this.game) S4.MissionMode.onHumansOut(this.game);
       return UI.spectateDialog(0).then(function (v) {
         if (v === 'again') self.startMatch();
         return v;
@@ -301,6 +373,7 @@
 
     showResult: function (game, info) {
       const self = this;
+      if (this.mode === 'mission') return S4.MissionMode.showResult(game, info);
       const solo = this.solo;
       this.endBattle();
       UI.renderResult(game, {

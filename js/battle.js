@@ -53,6 +53,7 @@
       this.driver = opts.driver || null; // CPUがいない対戦では null
       this.solo = !!opts.solo; // 人間が1人
       this.speed = opts.speed || 1; // CPUの待ち時間の倍率
+      this.missionInfo = opts.mission || null; // 名探偵への道：{ label:'STAGE 08' }（ミッション確認ボタンを表示）
       this.cpuToken = 0;
       this.paused = false;
       this._resumeWaiters = [];
@@ -186,6 +187,11 @@
         area.lives,
         area.guard,
         area.pairs,
+        // 名探偵への道：ミッション確認（人間のエリアのMENUの隣）
+        !cpu && this.missionInfo ? h('button', { class: 'mission-btn', type: 'button', 'aria-label': 'ミッション確認', dataset: { action: 'mission', player: p.id } }, [
+          h('span', { class: 'mb-star', 'aria-hidden': 'true', text: '★' }),
+          h('span', { class: 'mb-lbl', text: this.missionInfo.label })
+        ]) : null,
         // MENUは人間のエリアにだけ置く
         cpu ? null : h('button', { class: 'menu-btn', type: 'button', 'aria-label': 'メニュー', dataset: { action: 'menu', player: p.id } }, [
           h('span', { class: 'menu-icon', 'aria-hidden': 'true' }, [h('i'), h('i'), h('i')]),
@@ -983,6 +989,14 @@
       if (!t || !this.board.contains(t)) return;
       S4.Audio.unlock();
       const action = t.dataset.action;
+      if (action === 'mission') {
+        // ミッション確認：MENUと同じ条件で開き、CPUの次の操作はメニューを閉じるまで止まる
+        if (this.skipping || this.game.phase === P.GAME_OVER) return;
+        if (this.locked && !this.spectating) return;
+        S4.Audio.play('tap');
+        if (this.app.openMissionCheck) this.app.openMissionCheck(this._rot(this.game.players[Number(t.dataset.player)]), false);
+        return;
+      }
       if (action === 'menu') {
         if (this.skipping) return;
         // 演出中は開かない（観戦中はいつでも開ける。CPUの次の操作はメニューを閉じるまで止まる）
@@ -1381,6 +1395,8 @@
 
     async _finish() {
       const g = this.game;
+      // 勝敗が確定した時点で通知する（ミッションモードの記録は勝利演出の前に保存する）
+      if (this.app.onGameOver) this.app.onGameOver(g);
       this.lock();
       this.render();
       // BGMをフェードアウトしてから勝敗の効果音
@@ -1455,7 +1471,7 @@
       this.fx.appendChild(overlay);
       if (!defeat && !S4.FxPrefs.isSimple()) {
         const c = { x: this.fx.clientWidth / 2, y: this.fx.clientHeight / 2 };
-        S4.BattleFX.particles(this.fx, c, { kind: perfect ? 'perfect' : 'win', count: perfect ? 22 : 14, dist: 160, ms: 1100, scheduler: this.sch });
+        S4.BattleFX.particles(this.fx, c, { kind: perfect ? 'perfect' : 'win', count: perfect ? 16 : 14, dist: 160, ms: 1100, scheduler: this.sch });
       }
       let delay = T.WIN_BUTTON_DELAY_MS + (perfect ? T.PERFECT_EXTRA_MS : 0);
       if (S4.FxPrefs.isSimple()) delay = Math.round(delay * 0.7);
@@ -1693,6 +1709,7 @@
           return;
         }
         if (g.phase === P.GAME_OVER) {
+          if (self.app.onGameOver) self.app.onGameOver(g);
           self.skipping = false;
           S4.Audio.setSuppressed(false);
           self.fx.innerHTML = '';

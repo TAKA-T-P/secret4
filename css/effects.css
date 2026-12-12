@@ -254,16 +254,18 @@
   background:
     repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.18) 0 3px, transparent 3px 7px),
     linear-gradient(160deg, var(--pc, #4c8dff), var(--pc-2, #1f5fd6));
-  box-shadow: 0 0 10px rgba(214, 168, 255, 0.7);
+  box-shadow: 0 0 5px rgba(214, 168, 255, 0.4);
   animation: wpc-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 .win-perfect-cards .wpc:nth-child(2) { animation-delay: 0.1s; }
 .win-perfect-cards .wpc:nth-child(3) { animation-delay: 0.2s; }
 .win-perfect-cards .wpc:nth-child(4) { animation-delay: 0.3s; }
 @keyframes wpc-in { from { transform: translateY(12px) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
-.win-box.win-perfect { border-color: #d6a8ff; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 70px rgba(199, 155, 255, 0.55), 0 0 100px rgba(242, 201, 76, 0.35); }
+/* PERFECT は色で特別感を出し、光の量は通常の勝利と同程度に抑える */
+.win-box.win-perfect { border-color: #c9a2f0; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 36px rgba(199, 155, 255, 0.3), 0 0 60px rgba(242, 201, 76, 0.12); }
+.win-box.win-perfect .win-crown { filter: drop-shadow(0 0 8px rgba(242, 201, 76, 0.55)); }
 .win-box.win-perfect .win-title { background: linear-gradient(180deg, #fff, var(--gold-3) 30%, #d6a8ff 65%, #9c5cff); -webkit-background-clip: text; background-clip: text; }
-.win-box.win-perfect .win-rays { background: repeating-conic-gradient(from 0deg, rgba(214, 168, 255, 0.2) 0deg 8deg, rgba(242, 201, 76, 0.14) 8deg 14deg, transparent 14deg 24deg); }
+.win-box.win-perfect .win-rays { background: repeating-conic-gradient(from 0deg, rgba(214, 168, 255, 0.1) 0deg 8deg, rgba(242, 201, 76, 0.07) 8deg 14deg, transparent 14deg 24deg); }
 .win-box.win-miracle .win-title { background: linear-gradient(180deg, #fff, #bff3ff 35%, #5ad0ff 70%, #2a8fd6); -webkit-background-clip: text; background-clip: text; }
 .win-box.win-giant .win-title { background: linear-gradient(180deg, #fff, #ffd9a8 35%, #ff9a3c 70%, #d6501f); -webkit-background-clip: text; background-clip: text; }
 .win-box.win-survivor .win-title { background: linear-gradient(180deg, #fff, #c8ffe0 35%, #3ad18a 70%, #139a5f); -webkit-background-clip: text; background-clip: text; }

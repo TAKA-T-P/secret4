@@ -83,12 +83,21 @@
     const menu = $('title-menu');
     menu.innerHTML = '';
     S4.TITLE_MENU.forEach(function (item, i) {
+      const special = item.id === 'mission';
       const b = h('button', {
-        class: 'title-btn' + (item.enabled ? '' : ' is-disabled') + (i === 0 ? ' is-primary' : ''),
+        class: 'title-btn' + (item.enabled ? '' : ' is-disabled') + (special ? ' is-mission' : ''),
         type: 'button',
         disabled: !item.enabled,
-        'aria-disabled': item.enabled ? 'false' : 'true'
-      }, [
+        'aria-disabled': item.enabled ? 'false' : 'true',
+        dataset: { menu: item.id }
+      }, special ? [
+        // 名探偵への道：ゴールドを基調とした特別なボタン
+        h('span', { class: 'tb-num', text: '0' + (i + 1) }),
+        h('span', { class: 'tb-mission-kicker', text: 'MISSION MODE' }),
+        h('span', { class: 'tb-label', text: item.label }),
+        h('span', { class: 'tb-mission-case', text: item.caseTitle }),
+        h('span', { class: 'tb-sub', text: item.sub })
+      ] : [
         h('span', { class: 'tb-num', text: '0' + (i + 1) }),
         h('span', { class: 'tb-label', text: item.label }),
         h('span', { class: 'tb-sub' + (item.enabled ? '' : ' soon'), text: item.sub })
@@ -604,7 +613,7 @@
     }));
     let quit = null;
     if (o.onQuit) {
-      quit = h('button', { class: 'btn btn-text hs-quit', type: 'button', text: '対戦設定に戻る' });
+      quit = h('button', { class: 'btn btn-text hs-quit', type: 'button', text: o.quitLabel || '対戦設定に戻る' });
       quit.addEventListener('click', tap(o.onQuit));
     }
     let done = false;
@@ -836,6 +845,7 @@
   /**
    * 対戦中のメニュー。handlers: onRestart, onTitle, onClose（ゲームに戻る）,
    *   onSkip（観戦中のみ：結果までスキップ）、サウンド・演出の設定（onBgm など。onSpeed はCPUがいる対戦のみ）
+   *   ミッションモードのみ：onMission（ミッション確認）・onStageSelect（ステージ選択に戻る）・confirmText（確認の文言）
    * @param {function():object|object} prefs 最新の設定（関数なら呼んで取得）
    */
   function openMenu(rotation, prefs, handlers) {
@@ -852,23 +862,42 @@
         handlers.onSkip();
       }));
     }
-    const restart = h('button', { class: 'btn btn-ghost menu-item', type: 'button', text: '最初からやり直す' });
+    const ct = handlers.confirmText || {};
+    let mission = null;
+    if (handlers.onMission) {
+      mission = h('button', { class: 'btn btn-ghost menu-item menu-mission', type: 'button', text: 'ミッション確認' });
+      mission.addEventListener('click', tap(function () {
+        closeModal();
+        handlers.onMission();
+      }));
+    }
+    const restart = h('button', { class: 'btn btn-ghost menu-item menu-restart', type: 'button', text: '最初からやり直す' });
     restart.addEventListener('click', tap(function () {
-      confirmDialog('対戦を最初からやり直しますか？\n（手札選択からやり直します）', rotation, 'やり直す').then(function (ok) {
+      confirmDialog(ct.restart || '対戦を最初からやり直しますか？\n（手札選択からやり直します）', rotation, 'やり直す').then(function (ok) {
         if (ok) handlers.onRestart();
         else openMenu(rotation, prefs, handlers);
       });
     }));
-    const title = h('button', { class: 'btn btn-ghost menu-item', type: 'button', text: 'タイトルに戻る' });
+    let stageSel = null;
+    if (handlers.onStageSelect) {
+      stageSel = h('button', { class: 'btn btn-ghost menu-item menu-stage', type: 'button', text: 'ステージ選択に戻る' });
+      stageSel.addEventListener('click', tap(function () {
+        confirmDialog(ct.stage || '対戦を中断してステージ選択に戻りますか？', rotation, '戻る').then(function (ok) {
+          if (ok) handlers.onStageSelect();
+          else openMenu(rotation, prefs, handlers);
+        });
+      }));
+    }
+    const title = h('button', { class: 'btn btn-ghost menu-item menu-title', type: 'button', text: 'タイトルに戻る' });
     title.addEventListener('click', tap(function () {
-      confirmDialog('対戦を中断してタイトルに戻りますか？', rotation, '戻る').then(function (ok) {
+      confirmDialog(ct.title || '対戦を中断してタイトルに戻りますか？', rotation, '戻る').then(function (ok) {
         if (ok) handlers.onTitle();
         else openMenu(rotation, prefs, handlers);
       });
     }));
     const sound = h('button', { class: 'btn btn-ghost menu-item menu-sound', type: 'button', text: 'サウンド・演出設定' });
     sound.addEventListener('click', tap(function () { openSoundMenu(rotation, prefs, handlers); }));
-    openModal([h('h3', { class: 'modal-title', text: 'メニュー' }), h('div', { class: 'menu-list' }, [back, skip, restart, title, sound])], rotation);
+    openModal([h('h3', { class: 'modal-title', text: 'メニュー' }), h('div', { class: 'menu-list' }, [back, mission, skip, restart, stageSel, title, sound])], rotation);
   }
 
   /** 対戦中のメニュー：サウンド・演出設定（同じ向きで表示。閉じるとメニューに戻る） */

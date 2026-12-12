@@ -183,7 +183,7 @@ async function waitInput(page, label) {
 }
 
 async function setup(page, cfg) {
-  await page.locator('.title-btn').nth(cfg.mode === 'cpu' ? 1 : 0).click();
+  await page.locator('.title-btn[data-menu="' + cfg.mode + '"]').click();
   await page.waitForSelector('#screen-setup.is-active');
   await page.locator(`.seg-count[data-count="${cfg.n}"]`).click();
   for (let i = 1; i < cfg.n; i++) {
@@ -504,10 +504,10 @@ async function checkSoundMenu(page, label, vp, shot) {
     const s = await page.evaluate(() => S4.BGM.getState());
     check(s.current === null && s.desired === 'title', label + 'no BGM played from file:// ' + JSON.stringify(s.status));
     if (ac) check(s.status.title === 'failed', label + 'title marked failed (not retried): ' + s.status.title);
-    await page.locator('.title-btn').nth(3).click();
+    await page.locator('.title-btn[data-menu="settings"]').click();
     if (ac) check(/ファイルとして直接開いた場合はBGMを再生できません/.test(await page.locator('#screen-settings').textContent()), label + 'settings shows file:// BGM note');
     await page.locator('#settings-back').click();
-    await page.locator('.title-btn').nth(1).click();
+    await page.locator('.title-btn[data-menu="cpu"]').click();
     await page.waitForSelector('#screen-setup.is-active');
     await page.locator('#setup-start').click();
     await page.waitForSelector('#screen-hand.is-active .hs-card');

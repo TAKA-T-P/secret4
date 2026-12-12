@@ -48,10 +48,31 @@
     attackSelection: 'weighted'
   };
 
-  /** レベル別の設定（第3-D段階の自動対戦の結果をもとに調整した値。README参照） */
+  /**
+   * レベル別の設定。
+   * 1.3.1 で全体を1段階弱くした：各レベルに、1.3.0 の1つ下のレベルの値を使う
+   * （MAX ← 旧Lv.5、Lv.5 ← 旧Lv.4、Lv.4 ← 旧Lv.3、Lv.3 ← 旧Lv.2、Lv.2 ← 旧Lv.1）。
+   * Lv.1 は旧Lv.1 よりさらに弱い新しい値。名前・キャラクターはレベルに対応したまま。
+   * どのレベルも「答えが分かっているのにわざと外す」処理はない。README 14-5・14-12 参照。
+   */
   S4.CPU_PROFILES = {
     1: {
       name: '見習い探偵',
+      centerMemoryLimit: 2,
+      exclusionMemoryLimit: 0,
+      failedGuessMemoryLimit: 0,
+      usePairsInference: false,
+      attackTopK: 0,
+      attackWeightPower: 0.5,
+      preferCertain: false,
+      comboThreshold: 0.25,
+      comboJitter: 0.2,
+      alwaysComboIfCertain: false,
+      handStrategy: 'random',
+      penaltyStrategy: 'random'
+    },
+    2: { // 旧Lv.1
+      name: '新人探偵',
       centerMemoryLimit: 2,
       exclusionMemoryLimit: 0,
       failedGuessMemoryLimit: 0,
@@ -65,8 +86,8 @@
       handStrategy: 'random',
       penaltyStrategy: 'random'
     },
-    2: {
-      name: '新人探偵',
+    3: { // 旧Lv.2
+      name: 'ベテラン探偵',
       centerMemoryLimit: 3,
       exclusionMemoryLimit: 2,
       failedGuessMemoryLimit: 0,
@@ -81,8 +102,8 @@
       handStrategy: 'random',
       penaltyStrategy: 'edges'
     },
-    3: {
-      name: 'ベテラン探偵',
+    4: { // 旧Lv.3
+      name: '敏腕探偵',
       centerMemoryLimit: 4,
       exclusionMemoryLimit: 3,
       failedGuessMemoryLimit: 2,
@@ -92,8 +113,8 @@
       handStrategy: 'random',
       penaltyStrategy: 'guessable'
     },
-    4: {
-      name: '敏腕探偵',
+    5: { // 旧Lv.4
+      name: '名探偵',
       centerMemoryLimit: 6,
       exclusionMemoryLimit: 6,
       failedGuessMemoryLimit: 4,
@@ -103,8 +124,8 @@
       handStrategy: 'avoidEdges',
       penaltyStrategy: 'candidates'
     },
-    5: {
-      name: '名探偵',
+    MAX: { // 旧Lv.5
+      name: 'マスターディテクティブ',
       centerMemoryLimit: Infinity,
       exclusionMemoryLimit: Infinity,
       failedGuessMemoryLimit: Infinity,
@@ -112,24 +133,12 @@
       comboThreshold: 0.70,
       handStrategy: 'styles',
       penaltyStrategy: 'minInfo'
-    },
-    MAX: {
-      name: 'マスターディテクティブ',
-      centerMemoryLimit: Infinity,
-      exclusionMemoryLimit: Infinity,
-      failedGuessMemoryLimit: Infinity,
-      attackTopK: 1,
-      comboThreshold: 0.55,
-      attackSelection: 'strategic',
-      comboStrategy: 'adaptive',
-      handStrategy: 'strategic',
-      penaltyStrategy: 'strategic',
-      flipStrategy: 'strategic'
     }
   };
 
   /**
-   * Lv.MAX の戦況判断に使う重み。
+   * 戦況判断（attackSelection / comboStrategy / flipStrategy / handStrategy / penaltyStrategy が 'strategic'・'adaptive'）の重み。
+   * 1.3.0 の Lv.MAX が使っていた。1.3.1 ではどのレベルも使っていない（将来の強いレベル用に残している）。
    *   comboTable[自分の残り枚数] = [相手の残り2枚以上, 最後の1人の相手が残り1枚]
    */
   S4.CPU_MAX_TUNING = {

@@ -150,7 +150,7 @@ test('記憶容量：各レベルの上限を超えない（Lv.5 / MAX は無制
 });
 
 test('同じカードを再度見ると記憶が新しくなる（忘れにくくなる）', function () {
-  const mem = new S4.CpuMemory(0, S4.cpuProfile('3')); // center 4
+  const mem = new S4.CpuMemory(0, S4.cpuProfile('4')); // center 4（1.3.1 で Lv.4 が中央4枚）
   mem.observe([flipEvent(0, 'heart', 1), flipEvent(1, 'heart', 2), flipEvent(2, 'heart', 3), flipEvent(3, 'heart', 4)], {});
   const log = [flipEvent(0, 'heart', 1), flipEvent(1, 'heart', 2), flipEvent(2, 'heart', 3), flipEvent(3, 'heart', 4), flipEvent(0, 'heart', 1, 2), flipEvent(5, 'heart', 6, 3)];
   mem.observe(log, {});

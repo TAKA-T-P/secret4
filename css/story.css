@@ -1,0 +1,112 @@
+/* =========================================================
+ * SECRET 4 - story.css（第5段階）
+ * ノベルゲーム風のストーリー画面。
+ *   背景画像（16:9）は縦横比を変えずに表示する：横長の画面では cover、縦長の画面では
+ *   画像全体（contain）を上寄せで見せ、余白はぼかした同じ画像で埋める（主要な部分を切り取りすぎない）。
+ *   画像の上に薄いグラデーションを重ね、明るい背景でも文章が読めるようにする。
+ *   画像が無い・読み込めない場合はダークネイビーとゴールドのグラデーション背景。
+ * ========================================================= */
+
+.story-screen { background: var(--navy-950); }
+.st-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+/* 背景 */
+.st-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+.st-bg-img, .st-bg-blur { position: absolute; inset: 0; background-repeat: no-repeat; background-position: center; background-size: cover; }
+.st-bg-blur { filter: blur(18px) brightness(0.55); transform: scale(1.12); }
+.st-bg-shade {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(5, 10, 28, 0.55) 0%, rgba(5, 10, 28, 0.05) 22%, rgba(5, 10, 28, 0.05) 52%, rgba(5, 10, 28, 0.78) 100%);
+}
+.st-bg.no-image .st-bg-img, .st-bg.no-image .st-bg-blur { display: none; }
+.st-bg.no-image {
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(242, 201, 76, 0.22), transparent 55%),
+    radial-gradient(ellipse at 15% 85%, rgba(76, 141, 255, 0.2), transparent 50%),
+    repeating-linear-gradient(45deg, rgba(242, 201, 76, 0.05) 0 2px, transparent 2px 22px),
+    linear-gradient(170deg, var(--navy-700), var(--navy-950));
+}
+/* 縦長の画面：画像全体を上寄せで表示 */
+@media (max-aspect-ratio: 1/1) {
+  .st-bg-img { background-size: contain; background-position: center 18%; }
+}
+
+/* 上部：章・ステージ・タイトル・スキップ */
+.st-top {
+  position: relative; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+  padding: calc(8px + var(--safe-t)) calc(12px + var(--safe-r)) 0 calc(12px + var(--safe-l));
+}
+.st-head { display: flex; flex-direction: column; gap: 0; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); }
+.st-chapter { font-size: 12px; font-weight: 800; color: var(--gold-3); }
+.st-label { font-family: var(--font-display); font-weight: 900; font-size: 13px; color: var(--gold); letter-spacing: 0.12em; }
+.st-title { font-size: 18px; font-weight: 900; color: #fff; }
+.st-skip { color: #fff; background: rgba(5, 10, 28, 0.55); border: 1px solid rgba(255, 255, 255, 0.25); min-height: 40px; font-size: 14px; }
+
+/* 中央：アイテム獲得・4つの秘宝・認定などの特別表示 */
+.st-stage { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px 12px; overflow: hidden; }
+.st-special { display: flex; flex-direction: column; align-items: center; gap: 10px; max-height: 100%; }
+.st-special.pop-in { animation: st-pop 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+@keyframes st-pop { from { transform: scale(0.7); opacity: 0; } to { transform: none; opacity: 1; } }
+.sp-kicker { font-family: var(--font-display); font-weight: 900; font-size: 20px; color: #fff1b8; text-shadow: 0 0 14px rgba(242, 201, 76, 0.8), 0 2px 6px rgba(0, 0, 0, 0.8); letter-spacing: 0.08em; }
+.st-item-get .item-card { width: min(320px, 80vw); }
+.tr-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: min(620px, 94vw); }
+.tr-card { padding: 8px 10px; border-radius: 14px; border: 1px solid var(--pc); background: linear-gradient(160deg, var(--pc-soft), rgba(5, 10, 28, 0.85)); box-shadow: 0 0 14px var(--pc-soft); }
+.tr-mark { font-size: 28px; color: var(--pc); line-height: 1; }
+.tr-name { display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
+.tr-name b { color: #fff; }
+.tr-name span { font-size: 12px; font-weight: 800; color: var(--gold-3); }
+.tr-text { font-size: 12px; color: var(--text); }
+.st-cert { padding: 16px 26px; border-radius: 20px; border: 2px solid #ffe17a; background: radial-gradient(circle at 50% 20%, rgba(242, 201, 76, 0.35), transparent 60%), rgba(8, 16, 41, 0.88); box-shadow: 0 0 40px rgba(242, 201, 76, 0.45); text-align: center; }
+.cert-icon { font-size: 48px; line-height: 1; }
+.cert-title { font-family: var(--font-display); font-weight: 900; font-size: clamp(26px, 6vmin, 44px); background: linear-gradient(180deg, #fff, #fff1b8 35%, var(--gold) 70%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cert-sub { font-weight: 900; font-size: 18px; color: #fff1b8; }
+.cert-lines p { margin: 4px 0 0; }
+
+/* 下部：テキストボックス（ダークネイビーの半透明＋ゴールドの細い枠線） */
+.st-bottom { position: relative; z-index: 2; padding: 0 calc(12px + var(--safe-r)) calc(10px + var(--safe-b)) calc(12px + var(--safe-l)); width: min(980px, 100%); margin: 0 auto; }
+.st-box {
+  position: relative; min-height: 128px; padding: 14px 18px 22px; border-radius: 16px; cursor: pointer;
+  border: 1px solid rgba(242, 201, 76, 0.75);
+  background: rgba(8, 16, 41, 0.84);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(242, 201, 76, 0.12);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+}
+.st-box:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.st-speaker {
+  position: absolute; left: 14px; top: -18px; display: flex; align-items: center; gap: 6px;
+  padding: 3px 12px 3px 4px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--char, #f2c94c) 80%, #fff);
+  background: color-mix(in srgb, var(--char, #f2c94c) 45%, #0b1530);
+  font-weight: 900; color: #fff;
+}
+@supports not (background: color-mix(in srgb, red 50%, blue)) { .st-speaker { background: var(--navy-600); border-color: var(--gold); } }
+.st-avatar { font-size: 20px; width: 32px; height: 32px; }
+.st-text { white-space: pre-line; font-size: clamp(16px, 2.4vmin + 6px, 21px); line-height: 1.8; color: #fff; min-height: 3.6em; }
+.st-box:not(.is-narration) .st-text { padding-top: 6px; }
+.st-box.is-letter .st-text { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; color: #fff1b8; font-weight: 700; }
+.st-more { position: absolute; right: 14px; bottom: 6px; color: var(--gold); font-size: 14px; opacity: 0; }
+.st-more.is-ready { opacity: 1; animation: st-more 0.9s ease-in-out infinite alternate; }
+@keyframes st-more { to { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .st-more.is-ready { animation: none; } .st-special.pop-in { animation: none; } }
+.st-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.st-nav .btn { min-width: 110px; }
+.st-prev { background: rgba(5, 10, 28, 0.6); }
+.st-page { font-family: var(--font-display); font-size: 13px; color: var(--silver); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+
+/* 低い画面（スマートフォン横向き）：詰めて表示 */
+@media (max-height: 460px) {
+  .st-title { font-size: 15px; }
+  .st-box { min-height: 92px; padding: 10px 14px 16px; }
+  .st-text { font-size: 15px; line-height: 1.6; min-height: 3.2em; }
+  .st-nav { margin-top: 4px; }
+  .st-nav .btn { min-height: 38px; padding: 4px 12px; }
+  .cert-icon { font-size: 32px; }
+  .st-cert { padding: 8px 16px; }
+  .tr-grid { gap: 4px; }
+  .tr-card { padding: 4px 8px; }
+  .tr-text { display: none; }
+  .st-item-get .item-card { padding: 8px 10px; }
+  .st-item-get .item-card .ic-mark { font-size: 28px; }
+  .st-item-get .item-card .ic-text { font-size: 14px; }
+}

@@ -205,13 +205,13 @@ async function run() {
     await page.goto(URL);
     await page.waitForSelector('#screen-title.is-active .title-btn');
     await shot(page, vp, '01-title');
-    check(!(await page.locator('.title-btn').nth(1).isDisabled()), 'CPU battle enabled (stage 3)');
+    check(!(await page.locator('.title-btn[data-menu="cpu"]').isDisabled()), 'CPU battle enabled (stage 3)');
 
     // あそびかた
-    await page.locator('.title-btn').nth(2).click();
+    await page.locator('.title-btn[data-menu="howto"]').click();
     await page.waitForSelector('#screen-howto.is-active');
     const howtoTotal = await page.evaluate(() => S4.HOWTO_SLIDES.length);
-    check(howtoTotal === 20, 'howto has 20 slides (10 + 5 for 3-4 players + 5 for CPU)');
+    check(howtoTotal === 24, 'howto has 24 slides (10 + 5 for 3-4 players + 5 for CPU + 4 for mission mode)');
     check((await page.locator('#howto-page').textContent()) === '1 / ' + howtoTotal, 'howto page 1/N');
     for (let i = 0; i < 4; i++) await page.locator('#howto-next').click();
     check((await page.locator('#howto-page').textContent()) === '5 / ' + howtoTotal, 'howto next');
@@ -224,14 +224,14 @@ async function run() {
     await page.waitForSelector('#screen-title.is-active');
 
     // 設定（効果音OFFを保存）
-    await page.locator('.title-btn').nth(3).click();
+    await page.locator('.title-btn[data-menu="settings"]').click();
     await page.locator('.toggle[data-setting="se"]').click();
     check(await page.evaluate(() => JSON.parse(localStorage.getItem('secret4.settings.v1')).seEnabled === false), 'sound off saved');
     await page.locator('.toggle[data-setting="se"]').click();
     await page.locator('#settings-back').click();
 
     // 対戦設定
-    await page.locator('.title-btn').nth(0).click();
+    await page.locator('.title-btn[data-menu="versus"]').click();
     await page.waitForSelector('#screen-setup.is-active');
     check(await page.locator('.seg-count[data-count="2"]').evaluate((b) => b.classList.contains('is-selected')), '2 players selected by default');
     check((await page.locator('.name-input').count()) === 2, '2 name inputs for 2 players');
@@ -427,7 +427,7 @@ async function run() {
     await page.waitForSelector('#screen-title.is-active');
 
     // 対戦途中のメニュー：やり直し・タイトル（キャンセル→実行）
-    await page.locator('.title-btn').nth(0).click();
+    await page.locator('.title-btn[data-menu="versus"]').click();
     await page.locator('#setup-start').click();
     await page.evaluate(fast);
     await chooseHand(page, [1, 2, 3, 4], vp, null);

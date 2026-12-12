@@ -263,7 +263,7 @@ async function runConfig(browser, vp, cfg) {
   const shot = async (name) => { if (shotBase) await page.screenshot({ path: shotBase + '-' + name + '.png' }); };
 
   // ---- 対戦設定
-  await page.locator('.title-btn').nth(0).click();
+  await page.locator('.title-btn[data-menu="versus"]').click();
   await page.waitForSelector('#screen-setup.is-active');
   await page.locator(`.seg-count[data-count="${cfg.n}"]`).click();
   check((await page.locator('.name-input').count()) === cfg.n, label + ' name inputs = ' + cfg.n);

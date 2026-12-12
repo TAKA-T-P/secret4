@@ -10,7 +10,7 @@
     name: 'シークレット4（フォー）',
     nameEn: 'SECRET 4',
     catchCopy: '記憶×推理×駆け引き ― 相手の秘密を見破れ！',
-    version: '1.3.0'
+    version: '1.4.0'
   };
 
   /** 手札の枚数 */
@@ -139,8 +139,9 @@
 
   /** タイトルメニュー。将来の項目は enabled:false で追加していく。 */
   S4.TITLE_MENU = [
-    { id: 'versus', label: 'みんなで対戦', sub: '1台の端末で2～4人対戦！ CPUも参加できる！', enabled: true },
+    { id: 'mission', label: '名探偵への道', caseTitle: '消えた4つの秘宝', sub: '「推理バトルに勝利し、事件の真相を解き明かせ！」', enabled: true },
     { id: 'cpu', label: 'CPU対戦', sub: '1人でCPUに挑戦！ 記憶力と推理力を試そう！', enabled: true },
+    { id: 'versus', label: 'みんなで対戦', sub: '1台の端末で2～4人対戦！ CPUも参加できる！', enabled: true },
     { id: 'howto', label: 'あそびかた', sub: 'ルールを確認', enabled: true },
     { id: 'settings', label: '設定', sub: 'サウンド・演出など', enabled: true }
   ];

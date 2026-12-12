@@ -42,7 +42,12 @@
       pass: 'setup',
       hand: 'setup',
       battle: 'battle',
-      result: 'result'
+      result: 'result',
+      // 名探偵への道（ストーリー画面の曲は story-data.js の S4.STORY_BGM で指定）
+      mission: 'title',
+      'mission-detail': 'title',
+      casefile: 'title',
+      'mission-result': 'result'
     },
 
     /** BGM切り替え時のクロスフェード時間（ms） */

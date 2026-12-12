@@ -579,18 +579,6 @@
 }
 .win-name { font-family: var(--font-display);
   font-weight: 900; font-size: clamp(20px, 4.4vmin, 34px); color: var(--pc, #fff); text-align: center; }
-.win-perfect {
-  margin-top: 6px;
-  padding: 4px 18px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #ff6a8a, var(--gold), #6ab8ff);
-  color: #1a0f00;
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-size: clamp(18px, 4vmin, 28px);
-  letter-spacing: 0.06em;
-  animation: perfect-shine 1.2s ease-in-out infinite alternate;
-}
 .win-perfect-sub { font-size: 14px; font-weight: 800; color: var(--gold-3); }
 .win-btn { margin-top: 12px; }
 
