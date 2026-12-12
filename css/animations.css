@@ -182,3 +182,7 @@
   100% { box-shadow: 0 0 0 0 rgba(255, 90, 110, 0); }
 }
 .pa.elim-flash { animation: elim-flash 1s ease-out; }
+
+/* ---------- CPU ---------- */
+@keyframes cpu-dot { 0%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
+@keyframes cpu-pick { from { transform: translateY(0); } to { transform: translateY(-4px) scale(1.04); } }

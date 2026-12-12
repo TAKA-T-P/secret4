@@ -916,3 +916,72 @@ button {
 .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .menu-list { display: flex; flex-direction: column; gap: 10px; }
 .menu-item { width: 100%; min-height: 52px; }
+
+/* =========================================================
+ * CPU対戦（対戦設定・設定・リザルト・観戦の選択）
+ * ========================================================= */
+.seg-counts .seg-btn .seg-main { display: block; }
+.seg-counts .seg-btn .seg-note { display: block; font-family: var(--font-body, inherit); font-size: 12px; font-weight: 800; color: var(--text-dim); }
+.seg-counts .seg-btn.is-selected .seg-note { color: var(--gold-3); }
+
+.player-row { flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; border-radius: 14px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(200, 208, 228, 0.1); }
+.player-row .pr-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.player-row .pr-main .name-input { flex: 1 1 140px; }
+.seg-type { flex: 0 0 auto; flex-wrap: nowrap; gap: 4px; }
+.seg-type .seg-btn { flex: 0 0 auto; min-width: 64px; min-height: 44px; font-size: 15px; }
+.cpu-name { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 18px; font-weight: 900; }
+.cpu-tag, .cpu-badge b {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #7fe3ff;
+  color: #04203a;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+.lv-wrap { display: flex; flex-direction: column; gap: 4px; }
+.seg-level { gap: 4px; flex-wrap: nowrap; }
+.seg-level .seg-btn { flex: 1 1 0; min-width: 0; min-height: 42px; padding: 0 2px; font-family: var(--font-display); font-size: 14px; }
+.lv-name { font-size: 12px; font-weight: 800; color: var(--gold-3); padding-left: 2px; }
+.setup-summary { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: rgba(127, 227, 255, 0.08); border: 1px solid rgba(127, 227, 255, 0.3); font-size: 14px; font-weight: 800; line-height: 1.5; }
+
+.setting-label small { display: block; font-size: 12px; font-weight: 700; color: var(--text-dim); }
+.setting-speed { flex-wrap: wrap; }
+.seg-speed { gap: 6px; flex-wrap: nowrap; }
+.seg-speed .seg-btn { flex: 0 0 auto; min-width: 76px; min-height: 44px; font-size: 15px; }
+.menu-speed { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.menu-speed .seg-speed .seg-btn { flex: 1 1 0; min-width: 0; }
+.menu-speed-lbl { font-size: 13px; font-weight: 800; color: var(--text-dim); text-align: center; }
+
+.cpu-badge { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-size: 12px; font-weight: 900; color: var(--silver); white-space: nowrap; vertical-align: middle; }
+.cpu-badge small { font-size: 11px; color: var(--gold-3); font-weight: 800; }
+.res-winner-cpu { margin-top: 2px; }
+.res-winner-cpu .cpu-badge { font-size: 14px; }
+.res-skipped { margin-top: 6px; font-size: 12px; font-weight: 800; color: var(--text-dim); }
+.rk-name { display: inline-flex; align-items: center; gap: 2px; }
+
+.spectate-box { text-align: center; }
+.spec-elim {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 30px;
+  letter-spacing: 0.08em;
+  margin-bottom: 8px;
+  background: linear-gradient(180deg, #ffe0e5, #ff6a80 60%, #c0203c);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.spec-q { font-weight: 800; color: var(--gold-3); }
+
+/* あそびかた：CPU */
+.illus-cpu-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.illus-cpu { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 10px; background: var(--pc-soft); border: 1px solid var(--pc); font-weight: 900; font-size: 13px; }
+.illus-cpu b { color: var(--pc); }
+.illus-levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.illus-level { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(200, 208, 228, 0.2); }
+.illus-level b { font-family: var(--font-display); color: var(--gold); font-size: 16px; }
+.illus-level span { font-size: 11px; font-weight: 800; color: var(--silver); white-space: nowrap; }
+.illus-choice { display: flex; flex-direction: column; gap: 6px; align-items: center; }

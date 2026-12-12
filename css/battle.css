@@ -885,3 +885,118 @@
 .battle.multi.lay-tall .pa-info .menu-btn { order: 9; flex-shrink: 0; }
 .battle.multi.lay-tall .pa-name,
 .battle.multi.lay-tall .pa-lives { flex-shrink: 1; min-width: 0; overflow: hidden; }
+
+/* =========================================================
+ * CPU対戦
+ *   .battle.solo：人間が1人の対戦。全員0°で表示し、盤面のグリッド・各エリアの並べ方
+ *   （.pa.al-wide／.pa.al-tall）・中央カードのサイズ（--sw／--sh）は battle.js の
+ *   _layoutSolo() が設定する。中央カードは通常のトランプ形式（縦長）。
+ * ========================================================= */
+
+/* 各エリアの並べ方（soloでは .battle に lay-wide／lay-tall を付けず、エリアごとに指定） */
+.battle.solo .pa.al-wide .pa-inner {
+  grid-template-columns: var(--side-col) minmax(0, 1fr) var(--side-col);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+}
+.battle.solo .pa.al-wide .pa-info { grid-column: 1; grid-row: 1; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; align-self: stretch; overflow: hidden; }
+.battle.solo .pa.al-wide .pa-hand { grid-column: 2; grid-row: 1; }
+.battle.solo .pa.al-wide .pa-dock { grid-column: 3; grid-row: 1; padding-top: 30px; }
+.battle.solo .pa.al-wide .pa-pairs { flex: 0 0 auto; flex-wrap: wrap; max-width: 100%; }
+.battle.solo .pa.al-wide .pa-pairs .chips { flex-wrap: wrap; }
+.battle.solo .pa.al-wide .menu-btn { position: absolute; right: 4px; top: 4px; min-height: 30px; }
+.battle.solo .pa.al-wide .menu-lbl { display: none; }
+
+.battle.solo .pa.al-tall .pa-inner {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--ch) 26px 20px;
+  align-content: space-between;
+  row-gap: var(--gap);
+}
+.battle.solo .pa.al-tall .pa-info { gap: 6px; font-size: 12px; overflow: hidden; }
+.battle.solo .pa.al-tall .pa-name { font-size: 13px; flex-shrink: 1; min-width: 0; overflow: hidden; }
+.battle.solo .pa.al-tall .pa-lives { flex-shrink: 1; min-width: 0; overflow: hidden; }
+.battle.solo .pa.al-tall .pa-suit { width: 22px; height: 22px; font-size: 15px; }
+.battle.solo .pa.al-tall .life-pip { font-size: 13px; }
+.battle.solo .pa.al-tall .pa-pairs .lbl { display: none; }
+.battle.solo .pa.al-tall .menu-btn { min-height: 26px; padding: 2px 6px; order: 9; flex-shrink: 0; }
+.battle.solo .pa.al-tall .menu-lbl { display: none; }
+.battle.solo .pa.al-tall .pa-guard { padding: 1px 6px 1px 3px; font-size: 10px; }
+.battle.solo .pa.al-tall .pa-guard .shield { width: 14px; height: 14px; }
+.battle.solo .pa.al-tall .pa-dock { flex-direction: row; overflow: hidden; }
+.battle.solo .pa.al-tall .pa-dock .note,
+.battle.solo .pa.al-tall .pa-dock .guard-note { display: none; }
+
+/* 中央カード：通常のトランプ形式 */
+.battle.solo .center-grid {
+  --cw: var(--sw);
+  --ch: var(--sh);
+  grid-template-columns: repeat(var(--cols), var(--sw));
+  grid-auto-rows: var(--sh);
+}
+.battle.solo .slot { width: var(--sw); height: var(--sh); border-radius: calc(var(--sw) * 0.12); }
+
+/* CPUのエリア */
+.pa-lv {
+  flex: 0 0 auto;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(200, 208, 228, 0.35);
+  color: var(--silver);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.pa-dock.dock-cpu .guide.cpu-thinking {
+  color: var(--gold-3);
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.cpu-thinking .dots i { font-style: normal; animation: cpu-dot 1.2s infinite; opacity: 0.2; }
+.cpu-thinking .dots i:nth-child(2) { animation-delay: 0.2s; }
+.cpu-thinking .dots i:nth-child(3) { animation-delay: 0.4s; }
+.pa-dock .cpu-note { color: var(--text-dim); }
+
+/* CPUがめくるカード・攻撃するカードの強調 */
+.slot.cpu-pick .card-face { box-shadow: 0 0 0 3px #7fe3ff, 0 0 20px rgba(127, 227, 255, 0.85); }
+.slot.cpu-pick { animation: cpu-pick 0.45s ease-in-out infinite alternate; z-index: 3; }
+.hand-card.cpu-aim .card-face { box-shadow: 0 0 0 3px #ff9a3c, 0 0 22px rgba(255, 154, 60, 0.85); }
+
+/* CPUの演出バナー */
+.fx-cpu { border-color: #7fe3ff; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6), 0 0 36px rgba(127, 227, 255, 0.35); }
+.fx-cpu .fx-title { background: linear-gradient(180deg, #ffffff, #bfefff 55%, #6fcff0); -webkit-background-clip: text; background-clip: text; }
+.fx-cpu-declare .fx-title { font-size: clamp(22px, 5vmin, 40px); }
+
+/* 結果までスキップ */
+.skip-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 8, 22, 0.55);
+}
+.skip-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 34px;
+  border-radius: 18px;
+  border: 2px solid var(--gold);
+  background: linear-gradient(170deg, #1c2d63, #081029);
+}
+.skip-box b { font-family: var(--font-display); font-size: 30px; letter-spacing: 0.2em; color: var(--gold); }
+.skip-box span { font-size: 14px; font-weight: 800; color: var(--silver); }
+
+/* CPUの手札は人間の手札より小さくすることがある（--ccw） */
+.battle.solo .pa.is-cpu { --cw: var(--ccw); --ch: var(--cch); --side-col: var(--cside-col); }
+.battle.solo .pa.al-tall .pa-inner { align-content: center; }
+.battle.solo .pa-name-text { flex-shrink: 0; }

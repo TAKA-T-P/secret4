@@ -28,7 +28,7 @@
   class Game {
     /**
      * @param {object} options
-     *   playerCount, difficulty, firstPlayer('random'|index), names[], types[],
+     *   playerCount, difficulty, firstPlayer('random'|index), names[], types[]（'human'|'cpu'）, levels[]（CPUのレベル）,
      *   rng(): 0..1 の乱数関数（テスト用）, now(): 現在時刻ms（テスト用）
      */
     constructor(options) {
@@ -45,6 +45,7 @@
           id: i,
           name: (o.names && o.names[i]) || S4.DEFAULT_SETTINGS.names[i],
           type: (o.types && o.types[i]) || 'human',
+          level: o.levels && o.levels[i],
           suit: S4.SUITS[i],
           seat: seat
         });
@@ -489,6 +490,8 @@
           return {
             id: p.id,
             name: p.name,
+            type: p.type,
+            level: p.level,
             suit: p.suit,
             symbol: p.symbol,
             color: p.color,
@@ -526,6 +529,8 @@
           return {
             id: p.id,
             name: p.name,
+            type: p.type,
+            level: p.level,
             suit: p.suit,
             hand: p.hand.map(function (h) { return h.revealed ? { revealed: true, value: h.value } : { revealed: false }; }),
             capturedPairs: p.capturedPairs.map(function (pair) { return pair.map(cloneCard); }),

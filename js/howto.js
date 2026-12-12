@@ -260,6 +260,85 @@
         'ターンは<b>時計回り</b>に進みます（先攻のプレイヤーから）。',
         '手札を選ぶときは、ほかの人は画面を見ないようにしよう。'
       ]
+    },
+    {
+      title: 'CPUに挑戦！',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          h('div', { class: 'illus-cpu-row' }, [cpuChip('heart', 'CPU 1'), cpuChip('club', 'CPU 2'), cpuChip('diamond', 'CPU 3')]),
+          row([hidden('blue'), hidden('blue'), hidden('blue'), hidden('blue')], 'small'),
+          tag('YOU', 'gold')
+        ]);
+      },
+      text: [
+        'タイトルの<b>「CPU対戦」</b>なら、1人でCPUと対戦できます（CPUは1～3人）。',
+        'CPUの手札は自動で決まります。あなたの手札は画面の下、CPUは上側に表示されます。',
+        'CPUのターン中は操作できません。CPUの動きをよく見て、情報を集めよう！'
+      ]
+    },
+    {
+      title: 'CPUの強さを選ぼう！',
+      illus: function () {
+        return h('div', { class: 'illus illus-levels' }, S4.CPU_LEVELS.map(function (lv) {
+          return h('div', { class: 'illus-level' }, [
+            h('b', { text: lv === 'MAX' ? 'MAX' : 'Lv.' + lv }),
+            h('span', { text: S4.CPU.levelName(lv) })
+          ]);
+        }));
+      },
+      text: [
+        'CPUの強さは<b>Lv.1～Lv.5とMAX</b>の6段階。CPUごとに選べます（最初はLv.3）。',
+        '強いCPUほど中央のカードや攻撃の結果をたくさん覚えていて、推理も上手です。',
+        'まずはLv.1やLv.2から挑戦してみよう！'
+      ]
+    },
+    {
+      title: 'みんなでCPUと対戦！',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          row([seatMap(4, { label: '人間2人＋CPU2人' })], 'seatmaps'),
+          tag('2P～4Pは「人間」「CPU」を選べる', 'gold')
+        ]);
+      },
+      text: [
+        '<b>「みんなで対戦」</b>では、2P～4Pを人間にするかCPUにするかを選べます（1Pは人間）。',
+        '人間が2人以上いるときは、いつものようにタブレットを囲んで遊びます。',
+        'CPUの手札選択や交代画面はありません。CPUのターンは自動で進みます。'
+      ]
+    },
+    {
+      title: 'CPUも情報を集めて推理する！',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          row([card('heart', 3), card('club', 3), hidden('red', 'glow-gold')], 'small'),
+          tag('CPU THINKING...', 'gold')
+        ]);
+      },
+      text: [
+        'CPUが使うのは、<b>あなたと同じように見えている情報だけ</b>です。',
+        'めくられた中央のカード、公開されたカード、攻撃の結果などを覚えて推理します。',
+        '裏向きの手札や、まだ誰も見ていない中央のカードをCPUがのぞき見することはありません。'
+      ]
+    },
+    {
+      title: '観戦・結果スキップ',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          tag('ELIMINATED...', 'red big'),
+          h('div', { class: 'illus-choice' }, [tag('最後まで観戦する', 'gold'), tag('結果までスキップ', ''), tag('もう一度対戦する', '')])
+        ]);
+      },
+      text: [
+        '人間が全員脱落しても、CPUが2人以上残っていれば対戦は続きます。',
+        '<b>最後まで観戦</b>するか、<b>結果までスキップ</b>するかを選べます（観戦中もMENUからスキップできます）。',
+        'スキップしても、勝敗は同じルールで最後まで対戦して決まります。'
+      ]
     }
   ];
+
+  /** CPUの名札（あそびかた用） */
+  function cpuChip(suitKey, name) {
+    const s = S4.getSuit(suitKey);
+    return h('div', { class: 'illus-cpu color-' + s.color }, [h('b', { text: s.symbol }), h('span', { text: name })]);
+  }
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -38,7 +38,7 @@
           <p class="logo-catch">記憶 × 推理 × 駆け引き ― 相手の秘密を見破れ！</p>
         </div>
         <nav id="title-menu" class="title-menu" aria-label="メニュー"></nav>
-        <div class="title-foot">ver 1.1.0 ・ 2～4人対人戦</div>
+        <div class="title-foot">ver 1.2.0 ・ CPU対戦・2～4人対戦</div>
       </div>
     </section>
 
@@ -47,7 +47,7 @@
       <div class="page-wrap">
         <header class="page-head">
           <button id="setup-back" class="btn btn-text back-btn" type="button">‹ もどる</button>
-          <h2>対戦設定</h2>
+          <h2 id="setup-title">対戦設定</h2>
           <span class="head-spacer"></span>
         </header>
         <div class="form">
@@ -65,8 +65,9 @@
             <div id="setup-first" class="seg"></div>
           </div>
           <div class="field">
-            <div class="field-label">プレイヤー名</div>
+            <div id="setup-names-label" class="field-label">プレイヤー</div>
             <div id="setup-names" class="names"></div>
+            <p id="setup-summary" class="setup-summary" aria-live="polite"></p>
           </div>
         </div>
         <div class="page-foot">
@@ -138,6 +139,12 @@
   <script src="js/cards.js"></script>
   <script src="js/player.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/cpu-config.js"></script>
+  <script src="js/cpu-memory.js"></script>
+  <script src="js/cpu-inference.js"></script>
+  <script src="js/cpu-strategy.js"></script>
+  <script src="js/cpu.js"></script>
+  <script src="js/cpu-controller.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/effects.js"></script>

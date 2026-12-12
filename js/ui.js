@@ -100,12 +100,26 @@
 
   /* ---------------- 対戦設定 ---------------- */
 
+  /**
+   * 対戦設定画面。mode = 'versus'（みんなで対戦）／'cpu'（CPU対戦）。
+   * settings: { mode, playerCount, difficulty, firstPlayer, names[4], types[4], levels[4] }
+   *   CPU対戦：1Pが人間、残りがCPU。みんなで対戦：1Pは人間で固定、2P～4Pは人間／CPUを選べる。
+   */
   function renderSetup(settings, handlers) {
     const countBox = $('setup-count');
     const diffBox = $('setup-difficulty');
     const firstBox = $('setup-first');
     const namesBox = $('setup-names');
     const notice = $('setup-notice');
+    const summary = $('setup-summary');
+    const cpuMode = settings.mode === 'cpu';
+    $('setup-title').textContent = cpuMode ? 'CPU対戦 設定' : '対戦設定';
+    $('setup-names-label').textContent = cpuMode ? 'プレイヤーとCPU' : 'プレイヤー';
+    $('screen-setup').dataset.mode = settings.mode;
+
+    function lineup() {
+      return S4.buildLineup(settings);
+    }
 
     function drawCount() {
       countBox.innerHTML = '';
@@ -115,7 +129,9 @@
           type: 'button',
           'aria-pressed': settings.playerCount === n ? 'true' : 'false',
           dataset: { count: n }
-        }, [h('b', { text: String(n) }), '人対戦']);
+        }, cpuMode
+          ? [h('span', { class: 'seg-main' }, [h('b', { text: String(n) }), '人対戦']), h('span', { class: 'seg-note', text: 'CPU ' + (n - 1) + '人' })]
+          : [h('b', { text: String(n) }), '人対戦']);
         b.addEventListener('click', tap(function () {
           settings.playerCount = n;
           // 存在しないプレイヤーが先攻になっていたらランダムに戻す
@@ -129,8 +145,9 @@
     function drawNotice() {
       const app = $('app');
       const small = Math.min(app.clientWidth, app.clientHeight) < 600;
-      notice.hidden = !(settings.playerCount > 2 && small);
-      notice.textContent = '3～4人対戦は画面が広いタブレットでのプレイがおすすめです。';
+      const humans = lineup().filter(function (p) { return p.type === 'human'; }).length;
+      notice.hidden = !(settings.playerCount > 2 && humans > 1 && small);
+      notice.textContent = '3～4人で遊ぶ場合は画面が広いタブレットでのプレイがおすすめです。';
     }
 
     function drawDifficulty() {
@@ -162,8 +179,11 @@
 
     function drawFirst() {
       firstBox.innerHTML = '';
+      const lu = lineup();
       const opts = [{ v: 'random', label: 'ランダム' }];
-      for (let i = 0; i < settings.playerCount; i++) opts.push({ v: i, label: 'PLAYER ' + (i + 1) });
+      for (let i = 0; i < settings.playerCount; i++) {
+        opts.push({ v: i, label: lu[i].type === 'cpu' ? lu[i].name : 'PLAYER ' + (i + 1) });
+      }
       opts.forEach(function (o) {
         const b = h('button', {
           class: 'seg-btn' + (settings.firstPlayer === o.v ? ' is-selected' : ''),
@@ -179,32 +199,108 @@
       });
     }
 
+    function levelSeg(i) {
+      const box = h('div', { class: 'seg seg-level', role: 'group', 'aria-label': 'CPUの強さ' });
+      const name = h('span', { class: 'lv-name' });
+      function draw() {
+        box.innerHTML = '';
+        const cur = settings.levels[i];
+        S4.CPU_LEVELS.forEach(function (lv) {
+          const b = h('button', {
+            class: 'seg-btn lv-btn' + (cur === lv ? ' is-selected' : ''),
+            type: 'button',
+            text: lv === 'MAX' ? 'MAX' : 'Lv.' + lv,
+            'aria-pressed': cur === lv ? 'true' : 'false',
+            dataset: { level: lv }
+          });
+          b.addEventListener('click', tap(function () {
+            settings.levels[i] = lv;
+            settings.lastLevel = lv;
+            draw();
+            drawSummary();
+          }));
+          box.appendChild(b);
+        });
+        name.textContent = S4.CPU.levelName(cur);
+      }
+      draw();
+      return h('div', { class: 'lv-wrap' }, [box, name]);
+    }
+
+    function typeSeg(i) {
+      const box = h('div', { class: 'seg seg-type', role: 'group', 'aria-label': (i + 1) + 'Pの種類' });
+      [{ v: 'human', label: '人間' }, { v: 'cpu', label: 'CPU' }].forEach(function (o) {
+        const on = (settings.types[i] === 'cpu' ? 'cpu' : 'human') === o.v;
+        const b = h('button', {
+          class: 'seg-btn type-btn' + (on ? ' is-selected' : ''),
+          type: 'button',
+          text: o.label,
+          'aria-pressed': on ? 'true' : 'false',
+          dataset: { type: o.v }
+        });
+        b.addEventListener('click', tap(function () {
+          settings.types[i] = o.v;
+          if (o.v === 'cpu' && !S4.CPU_PROFILES[settings.levels[i]]) settings.levels[i] = settings.lastLevel || S4.CPU_DEFAULT_LEVEL;
+          drawNames();
+          drawFirst();
+          drawNotice();
+        }));
+        box.appendChild(b);
+      });
+      return box;
+    }
+
     function drawNames() {
       namesBox.innerHTML = '';
+      const lu = lineup();
       for (let i = 0; i < settings.playerCount; i++) {
         const suit = S4.SUITS[i];
-        const input = h('input', {
-          type: 'text',
-          class: 'name-input',
-          maxlength: S4.NAME_MAX_LENGTH,
-          value: settings.names[i] || '',
-          placeholder: S4.DEFAULT_SETTINGS.names[i],
-          autocomplete: 'off',
-          'aria-label': (i + 1) + 'Pの名前'
-        });
-        input.addEventListener('input', function () { settings.names[i] = input.value; });
-        namesBox.appendChild(h('label', { class: 'name-row color-' + suit.color }, [
-          h('span', { class: 'name-badge' }, [h('b', { text: suit.symbol }), (i + 1) + 'P']),
-          input
-        ]));
+        const p = lu[i];
+        const badge = h('span', { class: 'name-badge' }, [h('b', { text: suit.symbol }), (i + 1) + 'P']);
+        const parts = [badge];
+        if (!cpuMode && i > 0) parts.push(typeSeg(i));
+        if (p.type === 'human') {
+          const input = h('input', {
+            type: 'text',
+            class: 'name-input',
+            maxlength: S4.NAME_MAX_LENGTH,
+            value: settings.names[i] || '',
+            placeholder: S4.DEFAULT_SETTINGS.names[i],
+            autocomplete: 'off',
+            'aria-label': (i + 1) + 'Pの名前'
+          });
+          input.addEventListener('input', function () { settings.names[i] = input.value; });
+          parts.push(input);
+        } else {
+          parts.push(h('span', { class: 'cpu-name' }, [h('span', { class: 'cpu-tag', text: 'CPU' }), p.name]));
+        }
+        const row = h('div', { class: 'name-row player-row color-' + suit.color + (p.type === 'cpu' ? ' is-cpu' : ''), dataset: { player: i, type: p.type } }, [
+          h('div', { class: 'pr-main' }, parts),
+          p.type === 'cpu' ? levelSeg(i) : null
+        ]);
+        namesBox.appendChild(row);
       }
+      drawSummary();
+    }
+
+    function drawSummary() {
+      const lu = lineup();
+      const humans = lu.filter(function (p) { return p.type === 'human'; }).length;
+      const cpus = lu.length - humans;
+      let text = '対戦構成：' + (cpus ? '人間' + humans + '人＋CPU' + cpus + '人' : '人間' + humans + '人');
+      if (cpus) {
+        text += '（' + lu.filter(function (p) { return p.type === 'cpu'; }).map(function (p) {
+          return p.name + ' ' + S4.cpuLevelLabel(p.level);
+        }).join('・') + '）';
+      }
+      summary.textContent = text;
     }
 
     function drawAll() {
       drawCount();
       drawDifficulty();
-      drawFirst();
       drawNames();
+      drawFirst();
       drawNotice();
     }
     drawAll();
@@ -269,6 +365,27 @@
 
   /* ---------------- 設定 ---------------- */
 
+  /** CPUの速さ（ゆっくり／ふつう／はやい） */
+  function speedSeg(current, onPick) {
+    const box = h('div', { class: 'seg seg-speed', role: 'group', 'aria-label': 'CPUの速さ' });
+    Object.keys(S4.CPU_SPEEDS).forEach(function (k) {
+      const b = h('button', {
+        class: 'seg-btn' + (current === k ? ' is-selected' : ''),
+        type: 'button',
+        text: S4.CPU_SPEEDS[k].label,
+        'aria-pressed': current === k ? 'true' : 'false',
+        dataset: { speed: k }
+      });
+      b.addEventListener('click', function () {
+        S4.Audio.unlock();
+        S4.Audio.play('tap');
+        onPick(k);
+      });
+      box.appendChild(b);
+    });
+    return box;
+  }
+
   function renderSettings(state, handlers) {
     const box = $('settings-body');
     box.innerHTML = '';
@@ -291,6 +408,13 @@
       S4.Audio.play('pair');
     });
     box.appendChild(h('div', { class: 'setting-row' }, [h('div', { class: 'setting-label', text: 'サウンド確認' }), test]));
+    box.appendChild(h('div', { class: 'setting-row setting-speed' }, [
+      h('div', { class: 'setting-label' }, ['CPUの速さ', h('small', { text: '思考・操作の待ち時間' })]),
+      speedSeg(state.cpuSpeed, function (v) {
+        handlers.onSpeed(v);
+        renderSettings(state, handlers);
+      })
+    ]));
     box.appendChild(h('p', { class: 'setting-note', text: '設定はこの端末のブラウザに保存されます。BGM・プレイ記録などは今後追加予定です。' }));
     $('settings-back').onclick = tap(handlers.onBack);
   }
@@ -384,6 +508,11 @@
       selected.clear();
       update();
     }));
+    let quit = null;
+    if (o.onQuit) {
+      quit = h('button', { class: 'btn btn-text hs-quit', type: 'button', text: '対戦設定に戻る' });
+      quit.addEventListener('click', tap(o.onQuit));
+    }
     let done = false;
     confirm.addEventListener('click', function () {
       if (done || selected.size !== rule.handSize) return;
@@ -417,7 +546,7 @@
 
     inner.appendChild(h('div', { class: 'hs-wrap color-' + player.color }, [
       h('div', { class: 'hs-head' }, [
-        h('span', { class: 'hs-progress', text: 'PLAYER ' + (o.index + 1) + ' / ' + o.total }),
+        o.total > 1 ? h('span', { class: 'hs-progress', text: 'PLAYER ' + (o.index + 1) + ' / ' + o.total }) : null,
         h('span', { class: 'hs-badge' }, [h('b', { text: player.symbol }), ' ' + player.name]),
         h('h2', { text: '秘密の数字を4つ選ぼう' }),
         h('p', { class: 'hs-hint', text: '対戦が始まると自分のカードも見られません。選んだ数字をしっかり覚えよう！' })
@@ -425,7 +554,7 @@
       grid,
       h('div', { class: 'hs-bottom' }, [
         h('div', { class: 'hs-preview-box' }, [h('div', { class: 'hs-preview-label' }, ['あなたの手札（小さい順）', count]), preview]),
-        h('div', { class: 'hs-actions' }, [h('div', { class: 'hs-sub-actions' }, [random, reset]), confirm])
+        h('div', { class: 'hs-actions' }, [h('div', { class: 'hs-sub-actions' }, [random, reset, quit]), confirm])
       ])
     ]));
     update();
@@ -439,14 +568,33 @@
     return m + '分' + String(s % 60).padStart(2, '0') + '秒';
   }
 
-  function renderResult(game, handlers) {
+  /** 表示名（CPUはレベルつき） */
+  function displayName(p) {
+    return p.type === 'cpu' ? p.name + ' ' + S4.cpuLevelLabel(p.level) : p.name;
+  }
+  function cpuTag(p, withName) {
+    if (p.type !== 'cpu') return null;
+    return h('span', { class: 'cpu-badge' }, [
+      h('b', { text: 'CPU' }),
+      ' ' + S4.cpuLevelLabel(p.level),
+      withName ? h('small', { text: S4.CPU.levelName(p.level) }) : null
+    ]);
+  }
+
+  /**
+   * @param {object} opts { solo: 人間1人の対戦（向きを変えない）, skipped: 結果までスキップした }
+   */
+  function renderResult(game, handlers, opts) {
+    opts = opts || {};
     const res = game.result;
     const inner = $('result-inner');
     inner.innerHTML = '';
     const winner = res.winnerId != null ? res.players[res.winnerId] : null;
     const multi = res.players.length > 2;
-    // 初期表示は勝者の座席方向
-    let rot = winner ? winner.rotation : 0;
+    const solo = !!opts.solo;
+    // 初期表示：1人でCPUと対戦 → 通常の向き／人間どうし → 勝者の座席方向（CPUが勝った場合は1Pの向き）
+    let rot = 0;
+    if (!solo && winner) rot = winner.type === 'cpu' ? res.players[0].rotation : winner.rotation;
     rotateInner(inner, rot);
     // 多人数戦では順位順に並べる
     const ordered = multi ? res.players.slice().sort(function (a, b) { return a.rank - b.rank; }) : res.players;
@@ -455,14 +603,16 @@
       h('div', { class: 'res-crown', html: S4.Effects.ICONS.crown }),
       h('div', { class: 'res-label', text: 'RESULT' }),
       h('div', { class: 'res-winner' }, [h('span', { class: 'res-suit', text: winner ? winner.symbol : '' }), winner ? winner.name + ' WIN！' : 'DRAW']),
-      res.perfect ? h('div', { class: 'res-perfect', text: 'PERFECT WIN！' }) : null
+      winner && winner.type === 'cpu' ? h('div', { class: 'res-winner-cpu' }, cpuTag(winner, true)) : null,
+      res.perfect ? h('div', { class: 'res-perfect', text: 'PERFECT WIN！' }) : null,
+      opts.skipped ? h('div', { class: 'res-skipped', text: '※ 途中から結果までスキップしました' }) : null
     ]);
 
     const ranking = multi ? h('ol', { class: 'res-ranking' }, ordered.map(function (p) {
       return h('li', { class: 'res-rank color-' + p.color + (p.rank === 1 ? ' is-first' : ''), dataset: { rank: p.rank } }, [
         h('span', { class: 'rk-num', text: p.rank + '位' }),
         h('span', { class: 'rk-suit', text: p.symbol }),
-        h('span', { class: 'rk-name', text: p.name }),
+        h('span', { class: 'rk-name' }, [p.name, cpuTag(p, true)]),
         h('span', { class: 'rk-note', text: p.rank === 1 ? 'WINNER' : (p.eliminatedTurn ? p.eliminatedTurn + 'ターン目に脱落' : '') })
       ]);
     })) : null;
@@ -476,14 +626,14 @@
         row.appendChild(el);
       });
       hands.appendChild(h('div', { class: 'res-player color-' + p.color + (p.id === res.winnerId ? ' is-winner' : '') }, [
-        h('div', { class: 'res-pname' }, [h('b', { text: p.symbol }), ' ' + p.name, p.id === res.winnerId ? h('span', { class: 'res-wtag', text: 'WIN' }) : null]),
+        h('div', { class: 'res-pname' }, [h('b', { text: p.symbol }), ' ' + p.name, cpuTag(p, false), p.id === res.winnerId ? h('span', { class: 'res-wtag', text: 'WIN' }) : null]),
         row
       ]));
     });
 
     const table = h('table', { class: 'res-table' });
     const thead = h('tr', {}, [h('th', { text: '' })].concat(ordered.map(function (p) {
-      return h('th', { class: 'color-' + p.color }, [h('b', { text: p.symbol }), ' ' + p.name]);
+      return h('th', { class: 'color-' + p.color }, [h('b', { text: p.symbol }), ' ' + displayName(p)]);
     })));
     table.appendChild(h('thead', {}, thead));
     const tbody = h('tbody');
@@ -496,8 +646,8 @@
       }))));
     }
     if (multi) row('順位', function (p) { return p.rank + '位'; });
-    spanRow('勝者', winner ? winner.name : '－');
-    spanRow('対戦時間', formatDuration(res.durationMs));
+    spanRow('勝者', winner ? displayName(winner) : '－');
+    spanRow('対戦時間', formatDuration(res.durationMs) + (opts.skipped ? '（スキップを含む）' : ''));
     spanRow('ターン数', res.turns + 'ターン');
     row('攻撃回数', function (p) { return p.stats.attacks + '回'; });
     row('攻撃成功数', function (p) { return p.stats.hits + '回'; });
@@ -520,8 +670,10 @@
     setup.addEventListener('click', tap(handlers.onSetup));
     const title = h('button', { class: 'btn btn-ghost', type: 'button', text: 'タイトルに戻る' });
     title.addEventListener('click', tap(handlers.onTitle));
-    let rotBtns;
-    if (multi) {
+    let rotBtns = null;
+    if (solo) {
+      // 1人でCPUと対戦：向きは変えない
+    } else if (multi) {
       const left = h('button', { class: 'btn btn-text res-rotate', type: 'button', text: '⟲ 左に90°回転', dataset: { rotate: 'left' } });
       const right = h('button', { class: 'btn btn-text res-rotate', type: 'button', text: '右に90°回転 ⟳', dataset: { rotate: 'right' } });
       left.addEventListener('click', tap(function () { rot = (rot + 270) % 360; rotateInner(inner, rot); }));
@@ -535,7 +687,7 @@
       }));
     }
 
-    inner.appendChild(h('div', { class: 'res-wrap' + (multi ? ' is-multi' : '') }, [
+    inner.appendChild(h('div', { class: 'res-wrap' + (multi ? ' is-multi' : '') + (solo ? ' is-solo' : '') }, [
       head,
       ranking,
       hands,
@@ -580,6 +732,10 @@
     });
   }
 
+  /**
+   * 対戦中のメニュー。handlers: onSound, onRestart, onTitle, onClose（ゲームに戻る）,
+   *   onSpeed（CPUがいる対戦のみ）, onSkip（観戦中のみ：結果までスキップ）
+   */
   function openMenu(rotation, state, handlers) {
     const soundBtn = h('button', { class: 'btn btn-ghost menu-item', type: 'button' });
     function drawSound() {
@@ -592,7 +748,28 @@
       S4.Audio.play('tap');
     });
     const back = h('button', { class: 'btn btn-gold menu-item', type: 'button', text: 'ゲームに戻る' });
-    back.addEventListener('click', tap(function () { closeModal(); }));
+    back.addEventListener('click', tap(function () {
+      closeModal();
+      if (handlers.onClose) handlers.onClose();
+    }));
+    let skip = null;
+    if (handlers.onSkip) {
+      skip = h('button', { class: 'btn btn-ghost menu-item menu-skip', type: 'button', text: '結果までスキップ' });
+      skip.addEventListener('click', tap(function () {
+        closeModal();
+        handlers.onSkip();
+      }));
+    }
+    let speed = null;
+    if (handlers.onSpeed) {
+      speed = h('div', { class: 'menu-speed' }, [
+        h('div', { class: 'menu-speed-lbl', text: 'CPUの速さ' }),
+        speedSeg(state.cpuSpeed, function (v) {
+          handlers.onSpeed(v);
+          openMenu(rotation, state, handlers);
+        })
+      ]);
+    }
     const restart = h('button', { class: 'btn btn-ghost menu-item', type: 'button', text: '最初からやり直す' });
     restart.addEventListener('click', tap(function () {
       confirmDialog('対戦を最初からやり直しますか？\n（手札選択からやり直します）', rotation, 'やり直す').then(function (ok) {
@@ -607,7 +784,30 @@
         else openMenu(rotation, state, handlers);
       });
     }));
-    openModal([h('h3', { class: 'modal-title', text: 'メニュー' }), h('div', { class: 'menu-list' }, [back, restart, title, soundBtn])], rotation);
+    openModal([h('h3', { class: 'modal-title', text: 'メニュー' }), h('div', { class: 'menu-list' }, [back, skip, restart, title, soundBtn, speed])], rotation);
+  }
+
+  /**
+   * 人間が全員脱落したときの選択。Promise<'watch'|'skip'|'again'>
+   */
+  function spectateDialog(rotation) {
+    return new Promise(function (resolve) {
+      function btn(cls, text, v) {
+        const b = h('button', { class: 'btn ' + cls + ' menu-item', type: 'button', text: text, dataset: { choice: v } });
+        b.addEventListener('click', tap(function () { closeModal(); resolve(v); }));
+        return b;
+      }
+      openModal([
+        h('div', { class: 'spec-elim', text: 'ELIMINATED...' }),
+        h('p', { class: 'modal-text', text: 'すべての人間プレイヤーが脱落しました。' }),
+        h('p', { class: 'modal-text spec-q', text: '残りのCPU同士の対戦をどうしますか？' }),
+        h('div', { class: 'menu-list' }, [
+          btn('btn-gold', '最後まで観戦する', 'watch'),
+          btn('btn-ghost', '結果までスキップ', 'skip'),
+          btn('btn-ghost', 'もう一度対戦する', 'again')
+        ])
+      ], rotation).classList.add('spectate-box');
+    });
   }
 
   S4.UI = {
@@ -621,6 +821,8 @@
     renderHandSelect: renderHandSelect,
     renderResult: renderResult,
     openMenu: openMenu,
+    spectateDialog: spectateDialog,
+    openModal: openModal,
     confirmDialog: confirmDialog,
     closeModal: closeModal,
     formatDuration: formatDuration

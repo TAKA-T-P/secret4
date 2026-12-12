@@ -18,7 +18,8 @@
     return {
       id: o.id,
       name: o.name,
-      type: o.type || 'human', // 将来: 'cpu'
+      type: o.type === 'cpu' ? 'cpu' : 'human',
+      level: o.type === 'cpu' ? String(o.level || S4.CPU_DEFAULT_LEVEL || '3') : null, // CPUのレベル（人間は null）
       suit: o.suit.key,
       symbol: o.suit.symbol,
       color: o.suit.color,

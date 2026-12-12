@@ -205,13 +205,13 @@ async function run() {
     await page.goto(URL);
     await page.waitForSelector('#screen-title.is-active .title-btn');
     await shot(page, vp, '01-title');
-    check(await page.locator('.title-btn').nth(1).isDisabled(), 'CPU battle disabled');
+    check(!(await page.locator('.title-btn').nth(1).isDisabled()), 'CPU battle enabled (stage 3)');
 
     // あそびかた
     await page.locator('.title-btn').nth(2).click();
     await page.waitForSelector('#screen-howto.is-active');
     const howtoTotal = await page.evaluate(() => S4.HOWTO_SLIDES.length);
-    check(howtoTotal === 15, 'howto has 15 slides (10 + 5 for 3-4 players)');
+    check(howtoTotal === 20, 'howto has 20 slides (10 + 5 for 3-4 players + 5 for CPU)');
     check((await page.locator('#howto-page').textContent()) === '1 / ' + howtoTotal, 'howto page 1/N');
     for (let i = 0; i < 4; i++) await page.locator('#howto-next').click();
     check((await page.locator('#howto-page').textContent()) === '5 / ' + howtoTotal, 'howto next');
@@ -448,9 +448,13 @@ async function run() {
     await page.waitForSelector('#screen-setup.is-active');
     check(await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('secret4.settings.v1'));
+      // 設定のみ（手札・中央カード・CPUの記憶は保存しない）
+      const allowed = 'cpuSpeed,lastCpuDifficulty,lastCpuFirstPlayer,lastCpuLevel,lastCpuLevels,lastCpuPlayerCount,' +
+        'lastDifficulty,lastFirstPlayer,lastPlayerCount,lastVersusLevels,lastVersusTypes,soundEnabled';
       return s.lastDifficulty === 'beginner' && s.lastFirstPlayer === 1 && s.lastPlayerCount === 2 &&
-        Object.keys(s).sort().join() === 'lastDifficulty,lastFirstPlayer,lastPlayerCount,soundEnabled';
-    }), 'storage has only prefs (difficulty/first)');
+        s.lastVersusTypes.join() === 'human,human,human,human' &&
+        Object.keys(s).sort().join() === allowed;
+    }), 'storage has only prefs (difficulty/first/types/levels/speed)');
 
     check(errors.length === 0, 'no console errors: ' + errors.join(' / '));
     await ctx.close();
