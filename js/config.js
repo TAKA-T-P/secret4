@@ -10,7 +10,7 @@
     name: 'シークレット4（フォー）',
     nameEn: 'SECRET 4',
     catchCopy: '記憶×推理×駆け引き ― 相手の秘密を見破れ！',
-    version: '1.2.0'
+    version: '1.3.0'
   };
 
   /** 手札の枚数 */
@@ -93,7 +93,7 @@
     MISMATCH_SHOW_MS: 2000, // ペア不成立時に2枚を見せる時間
     PAIR_SHOW_MS: 900, // ペア成立時にカードを見せる時間
     FLIP_MS: 420, // フリップアニメーション時間（CSSと合わせる）
-    BATTLE_START_MS: 1400,
+    BATTLE_START_MS: 1600, // 対戦開始演出（SECRET BATTLE → BATTLE START！）の合計
     TURN_BANNER_MS: 900, // ターン切り替え演出
     BANNER_MS: 1100, // HIT / MISS などの表示時間
     GUARD_BANNER_MS: 1500,
@@ -101,7 +101,10 @@
     PENALTY_RESULT_MS: 900,
     DECLARE_MS: 1000, // 多人数戦：攻撃内容を全員に見せる時間
     ELIMINATED_MS: 1500, // 脱落演出
-    WIN_BUTTON_DELAY_MS: 1600
+    WIN_BUTTON_DELAY_MS: 2200, // 通常勝利の演出時間（「リザルトを見る」ボタンが出るまで）
+    PERFECT_EXTRA_MS: 1000, // PERFECT WIN は通常勝利より長く表示
+    ATTACK_FX_MS: 400, // 攻撃の光が対象カードへ移動する時間（多人数戦は攻撃宣言の時間内に表示）
+    CLIMAX_MS: 1000 // 終盤戦突入（FINAL PHASE！）の表示時間
   };
 
   /** ゲーム進行状態 */
@@ -139,7 +142,7 @@
     { id: 'versus', label: 'みんなで対戦', sub: '1台の端末で2～4人対戦！ CPUも参加できる！', enabled: true },
     { id: 'cpu', label: 'CPU対戦', sub: '1人でCPUに挑戦！ 記憶力と推理力を試そう！', enabled: true },
     { id: 'howto', label: 'あそびかた', sub: 'ルールを確認', enabled: true },
-    { id: 'settings', label: '設定', sub: '効果音など', enabled: true }
+    { id: 'settings', label: '設定', sub: 'サウンド・演出など', enabled: true }
   ];
 
   /**

@@ -195,6 +195,18 @@
         out.push({ type: 'human', level: null, name: t || S4.DEFAULT_SETTINGS.names[i], cpuNo: null });
       }
     }
+    // 第4段階：CPUの名前はキャラクター名（同じキャラクターが複数なら①②③）。
+    // プレイヤー番号・CPU番号（cpuNo）・キャラクターID（charId）は別々に管理する。
+    if (S4.cpuCharacterNames) {
+      const names = S4.cpuCharacterNames(out);
+      out.forEach(function (p, k) {
+        if (p.type !== 'cpu') return;
+        const ch = S4.cpuCharacter(p.level);
+        p.name = names[k];
+        p.charId = ch.id;
+        p.icon = ch.icon;
+      });
+    }
     return out;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

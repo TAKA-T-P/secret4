@@ -225,9 +225,9 @@ async function run() {
 
     // 設定（効果音OFFを保存）
     await page.locator('.title-btn').nth(3).click();
-    await page.locator('.toggle').click();
-    check(await page.evaluate(() => JSON.parse(localStorage.getItem('secret4.settings.v1')).soundEnabled === false), 'sound off saved');
-    await page.locator('.toggle').click();
+    await page.locator('.toggle[data-setting="se"]').click();
+    check(await page.evaluate(() => JSON.parse(localStorage.getItem('secret4.settings.v1')).seEnabled === false), 'sound off saved');
+    await page.locator('.toggle[data-setting="se"]').click();
     await page.locator('#settings-back').click();
 
     // 対戦設定
@@ -289,7 +289,7 @@ async function run() {
     await waitUnlocked(page);
     check((await phase(page)) === 'combo_choice', 'combo choice after hit');
     await shot(page, vp, '11-combo-choice-p2');
-    await clickSel(page, '.pa[data-player="1"] .pa-dock .btn-gold');
+    await clickSel(page, '.pa[data-player="1"] .pa-dock [data-action="continue"]');
     await attack(page, 0, 1, false);
     await waitUnlocked(page);
     check((await phase(page)) === 'penalty_select', 'penalty after miss');
@@ -312,7 +312,7 @@ async function run() {
       await attack(page, 1, order[i], true);
       if (i < order.length - 1) {
         await waitUnlocked(page);
-        await clickSel(page, '.pa[data-player="0"] .pa-dock .btn-gold');
+        await clickSel(page, '.pa[data-player="0"] .pa-dock [data-action="continue"]');
       }
     }
     await page.waitForSelector('.win-btn', { state: 'visible', timeout: 15000 });
@@ -350,7 +350,7 @@ async function run() {
       await attack(page, 1, i, true);
       if (i < 3) {
         await waitUnlocked(page);
-        await clickSel(page, '.pa[data-player="0"] .pa-dock .btn-gold');
+        await clickSel(page, '.pa[data-player="0"] .pa-dock [data-action="continue"]');
       }
     }
     await page.waitForSelector('.win-perfect', { timeout: 15000 });
@@ -397,7 +397,7 @@ async function run() {
           await attack(page, 1, await page.evaluate(() => S4.App.game.players[1].hand.findIndex((h) => !h.revealed)), true);
           await waitUnlocked(page);
           if ((await phase(page)) === 'game_over') break;
-          await clickSel(page, '.pa[data-player="0"] .pa-dock .btn-ghost');
+          await clickSel(page, '.pa[data-player="0"] .pa-dock [data-action="endturn"]');
         }
         await page.waitForFunction(() => S4.App.game.currentPlayerIndex === 1, null, { timeout: 15000 });
       }
@@ -449,8 +449,8 @@ async function run() {
     check(await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('secret4.settings.v1'));
       // 設定のみ（手札・中央カード・CPUの記憶は保存しない）
-      const allowed = 'cpuSpeed,lastCpuDifficulty,lastCpuFirstPlayer,lastCpuLevel,lastCpuLevels,lastCpuPlayerCount,' +
-        'lastDifficulty,lastFirstPlayer,lastPlayerCount,lastVersusLevels,lastVersusTypes,soundEnabled';
+      const allowed = 'bgmEnabled,bgmVolume,cpuSpeechEnabled,cpuSpeed,effectMode,lastCpuDifficulty,lastCpuFirstPlayer,lastCpuLevel,lastCpuLevels,lastCpuPlayerCount,' +
+        'lastDifficulty,lastFirstPlayer,lastPlayerCount,lastVersusLevels,lastVersusTypes,seEnabled,seVolume';
       return s.lastDifficulty === 'beginner' && s.lastFirstPlayer === 1 && s.lastPlayerCount === 2 &&
         s.lastVersusTypes.join() === 'human,human,human,human' &&
         Object.keys(s).sort().join() === allowed;

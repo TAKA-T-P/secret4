@@ -202,6 +202,7 @@
     function levelSeg(i) {
       const box = h('div', { class: 'seg seg-level', role: 'group', 'aria-label': 'CPUの強さ' });
       const name = h('span', { class: 'lv-name' });
+      const prof = h('div', { class: 'cpu-profile' });
       function draw() {
         box.innerHTML = '';
         const cur = settings.levels[i];
@@ -216,15 +217,26 @@
           b.addEventListener('click', tap(function () {
             settings.levels[i] = lv;
             settings.lastLevel = lv;
-            draw();
-            drawSummary();
+            // レベルを変えるとキャラクター（名前）も変わるため、名前・先攻の表示も更新する
+            drawNames();
+            drawFirst();
           }));
           box.appendChild(b);
         });
+        // キャラクターのプロフィール（レベルに合わせて切り替わる。表示専用で強さには影響しない）
+        const ch = S4.cpuCharacter(cur);
         name.textContent = S4.CPU.levelName(cur);
+        prof.innerHTML = '';
+        prof.style.setProperty('--char', ch.themeColor);
+        prof.dataset.char = ch.id;
+        prof.appendChild(S4.charAvatar(ch, 'cp-avatar'));
+        prof.appendChild(h('div', { class: 'cp-text' }, [
+          h('div', { class: 'cp-name' }, [h('b', { text: ch.name }), h('span', { class: 'cp-lv', text: S4.cpuLevelLabel(cur) + ' ' + ch.title })]),
+          cpuMode ? h('div', { class: 'cp-desc', text: ch.profile }) : null
+        ]));
       }
       draw();
-      return h('div', { class: 'lv-wrap' }, [box, name]);
+      return h('div', { class: 'lv-wrap' }, [box, prof]);
     }
 
     function typeSeg(i) {
@@ -272,7 +284,7 @@
           input.addEventListener('input', function () { settings.names[i] = input.value; });
           parts.push(input);
         } else {
-          parts.push(h('span', { class: 'cpu-name' }, [h('span', { class: 'cpu-tag', text: 'CPU' }), p.name]));
+          parts.push(h('span', { class: 'cpu-name' }, [h('span', { class: 'cpu-tag', text: 'CPU' }), S4.charAvatar(S4.cpuCharacter(p.level), 'cn-avatar'), h('span', { class: 'cn-text', text: p.name })]));
         }
         const row = h('div', { class: 'name-row player-row color-' + suit.color + (p.type === 'cpu' ? ' is-cpu' : ''), dataset: { player: i, type: p.type } }, [
           h('div', { class: 'pr-main' }, parts),
@@ -290,7 +302,7 @@
       let text = '対戦構成：' + (cpus ? '人間' + humans + '人＋CPU' + cpus + '人' : '人間' + humans + '人');
       if (cpus) {
         text += '（' + lu.filter(function (p) { return p.type === 'cpu'; }).map(function (p) {
-          return p.name + ' ' + S4.cpuLevelLabel(p.level);
+          return S4.cpuCharacter(p.level).icon + ' ' + p.name + ' ' + S4.cpuLevelLabel(p.level);
         }).join('・') + '）';
       }
       summary.textContent = text;
@@ -386,36 +398,118 @@
     return box;
   }
 
-  function renderSettings(state, handlers) {
-    const box = $('settings-body');
-    box.innerHTML = '';
-    const toggle = h('button', {
-      class: 'toggle' + (state.soundEnabled ? ' is-on' : ''),
+  /** ON/OFF スイッチ */
+  function toggleBtn(on, key, label, onFlip) {
+    const b = h('button', {
+      class: 'toggle' + (on ? ' is-on' : ''),
       type: 'button',
       role: 'switch',
-      'aria-checked': state.soundEnabled ? 'true' : 'false'
-    }, [h('span', { class: 'toggle-knob' }), h('span', { class: 'toggle-text', text: state.soundEnabled ? 'ON' : 'OFF' })]);
-    toggle.addEventListener('click', function () {
+      'aria-checked': on ? 'true' : 'false',
+      'aria-label': label,
+      dataset: { setting: key }
+    }, [h('span', { class: 'toggle-knob' }), h('span', { class: 'toggle-text', text: on ? 'ON' : 'OFF' })]);
+    b.addEventListener('click', function () {
       S4.Audio.unlock();
-      handlers.onSound(!state.soundEnabled);
-      renderSettings(state, handlers);
-      S4.Audio.play('tap');
+      onFlip(!on);
     });
-    box.appendChild(h('div', { class: 'setting-row' }, [h('div', { class: 'setting-label', text: '効果音' }), toggle]));
+    return b;
+  }
+
+  /** 音量スライダー（0～100%）。ドラッグ中も再生中の音にすぐ反映する */
+  function volumeSlider(value, key, label, onChange, disabled) {
+    const pct = Math.round((value || 0) * 100);
+    const out = h('span', { class: 'vol-val', text: pct + '%' });
+    const input = h('input', {
+      type: 'range', min: 0, max: 100, step: 5, value: pct, class: 'vol-range',
+      'aria-label': label, dataset: { setting: key }, disabled: !!disabled
+    });
+    input.addEventListener('input', function () {
+      out.textContent = input.value + '%';
+      onChange(Number(input.value) / 100);
+    });
+    input.addEventListener('change', function () {
+      S4.Audio.unlock();
+      if (key === 'seVolume') S4.Audio.play('tap');
+    });
+    return h('div', { class: 'vol-wrap' + (disabled ? ' is-disabled' : '') }, [input, out]);
+  }
+
+  function choiceSeg(options, current, key, label, onPick) {
+    const box = h('div', { class: 'seg seg-choice', role: 'group', 'aria-label': label, dataset: { setting: key } });
+    options.forEach(function (o) {
+      const b = h('button', {
+        class: 'seg-btn' + (current === o.v ? ' is-selected' : ''),
+        type: 'button',
+        text: o.label,
+        'aria-pressed': current === o.v ? 'true' : 'false',
+        dataset: { value: o.v }
+      });
+      b.addEventListener('click', function () {
+        S4.Audio.unlock();
+        S4.Audio.play('tap');
+        onPick(o.v);
+      });
+      box.appendChild(b);
+    });
+    return box;
+  }
+
+  /**
+   * サウンド・演出の設定（設定画面と対戦中のメニューで共通）。
+   * @param {function():object} getPrefs 最新の設定を返す関数
+   * @param {object} handlers onBgm / onBgmVolume / onSe / onSeVolume / onEffectMode / onSpeech / onSpeed（任意）
+   * @param {function} redraw 変更後に描画し直す
+   */
+  function soundPanel(getPrefs, handlers, redraw) {
+    const st = getPrefs();
+    const rows = [];
+    const row = function (label, ctrl, extra) {
+      rows.push(h('div', { class: 'setting-row' + (extra ? ' ' + extra : '') }, [h('div', { class: 'setting-label' }, label), ctrl]));
+    };
+    const flip = function (fn) { return function (v) { fn(v); redraw(); }; };
+    row(['BGM', h('small', { text: '音楽' })], toggleBtn(st.bgmEnabled, 'bgm', 'BGM', flip(handlers.onBgm)));
+    row(['BGMの音量'], volumeSlider(st.bgmVolume, 'bgmVolume', 'BGMの音量', handlers.onBgmVolume, !st.bgmEnabled), 'setting-vol');
+    row(['効果音'], toggleBtn(st.seEnabled, 'se', '効果音', function (v) { handlers.onSe(v); redraw(); if (v) S4.Audio.play('tap'); }));
+    row(['効果音の音量'], volumeSlider(st.seVolume, 'seVolume', '効果音の音量', handlers.onSeVolume, !st.seEnabled), 'setting-vol');
+    if (handlers.onSpeed) {
+      row(['CPUの速さ', h('small', { text: '思考・操作の待ち時間' })], speedSeg(st.cpuSpeed, function (v) { handlers.onSpeed(v); redraw(); }), 'setting-speed');
+    }
+    row(['演出', h('small', { text: 'シンプル：光や動きを控えめに' })], choiceSeg([
+      { v: 'standard', label: '標準' },
+      { v: 'simple', label: 'シンプル' }
+    ], st.effectMode, 'effectMode', '演出モード', function (v) { handlers.onEffectMode(v); redraw(); }));
+    row(['CPUのセリフ'], toggleBtn(st.cpuSpeechEnabled, 'speech', 'CPUのセリフ', flip(handlers.onSpeech)));
+    return rows;
+  }
+
+  /** BGM音源の状況（未配置なら正直に表示する） */
+  function bgmNote() {
+    const off = S4.BGM && S4.BGM.unavailable ? S4.BGM.unavailable() : [];
+    const all = Object.keys((S4.AUDIO_CONFIG || {}).bgm || {});
+    const enabled = all.some(function (id) { return S4.AUDIO_CONFIG.bgm[id].enabled; });
+    const fileMode = root.location && root.location.protocol === 'file:';
+    if (!all.length || (off.length < all.length && !(enabled && fileMode))) return null;
+    const text = enabled
+      ? (fileMode ? '※ ファイルとして直接開いた場合はBGMを再生できません（Webサーバー経由で開くと再生されます）。' : '※ BGMの音源を読み込めませんでした（BGMなしで遊べます）。')
+      : '※ BGMの音源は未配置です（音源を配置して有効にすると再生されます）。';
+    return h('p', { class: 'setting-note bgm-note', text: text });
+  }
+
+  function renderSettings(state, handlers) {
+    const box = $('settings-body');
+    const getPrefs = typeof state === 'function' ? state : function () { return state; };
+    box.innerHTML = '';
+    const redraw = function () { renderSettings(getPrefs, handlers); };
+    soundPanel(getPrefs, handlers, redraw).forEach(function (r) { box.appendChild(r); });
     const test = h('button', { class: 'btn btn-ghost', type: 'button', text: '音のテスト' });
     test.addEventListener('click', function () {
       S4.Audio.unlock();
       S4.Audio.play('pair');
     });
     box.appendChild(h('div', { class: 'setting-row' }, [h('div', { class: 'setting-label', text: 'サウンド確認' }), test]));
-    box.appendChild(h('div', { class: 'setting-row setting-speed' }, [
-      h('div', { class: 'setting-label' }, ['CPUの速さ', h('small', { text: '思考・操作の待ち時間' })]),
-      speedSeg(state.cpuSpeed, function (v) {
-        handlers.onSpeed(v);
-        renderSettings(state, handlers);
-      })
-    ]));
-    box.appendChild(h('p', { class: 'setting-note', text: '設定はこの端末のブラウザに保存されます。BGM・プレイ記録などは今後追加予定です。' }));
+    const note = bgmNote();
+    if (note) box.appendChild(note);
+    box.appendChild(h('p', { class: 'setting-note', text: '設定はこの端末のブラウザに保存されます。' }));
     $('settings-back').onclick = tap(handlers.onBack);
   }
 
@@ -568,16 +662,19 @@
     return m + '分' + String(s % 60).padStart(2, '0') + '秒';
   }
 
-  /** 表示名（CPUはレベルつき） */
+  /** 表示名（CPUはキャラクターのアイコンとレベルつき） */
   function displayName(p) {
-    return p.type === 'cpu' ? p.name + ' ' + S4.cpuLevelLabel(p.level) : p.name;
+    return p.type === 'cpu' ? charIcon(p) + p.name + ' ' + S4.cpuLevelLabel(p.level) : p.name;
+  }
+  function charIcon(p) {
+    return p.type === 'cpu' && S4.cpuCharacter ? S4.cpuCharacter(p.level).icon + ' ' : '';
   }
   function cpuTag(p, withName) {
     if (p.type !== 'cpu') return null;
     return h('span', { class: 'cpu-badge' }, [
       h('b', { text: 'CPU' }),
       ' ' + S4.cpuLevelLabel(p.level),
-      withName ? h('small', { text: S4.CPU.levelName(p.level) }) : null
+      withName ? h('small', { text: S4.cpuCharacter(p.level).title }) : null
     ]);
   }
 
@@ -592,6 +689,8 @@
     const winner = res.winnerId != null ? res.players[res.winnerId] : null;
     const multi = res.players.length > 2;
     const solo = !!opts.solo;
+    // 特別勝利（勝敗確定時のスナップショットから判定）
+    const special = S4.Special.evaluate(res, { solo: solo });
     // 初期表示：1人でCPUと対戦 → 通常の向き／人間どうし → 勝者の座席方向（CPUが勝った場合は1Pの向き）
     let rot = 0;
     if (!solo && winner) rot = winner.type === 'cpu' ? res.players[0].rotation : winner.rotation;
@@ -602,9 +701,11 @@
     const head = h('div', { class: 'res-head' + (winner ? ' color-' + winner.color : '') }, [
       h('div', { class: 'res-crown', html: S4.Effects.ICONS.crown }),
       h('div', { class: 'res-label', text: 'RESULT' }),
-      h('div', { class: 'res-winner' }, [h('span', { class: 'res-suit', text: winner ? winner.symbol : '' }), winner ? winner.name + ' WIN！' : 'DRAW']),
+      h('div', { class: 'res-winner' }, [h('span', { class: 'res-suit', text: winner ? winner.symbol : '' }), winner ? charIcon(winner) + winner.name + ' WIN！' : 'DRAW']),
       winner && winner.type === 'cpu' ? h('div', { class: 'res-winner-cpu' }, cpuTag(winner, true)) : null,
       res.perfect ? h('div', { class: 'res-perfect', text: 'PERFECT WIN！' }) : null,
+      special.main !== 'winner' && special.main !== 'perfect' ? h('div', { class: 'res-special res-' + special.main, text: S4.Special.WIN_INFO[special.main].title }) : null,
+      special.badges.length ? h('div', { class: 'res-badges' }, special.badges.map(function (b) { return h('span', { class: 'res-badge', text: S4.Special.BADGE_LABEL[b] }); })) : null,
       opts.skipped ? h('div', { class: 'res-skipped', text: '※ 途中から結果までスキップしました' }) : null
     ]);
 
@@ -612,7 +713,7 @@
       return h('li', { class: 'res-rank color-' + p.color + (p.rank === 1 ? ' is-first' : ''), dataset: { rank: p.rank } }, [
         h('span', { class: 'rk-num', text: p.rank + '位' }),
         h('span', { class: 'rk-suit', text: p.symbol }),
-        h('span', { class: 'rk-name' }, [p.name, cpuTag(p, true)]),
+        h('span', { class: 'rk-name' }, [charIcon(p) + p.name, cpuTag(p, true)]),
         h('span', { class: 'rk-note', text: p.rank === 1 ? 'WINNER' : (p.eliminatedTurn ? p.eliminatedTurn + 'ターン目に脱落' : '') })
       ]);
     })) : null;
@@ -626,7 +727,7 @@
         row.appendChild(el);
       });
       hands.appendChild(h('div', { class: 'res-player color-' + p.color + (p.id === res.winnerId ? ' is-winner' : '') }, [
-        h('div', { class: 'res-pname' }, [h('b', { text: p.symbol }), ' ' + p.name, cpuTag(p, false), p.id === res.winnerId ? h('span', { class: 'res-wtag', text: 'WIN' }) : null]),
+        h('div', { class: 'res-pname' }, [h('b', { text: p.symbol }), ' ' + charIcon(p) + p.name, cpuTag(p, false), p.id === res.winnerId ? h('span', { class: 'res-wtag', text: 'WIN' }) : null]),
         row
       ]));
     });
@@ -733,20 +834,11 @@
   }
 
   /**
-   * 対戦中のメニュー。handlers: onSound, onRestart, onTitle, onClose（ゲームに戻る）,
-   *   onSpeed（CPUがいる対戦のみ）, onSkip（観戦中のみ：結果までスキップ）
+   * 対戦中のメニュー。handlers: onRestart, onTitle, onClose（ゲームに戻る）,
+   *   onSkip（観戦中のみ：結果までスキップ）、サウンド・演出の設定（onBgm など。onSpeed はCPUがいる対戦のみ）
+   * @param {function():object|object} prefs 最新の設定（関数なら呼んで取得）
    */
-  function openMenu(rotation, state, handlers) {
-    const soundBtn = h('button', { class: 'btn btn-ghost menu-item', type: 'button' });
-    function drawSound() {
-      soundBtn.textContent = '効果音：' + (state.soundEnabled ? 'ON' : 'OFF');
-    }
-    drawSound();
-    soundBtn.addEventListener('click', function () {
-      handlers.onSound(!state.soundEnabled);
-      drawSound();
-      S4.Audio.play('tap');
-    });
+  function openMenu(rotation, prefs, handlers) {
     const back = h('button', { class: 'btn btn-gold menu-item', type: 'button', text: 'ゲームに戻る' });
     back.addEventListener('click', tap(function () {
       closeModal();
@@ -760,31 +852,37 @@
         handlers.onSkip();
       }));
     }
-    let speed = null;
-    if (handlers.onSpeed) {
-      speed = h('div', { class: 'menu-speed' }, [
-        h('div', { class: 'menu-speed-lbl', text: 'CPUの速さ' }),
-        speedSeg(state.cpuSpeed, function (v) {
-          handlers.onSpeed(v);
-          openMenu(rotation, state, handlers);
-        })
-      ]);
-    }
     const restart = h('button', { class: 'btn btn-ghost menu-item', type: 'button', text: '最初からやり直す' });
     restart.addEventListener('click', tap(function () {
       confirmDialog('対戦を最初からやり直しますか？\n（手札選択からやり直します）', rotation, 'やり直す').then(function (ok) {
         if (ok) handlers.onRestart();
-        else openMenu(rotation, state, handlers);
+        else openMenu(rotation, prefs, handlers);
       });
     }));
     const title = h('button', { class: 'btn btn-ghost menu-item', type: 'button', text: 'タイトルに戻る' });
     title.addEventListener('click', tap(function () {
       confirmDialog('対戦を中断してタイトルに戻りますか？', rotation, '戻る').then(function (ok) {
         if (ok) handlers.onTitle();
-        else openMenu(rotation, state, handlers);
+        else openMenu(rotation, prefs, handlers);
       });
     }));
-    openModal([h('h3', { class: 'modal-title', text: 'メニュー' }), h('div', { class: 'menu-list' }, [back, skip, restart, title, soundBtn, speed])], rotation);
+    const sound = h('button', { class: 'btn btn-ghost menu-item menu-sound', type: 'button', text: 'サウンド・演出設定' });
+    sound.addEventListener('click', tap(function () { openSoundMenu(rotation, prefs, handlers); }));
+    openModal([h('h3', { class: 'modal-title', text: 'メニュー' }), h('div', { class: 'menu-list' }, [back, skip, restart, title, sound])], rotation);
+  }
+
+  /** 対戦中のメニュー：サウンド・演出設定（同じ向きで表示。閉じるとメニューに戻る） */
+  function openSoundMenu(rotation, prefs, handlers) {
+    const getPrefs = typeof prefs === 'function' ? prefs : function () { return prefs; };
+    const backBtn = h('button', { class: 'btn btn-gold menu-item menu-sound-back', type: 'button', text: '‹ メニューに戻る' });
+    backBtn.addEventListener('click', tap(function () { openMenu(rotation, prefs, handlers); }));
+    const redraw = function () { openSoundMenu(rotation, prefs, handlers); };
+    const box = openModal([
+      h('h3', { class: 'modal-title', text: 'サウンド・演出設定' }),
+      h('div', { class: 'sound-menu settings-body' }, soundPanel(getPrefs, handlers, redraw)),
+      h('div', { class: 'menu-list' }, [backBtn])
+    ], rotation);
+    box.classList.add('sound-box');
   }
 
   /**
@@ -821,6 +919,7 @@
     renderHandSelect: renderHandSelect,
     renderResult: renderResult,
     openMenu: openMenu,
+    openSoundMenu: openSoundMenu,
     spectateDialog: spectateDialog,
     openModal: openModal,
     confirmDialog: confirmDialog,

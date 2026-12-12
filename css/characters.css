@@ -1,0 +1,188 @@
+/* =========================================================
+ * SECRET 4 - characters.css（第4段階）
+ * CPUキャラクターのアイコン・プロフィール・セリフの吹き出し・対戦開始演出。
+ * キャラクターのテーマカラー（--char）はプレイヤーのマークの色（--pc）とは別に管理する。
+ * 画面が小さいときは、手札・中央カード・操作ボタンを優先し、肩書き・説明・セリフを省略・縮小する。
+ * ========================================================= */
+
+.char-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.22), transparent 60%), color-mix(in srgb, var(--char, #556) 55%, #0b1530);
+  border: 1px solid color-mix(in srgb, var(--char, #889) 80%, #fff);
+  line-height: 1;
+  font-size: 1em;
+  overflow: hidden;
+}
+@supports not (background: color-mix(in srgb, red 50%, blue)) {
+  .char-avatar { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.35); }
+}
+.char-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+/* 対戦画面：CPUのエリアの名前 */
+.pa-avatar { font-size: 15px; width: 24px; height: 24px; }
+.pa.is-cpu .pa-name-text { max-width: 9em; }
+
+/* 対戦設定：CPUの名前とプロフィール */
+.cpu-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.cn-avatar { font-size: 15px; width: 26px; height: 26px; }
+.cn-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 900; }
+.cpu-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--char, #445) 22%, transparent), rgba(255, 255, 255, 0.02));
+  text-align: left;
+}
+.cp-avatar { font-size: 24px; width: 42px; height: 42px; }
+.cp-text { min-width: 0; }
+.cp-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.cp-name b { font-size: 16px; }
+.cp-lv { font-size: 12px; font-weight: 800; color: var(--gold-3); }
+.cp-desc { margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
+.lv-wrap .lv-name { display: none; }
+
+/* ---------------- セリフの吹き出し（CPUのエリアの案内欄の中に表示） ---------------- */
+.pa.is-cpu .pa-dock { position: relative; }
+.speech-bubble {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(250, 247, 236, 0.97);
+  color: #1b2440;
+  border: 1px solid var(--pc, var(--gold));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+  animation: bubble-in 0.22s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.speech-bubble::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: -5px;
+  width: 9px;
+  height: 9px;
+  background: inherit;
+  border-left: 1px solid var(--pc, var(--gold));
+  border-top: 1px solid var(--pc, var(--gold));
+  transform: rotate(45deg);
+}
+.speech-bubble .sb-text { display: block; }
+/* 吹き出しを表示している間は、案内欄の文字（待機中など）を隠して重ならないようにする */
+.pa-dock.has-bubble > :not(.speech-bubble) { visibility: hidden; }
+.speech-bubble.sb-out { animation: bubble-out 0.18s ease-in forwards; }
+@keyframes bubble-in { from { transform: translateY(-50%) scale(0.8); opacity: 0; } to { transform: translateY(-50%) scale(1); opacity: 1; } }
+@keyframes bubble-out { to { transform: translateY(-50%) scale(0.9); opacity: 0; } }
+/* 案内欄が低い（縦積みのエリア）ときは1行で表示（収まらない分は…） */
+.al-tall .speech-bubble, .lay-tall .speech-bubble, .mode-stack .speech-bubble { padding: 0 8px; font-size: 12px; line-height: 1.4; border-radius: 8px; }
+.al-tall .speech-bubble .sb-text, .lay-tall .speech-bubble .sb-text, .mode-stack .speech-bubble .sb-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.al-tall .speech-bubble::before, .lay-tall .speech-bubble::before, .mode-stack .speech-bubble::before { display: none; }
+
+/* ---------------- 対戦開始演出（人間1人の対戦） ---------------- */
+.vs-intro {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(5, 10, 28, 0.6), rgba(5, 10, 28, 0.25) 70%);
+  animation: fade-in 0.25s ease-out;
+}
+.vs-intro.fx-out { animation: vi-out 0.16s ease-in forwards; }
+@keyframes vi-in { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes vi-out { to { opacity: 0; } }
+.vi-box {
+  max-width: min(640px, 94%);
+  padding: 16px 24px 18px;
+  border-radius: 20px;
+  border: 2px solid var(--gold);
+  background: linear-gradient(170deg, rgba(28, 45, 99, 0.96), rgba(8, 16, 41, 0.97));
+  box-shadow: 0 14px 50px rgba(0, 0, 0, 0.65), 0 0 50px rgba(242, 201, 76, 0.35);
+  text-align: center;
+  animation: vi-in 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.vi-title {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(26px, 6vmin, 52px);
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  background: linear-gradient(180deg, var(--gold-3), var(--gold) 55%, var(--gold-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.vs-intro.is-start .vi-title { animation: vi-in 0.28s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.vi-sub { margin-top: 2px; font-size: clamp(13px, 2.6vmin, 18px); font-weight: 900; }
+.vi-match { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.vi-you { display: flex; flex-direction: column; align-items: center; color: var(--pc); }
+.vi-you-lbl { font-family: var(--font-display); font-weight: 900; font-size: clamp(20px, 4.4vmin, 34px); letter-spacing: 0.06em; }
+.vi-you b { font-size: 13px; color: var(--text); }
+.vi-vs {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(22px, 5vmin, 40px);
+  color: #ff7a5a;
+  text-shadow: 0 0 14px rgba(255, 122, 90, 0.6);
+}
+.vi-cpus { display: flex; flex-direction: column; gap: 6px; }
+.vi-cpus.n3 { gap: 4px; }
+.vi-cpu { display: flex; align-items: center; gap: 8px; text-align: left; }
+.vi-avatar { font-size: 22px; width: 38px; height: 38px; }
+.vi-cpu-text { display: flex; flex-direction: column; line-height: 1.25; }
+.vi-cpu-text b { font-size: 14px; color: var(--pc); }
+.vi-cpu-text small { font-size: 11px; color: var(--gold-3); font-weight: 800; }
+
+/* 勝利・敗北演出のセリフ */
+.win-speech {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: rgba(250, 247, 236, 0.96);
+  color: #1b2440;
+  font-size: 14px;
+  font-weight: 800;
+  max-width: 100%;
+}
+.ws-avatar { font-size: 18px; width: 30px; height: 30px; }
+
+/* リザルト */
+.res-special {
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(16px, 3.4vmin, 24px);
+  letter-spacing: 0.06em;
+  color: var(--gold-3);
+}
+.res-special.res-defeat { color: var(--silver); }
+.res-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; }
+
+/* 情報欄が縦長・狭い配置では、CPUのレベルを次の行に回して省略されないようにする */
+.mode-row .pa.is-cpu .pa-name,
+.battle.multi.lay-wide .pa.is-cpu .pa-name,
+.battle.solo .pa.al-wide.is-cpu .pa-name { flex-wrap: wrap; row-gap: 2px; white-space: normal; }
+.battle.solo .pa.al-wide.is-cpu .pa-name-text,
+.battle.multi.lay-wide .pa.is-cpu .pa-name-text { white-space: nowrap; }

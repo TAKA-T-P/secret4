@@ -20,7 +20,7 @@
 
     init: function () {
       this.prefs = S4.Storage.load();
-      S4.Audio.setEnabled(this.prefs.soundEnabled);
+      this.applyPrefs();
       const pr = this.prefs;
       const names = S4.DEFAULT_SETTINGS.names.slice(0, 4);
       this.modeSettings = {
@@ -49,7 +49,24 @@
       const self = this;
       UI.renderTitle(function (id) { self.onTitleMenu(id); });
       this.preventZoom();
-      UI.showScreen('title');
+      this.show('title');
+    },
+
+    /** 保存された設定を効果音・BGM・演出に反映する */
+    applyPrefs: function () {
+      const pr = this.prefs;
+      S4.Audio.setEnabled(pr.seEnabled);
+      S4.Audio.setVolume(pr.seVolume);
+      S4.BGM.setVolume(pr.bgmVolume);
+      S4.BGM.setEnabled(pr.bgmEnabled);
+      S4.FxPrefs.set({ mode: pr.effectMode, speech: pr.cpuSpeechEnabled });
+    },
+
+    /** 画面を切り替え、その画面のBGMにする（同じBGMの画面どうしでは曲を再生し直さない） */
+    show: function (name) {
+      UI.showScreen(name);
+      const id = (S4.AUDIO_CONFIG.screenBgm || {})[name];
+      if (id) S4.BGM.play(id);
     },
 
     /**
@@ -69,7 +86,7 @@
       if (id === 'versus' || id === 'cpu') return this.goSetup(id);
       if (id === 'howto') {
         UI.renderHowto(function () { self.goTitle(); });
-        return UI.showScreen('howto');
+        return this.show('howto');
       }
       if (id === 'settings') return this.goSettings();
     },
@@ -77,22 +94,40 @@
     goTitle: function () {
       this.endBattle();
       this.game = null;
-      UI.showScreen('title');
+      this.show('title');
     },
 
     goSettings: function () {
       const self = this;
-      UI.renderSettings(this.prefs, {
-        onSound: function (v) { self.setSound(v); },
-        onSpeed: function (v) { self.setSpeed(v); },
+      UI.renderSettings(function () { return self.prefs; }, Object.assign(this.prefHandlers(), {
         onBack: function () { self.goTitle(); }
-      });
-      UI.showScreen('settings');
+      }));
+      this.show('settings');
     },
 
+    /** サウンド・演出の設定を変更する処理（設定画面と対戦中のメニューで共通） */
+    prefHandlers: function () {
+      const self = this;
+      return {
+        onSe: function (v) { self.setPref({ seEnabled: !!v }); },
+        onSeVolume: function (v) { self.setPref({ seVolume: v }); },
+        onBgm: function (v) { self.setPref({ bgmEnabled: !!v }); },
+        onBgmVolume: function (v) { self.setPref({ bgmVolume: v }); },
+        onEffectMode: function (v) { self.setPref({ effectMode: v }); },
+        onSpeech: function (v) { self.setPref({ cpuSpeechEnabled: !!v }); },
+        onSpeed: function (v) { self.setSpeed(v); }
+      };
+    },
+
+    /** 設定を保存してすぐに反映する（再生中のBGMの音量にもすぐ反映） */
+    setPref: function (partial) {
+      this.prefs = S4.Storage.save(partial);
+      this.applyPrefs();
+    },
+
+    /** 旧名（効果音ON/OFF） */
     setSound: function (v) {
-      this.prefs = S4.Storage.save({ soundEnabled: !!v });
-      S4.Audio.setEnabled(!!v);
+      this.setPref({ seEnabled: !!v });
     },
 
     setSpeed: function (v) {
@@ -113,7 +148,7 @@
         onStart: function () { self.startMatch(); },
         onBack: function () { self.goTitle(); }
       });
-      UI.showScreen('setup');
+      this.show('setup');
     },
 
     /** 設定を保存（CPU対戦と「みんなで対戦」は別々の項目に保存する） */
@@ -200,7 +235,7 @@
             self.handFlow(index + 1);
           }
         });
-        UI.showScreen('hand');
+        self.show('hand');
       };
 
       // 人間が1人だけなら交代画面は不要
@@ -214,7 +249,7 @@
         onReady: showHand,
         onQuit: quit
       });
-      UI.showScreen('pass');
+      this.show('pass');
     },
 
     /* ---------- 対戦 ---------- */
@@ -222,7 +257,7 @@
     beginBattle: function () {
       const game = this.game;
       if (!game.startBattle().ok) return;
-      UI.showScreen('battle');
+      this.show('battle');
       this.battle = new S4.Battle(this, game, {
         driver: this.driver,
         solo: this.solo,
@@ -245,14 +280,14 @@
       const battle = this.battle;
       if (battle) battle.pause();
       const resume = function () { if (self.battle === battle && battle) battle.resume(); };
-      UI.openMenu(rotation, this.prefs, {
-        onSound: function (v) { self.setSound(v); },
-        onSpeed: this.driver ? function (v) { self.setSpeed(v); } : null,
+      const ph = this.prefHandlers();
+      UI.openMenu(rotation, function () { return self.prefs; }, Object.assign(ph, {
+        onSpeed: this.driver ? ph.onSpeed : null,
         onSkip: battle && battle.spectating ? function () { battle.skipToResult(); } : null,
         onRestart: function () { self.startMatch(); },
         onTitle: function () { self.goTitle(); },
         onClose: resume
-      });
+      }));
     },
 
     /** 人間が全員脱落したとき：Promise<'watch'|'skip'|'again'> */
@@ -273,7 +308,7 @@
         onSetup: function () { self.goSetup(); },
         onTitle: function () { self.goTitle(); }
       }, { solo: solo, skipped: !!(info && info.skipped) });
-      UI.showScreen('result');
+      this.show('result');
     }
   };
 

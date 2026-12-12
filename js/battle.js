@@ -74,6 +74,7 @@
       this.multi = game.players.length > 2 || this.solo;
       this.centerOrient = null; // 多人数戦の中央配置（対戦開始時に決定し以後固定）
       this.overlay = null;
+      this.climax = false; // 終盤戦（一度切り替えたら対戦終了まで維持。再戦では新しい Battle になるため初期化される）
       this._onClick = this._onClick.bind(this);
       this._onResize = this.layout.bind(this);
     }
@@ -84,7 +85,7 @@
       const g = this.game;
       this.board.innerHTML = '';
       this.fx.innerHTML = '';
-      this.root.classList.remove('is-over');
+      this.root.classList.remove('is-over', 'is-climax');
       this.root.classList.toggle('multi', this.multi);
       this.root.classList.toggle('solo', this.solo);
       this.root.dataset.players = g.players.length;
@@ -132,7 +133,9 @@
       this.board.removeAttribute('style');
       this.fx.innerHTML = '';
       this.blocker.hidden = true;
-      this.root.classList.remove('multi', 'solo', 'lay-wide', 'lay-tall', 'is-spectating');
+      if (this.skipping && S4.Audio.setSuppressed) S4.Audio.setSuppressed(false);
+      this.skipping = false;
+      this.root.classList.remove('multi', 'solo', 'lay-wide', 'lay-tall', 'is-spectating', 'is-climax', 'is-over');
       delete this.root.dataset.arr;
     }
 
@@ -171,11 +174,14 @@
       area.pairs.appendChild(area.pairChips);
 
       const cpu = p.type === 'cpu';
+      const ch = cpu && S4.cpuCharacter ? S4.cpuCharacter(p.level) : null;
+      area.char = ch;
       const info = h('div', { class: 'pa-info' }, [
         h('div', { class: 'pa-name' }, [
           h('span', { class: 'pa-suit', text: p.symbol }),
+          ch ? S4.charAvatar(ch, 'pa-avatar') : null,
           h('span', { class: 'pa-name-text', text: p.name }),
-          cpu ? h('span', { class: 'pa-lv', text: S4.cpuLevelLabel(p.level), title: S4.CPU.levelName(p.level) }) : null
+          cpu ? h('span', { class: 'pa-lv', text: S4.cpuLevelLabel(p.level), title: (ch ? ch.title : S4.CPU.levelName(p.level)) }) : null
         ]),
         area.lives,
         area.guard,
@@ -660,8 +666,9 @@
         a.livesText.textContent = '残り ' + down;
         a.lives.setAttribute('aria-label', '残りの裏向きカード ' + down + '枚');
 
-        // ガード
+        // ガード（盾アイコン・青いバリア。エンジンの guardActive に基づいて表示）
         a.guard.hidden = !p.guardActive;
+        a.root.classList.toggle('has-guard', p.guardActive && !over);
 
         // 獲得ペア
         if (a.pairCount !== p.capturedPairs.length) {
@@ -712,13 +719,17 @@
       else if (this.multi && p.eliminated) key = 'out';
       else if (!isCur) key = 'wait';
       else if (this._isCpu(p.id)) key = 'cpu|' + ph;
-      else key = [ph, p.guardActive, g.turn.memorySkipped, this.locked].join('|');
+      else key = [ph, p.guardActive, g.turn.memorySkipped, this.locked, g.turn.combo].join('|');
 
       if (key !== a.dockKey) {
         a.dockKey = key;
         const d = a.dock;
         d.innerHTML = '';
         d.className = 'pa-dock';
+        if (a.bubble) {
+          d.appendChild(a.bubble);
+          d.classList.add('has-bubble');
+        }
         if (ph === P.GAME_OVER) {
           d.classList.add('dock-over');
           const lose = this.multi && g.result ? (g.result.players[p.id].rank + '位') : 'LOSE…';
@@ -736,7 +747,8 @@
           const sub = CPU_GUIDE[ph];
           if (sub) d.appendChild(h('div', { class: 'note cpu-note', text: sub }));
         } else {
-          const guide = GUIDE[ph] || '';
+          let guide = GUIDE[ph] || '';
+          if (ph === P.COMBO_CHOICE) guide = S4.Special.comboInfo(g.turn.combo).title + ' さらに秘密を見破るか？';
           if (guide) d.appendChild(h('div', { class: 'guide', text: guide }));
           if (ph === P.ATTACK_TARGET) {
             if (g.turn.memorySkipped) d.appendChild(h('div', { class: 'note', text: '中央のカードが1枚以下のため、めくるフェーズはお休み' }));
@@ -750,11 +762,9 @@
           if (this.multi) {
             // 多人数戦：ボタンは中央の操作ボックスに表示（ここは案内のみ）
           } else if (ph === P.COMBO_CHOICE) {
-            d.classList.add('dock-actions');
-            d.appendChild(h('div', { class: 'dock-btns' }, [
-              h('button', { class: 'btn btn-gold', type: 'button', text: '連続攻撃する', dataset: { action: 'continue' } }),
-              h('button', { class: 'btn btn-ghost', type: 'button', text: 'ターン終了', dataset: { action: 'endturn' } })
-            ]));
+            d.classList.add('dock-actions', 'dock-combo');
+            d.appendChild(h('div', { class: 'combo-warn', text: '次の攻撃に失敗すると、自分のカードを1枚公開します。' }));
+            d.appendChild(h('div', { class: 'dock-btns' }, Battle.comboButtons()));
           }
           if (!this.multi && ph === P.PENALTY_SELECT) {
             d.classList.add('dock-actions', 'dock-penalty');
@@ -828,14 +838,16 @@
       ov.box.dataset.owner = cur.id;
       ov.box.className = 'co-box co-' + kind + ' color-' + cur.color;
 
-      const key = kind + '|' + cur.id + '|' + g.turn.turnTargetPlayerId;
+      const key = kind + '|' + cur.id + '|' + g.turn.turnTargetPlayerId + '|' + g.turn.combo;
       if (key !== ov.key) {
         ov.key = key;
         const d = ov.actions;
         d.innerHTML = '';
         if (kind === 'combo') {
           const tgt = g.players[g.turn.turnTargetPlayerId];
-          d.appendChild(h('div', { class: 'co-title', text: '連続攻撃する？' }));
+          const ci = S4.Special.comboInfo(g.turn.combo);
+          d.appendChild(h('div', { class: 'co-title co-combo-title tier-' + ci.tier, text: ci.title }));
+          d.appendChild(h('div', { class: 'co-q', text: 'さらに秘密を見破るか？' }));
           if (tgt) {
             d.appendChild(h('div', { class: 'co-note' }, [
               '連続攻撃できるのは ',
@@ -843,10 +855,8 @@
               ' のカードだけ'
             ]));
           }
-          d.appendChild(h('div', { class: 'dock-btns' }, [
-            h('button', { class: 'btn btn-gold', type: 'button', text: '連続攻撃する', dataset: { action: 'continue' } }),
-            h('button', { class: 'btn btn-ghost', type: 'button', text: 'ターン終了', dataset: { action: 'endturn' } })
-          ]));
+          d.appendChild(h('div', { class: 'co-note combo-warn', text: '次の攻撃に失敗すると、自分のカードを1枚公開します。' }));
+          d.appendChild(h('div', { class: 'dock-btns' }, Battle.comboButtons()));
         } else if (kind === 'penalty') {
           d.appendChild(h('div', { class: 'co-title', text: 'MISS… ペナルティ' }));
           d.appendChild(h('div', { class: 'co-note', text: '公開するカードを1枚選んでください（自分の手札をタップ）' }));
@@ -1003,6 +1013,7 @@
       const r = this.game.flipCenter(i);
       if (!r.ok) return;
       S4.Audio.play('flip');
+      FX.pulse(this.centerEls[i], 'tap-glow', 500);
       if (r.step === 2) {
         this.lock();
         this.render();
@@ -1016,7 +1027,7 @@
       const g = this.game;
       if (g.phase === P.ATTACK_TARGET || g.phase === P.ATTACK_NUMBER) {
         if (g.selectTarget(pi, ci).ok) {
-          S4.Audio.play('tap');
+          S4.Audio.play('cardSelect');
           this.render();
         }
       } else if (g.phase === P.PENALTY_SELECT && pi === g.currentPlayerIndex) {
@@ -1088,19 +1099,65 @@
       S4.Audio.play('start');
       const first = g.players[g.firstPlayerIndex];
       const sub = '先攻：' + first.name;
+      const total = Math.round(T.BATTLE_START_MS * (S4.FxPrefs.isSimple() ? 0.75 : 1));
       if (this.solo) {
-        // 人間が1人：画面中央に1つだけ表示
-        await this._banner({ title: 'BATTLE START！', sub: sub, kind: 'start', rotation: 0, ms: T.BATTLE_START_MS });
+        // 人間が1人：参加者（YOU VS CPUキャラクター）を表示する対戦開始演出（0°）
+        await this._intro(total, sub);
       } else {
         // 全員に向けて表示（多人数戦では各プレイヤーのエリアに、その人の向きで表示）
-        const pr = g.players.map(function (p) {
-          const o = { title: 'BATTLE START！', sub: sub, kind: 'start', rotation: p.rotation, ms: T.BATTLE_START_MS, position: p.seat };
-          if (this.multi) o.at = this._areaPoint(p.id);
-          return this._banner(o);
-        }, this);
-        await Promise.all(pr);
+        const seatBanners = function (title, s, ms) {
+          return Promise.all(g.players.map(function (p) {
+            const o = { title: title, sub: s, kind: 'start', rotation: p.rotation, ms: ms, position: p.seat };
+            if (this.multi) o.at = this._areaPoint(p.id);
+            return this._banner(o);
+          }, this));
+        }.bind(this);
+        if (!S4.FxPrefs.isSimple()) await seatBanners('SECRET BATTLE', '相手の秘密を見破れ！', Math.round(total * 0.45));
+        await seatBanners('BATTLE START！', sub, S4.FxPrefs.isSimple() ? total : Math.round(total * 0.55));
       }
+      // CPUの対戦開始のセリフ（演出と並行して表示。進行は止めない）
+      g.players.forEach(function (p) { if (p.type === 'cpu') this._say(p.id, 'start'); }, this);
       await this._startTurn();
+    }
+
+    /** 人間が1人の対戦の開始演出：SECRET BATTLE（YOU VS 参加CPU）→ BATTLE START！ */
+    async _intro(total, sub) {
+      const g = this.game;
+      const me = g.players.find(function (p) { return p.type === 'human'; });
+      const cpus = g.players.filter(function (p) { return p.type === 'cpu'; });
+      const simple = S4.FxPrefs.isSimple();
+      const vsList = h('div', { class: 'vi-cpus n' + cpus.length }, cpus.map(function (p) {
+        const ch = S4.cpuCharacter(p.level);
+        return h('div', { class: 'vi-cpu color-' + p.color }, [
+          S4.charAvatar(ch, 'vi-avatar'),
+          h('div', { class: 'vi-cpu-text' }, [
+            h('b', { text: p.symbol + ' ' + p.name }),
+            h('small', { text: S4.cpuLevelLabel(p.level) + ' ' + ch.title })
+          ])
+        ]);
+      }));
+      const title = h('div', { class: 'vi-title', text: 'SECRET BATTLE' });
+      const subEl = h('div', { class: 'vi-sub', text: '相手の秘密を見破れ！' });
+      const box = h('div', { class: 'vs-intro fx-temp' + (simple ? ' is-simple' : '') }, [
+        h('div', { class: 'vi-box' }, [
+          title,
+          subEl,
+          h('div', { class: 'vi-match' }, [
+            h('div', { class: 'vi-you color-' + me.color }, [h('span', { class: 'vi-you-lbl', text: 'YOU' }), h('b', { text: me.symbol + ' ' + me.name })]),
+            h('div', { class: 'vi-vs', text: 'VS' }),
+            vsList
+          ])
+        ])
+      ]);
+      this.fx.appendChild(box);
+      await this.sch.wait(Math.round(total * 0.55));
+      title.textContent = 'BATTLE START！';
+      subEl.textContent = sub;
+      box.classList.add('is-start');
+      await this.sch.wait(Math.round(total * 0.45));
+      box.classList.add('fx-out');
+      await this.sch.wait(160);
+      if (box.parentNode) box.parentNode.removeChild(box);
     }
 
     async _startTurn() {
@@ -1121,18 +1178,27 @@
       await this.sch.wait(T.FLIP_MS);
       if (r.pair) {
         const els = slots.map(function (i) { return this.centerEls[i]; }, this);
+        const cur = g.currentPlayerIndex;
         els.forEach(function (el) { el.classList.add('is-pair'); });
         S4.Audio.play('pair');
+        // 2枚を光のラインでつなぐ（描画専用。カードの位置・スロットは変更しない）
+        const a = S4.BattleFX.centerOf(this.fx, els[0]);
+        const b = S4.BattleFX.centerOf(this.fx, els[1]);
+        S4.BattleFX.link(this.fx, a, b, { ms: T.PAIR_SHOW_MS + 200, scheduler: this.sch });
+        this._say(cur, 'pair');
         await this._banner({ title: 'PAIR GET！', sub: '2枚獲得！', kind: 'pair', ms: T.PAIR_SHOW_MS });
+        // 獲得ペアがプレイヤーエリアへ移動する演出（コピーを使う）
+        els.forEach(function (el) { S4.BattleFX.fly(this.fx, el._card, this.areas[cur].pairs, { ms: 520, scheduler: this.sch }); }, this);
         g.resolveMemory();
         els.forEach(function (el) {
           el.classList.remove('is-pair');
           el.classList.add('is-capturing');
         });
         this.render();
-        FX.pulse(this.areas[g.currentPlayerIndex].pairs, 'pair-in', 900);
-        S4.Audio.play('guard');
-        FX.pulse(this.areas[g.currentPlayerIndex].guard, 'guard-in', 900);
+        FX.pulse(this.areas[cur].pairs, 'pair-in', 900);
+        S4.Audio.play('guardGet');
+        FX.pulse(this.areas[cur].guard, 'guard-in', 900);
+        FX.pulse(this.areas[cur].root, 'barrier-in', 900);
         const sch = this.sch;
         sch.set(function () {
           els.forEach(function (el) {
@@ -1148,7 +1214,8 @@
           ms: T.GUARD_BANNER_MS
         });
       } else {
-        S4.Audio.play('nomatch');
+        S4.Audio.play('mismatch');
+        // 記憶に必要な情報（数字・マーク）を覆わないよう、強い失敗演出はしない
         await this.sch.wait(Math.max(0, T.MISMATCH_SHOW_MS - T.FLIP_MS));
         g.resolveMemory();
         this.render();
@@ -1157,31 +1224,57 @@
       this._awaitInput();
     }
 
+    /**
+     * 攻撃の演出：攻撃者のエリアを光らせ、対象カードに照準を表示し、攻撃者から対象カードへ光を移動する。
+     * 多人数戦は攻撃宣言の表示時間（DECLARE_MS）の中で行う。2人対戦は ATTACK_FX_MS だけ表示する。
+     */
+    _attackFx(r) {
+      const atk = this.game.players[r.attacker];
+      const atkArea = this.areas[r.attacker];
+      const cardEl = this.areas[r.defender].cards[r.cardIndex];
+      const ms = Math.max(120, Math.min(T.ATTACK_FX_MS, (this.multi ? T.DECLARE_MS : T.ATTACK_FX_MS)));
+      S4.Audio.play('attack');
+      FX.pulse(atkArea.root, 'atk-glow', ms + 400);
+      FX.pulse(cardEl, 'fx-aim', (this.multi ? T.DECLARE_MS : ms) + 200);
+      const handEl = atkArea.root.querySelector('.pa-hand') || atkArea.root;
+      const from = S4.BattleFX.centerOf(this.fx, handEl);
+      const to = S4.BattleFX.centerOf(this.fx, cardEl);
+      return S4.BattleFX.beam(this.fx, from, to, { color: atk.color, ms: ms, scheduler: this.sch });
+    }
+
     async _attackSequence(r) {
       const g = this.game;
       const cardEl = this.areas[r.defender].cards[r.cardIndex];
       if (this.multi) {
-        // 攻撃内容を全員に見せてから結果を表示
+        // 攻撃内容を全員に見せてから結果を表示（攻撃の光は宣言の表示時間内）
         this._showDeclare(r);
+        this._attackFx(r);
         await this.sch.wait(T.DECLARE_MS);
         this._declareResult(r.hit);
+      } else {
+        this._attackFx(r);
+        await this.sch.wait(T.ATTACK_FX_MS);
       }
       if (r.hit) {
-        S4.Audio.play('hit');
+        // コンボ数はエンジンの値（r.combo）を使う。1回目：HIT／2～4連続：N COMBO
+        const ci = S4.Special.comboInfo(r.combo);
+        S4.Audio.play(S4.Audio.comboSound(r.combo));
         FX.pulse(cardEl, 'hit-flash', 900);
-        await this._banner({ title: 'HIT！', sub: '推理成功！', kind: 'hit' });
-        if (r.combo >= 2) {
-          S4.Audio.play('combo');
-          await this._banner({
-            title: r.combo + ' COMBO！',
-            sub: r.complete ? 'COMPLETE！' : '',
-            kind: 'combo',
-            ms: T.COMBO_BANNER_MS
-          });
-        }
+        const at = S4.BattleFX.centerOf(this.fx, cardEl);
+        S4.BattleFX.particles(this.fx, at, { kind: 'tier' + ci.tier, count: 8 + ci.tier * 3, dist: 40 + ci.tier * 12, scheduler: this.sch });
+        if (r.combo >= 4) FX.pulse(this.root, 'fx-combo4', 1400);
+        this._say(r.attacker, 'hit');
+        await this._banner({
+          title: ci.title,
+          sub: ci.sub,
+          sub2: r.complete ? 'COMPLETE！' : '',
+          kind: 'hit tier-' + ci.tier + (r.complete ? ' is-complete' : ''),
+          ms: r.combo >= 2 ? T.COMBO_BANNER_MS : T.BANNER_MS
+        });
         this._hideDeclare();
         if (this.multi && r.eliminated.length) await this._eliminatedSequence(r.eliminated);
         if (r.gameOver) return this._finish();
+        await this._checkClimax();
         g.proceedAfterAttack();
         if (r.turnEnds) return this._toNextTurn();
         return this._awaitInput();
@@ -1189,11 +1282,13 @@
 
       S4.Audio.play('miss');
       FX.pulse(cardEl, 'miss-shake', 600);
+      FX.pulse(cardEl, 'miss-frame', 900);
+      this._say(r.attacker, r.guardUsed ? 'guard' : 'miss');
       if (r.guardUsed) {
         await this._banner({ title: 'MISS...', sub: '推理失敗', kind: 'miss', ms: 900 });
-        S4.Audio.play('guard');
+        S4.Audio.play('guardBlock');
         FX.pulse(this.areas[r.attacker].root, 'guard-block', 1000);
-        await this._banner({ title: 'GUARD！', sub: 'ダメージ無効！', kind: 'guard', icon: FX.ICONS.shield, ms: T.GUARD_BANNER_MS });
+        await this._banner({ title: 'GUARD！ BLOCK！', sub: 'ダメージ無効！', kind: 'guard block', icon: FX.ICONS.shield, ms: T.GUARD_BANNER_MS });
         this._hideDeclare();
         g.proceedAfterAttack();
         return this._toNextTurn();
@@ -1206,11 +1301,21 @@
     }
 
     async _penaltySequence(r) {
-      S4.Audio.play('flip');
-      FX.pulse(this.areas[r.player].cards[r.cardIndex], 'penalty-reveal', 800);
-      await this.sch.wait(T.PENALTY_RESULT_MS);
+      S4.Audio.play('penalty');
+      const el = this.areas[r.player].cards[r.cardIndex];
+      FX.pulse(el, 'penalty-reveal', 900);
+      FX.pulse(this.areas[r.player].root, 'penalty-shake', 500);
+      // 公開されたカードを確認する時間（PENALTY_RESULT_MS）は従来どおり
+      await this._banner({
+        title: 'SECRET LOST...',
+        sub: '秘密のカードを1枚公開！',
+        kind: 'penalty',
+        rotation: this._rot(this.game.players[r.player]),
+        ms: T.PENALTY_RESULT_MS
+      });
       if (this.multi && r.eliminated.length) await this._eliminatedSequence(r.eliminated);
       if (r.gameOver) return this._finish();
+      await this._checkClimax();
       this.game.proceedAfterPenalty();
       return this._toNextTurn();
     }
@@ -1219,8 +1324,9 @@
     async _eliminatedSequence(ids) {
       const g = this.game;
       this.render();
-      S4.Audio.play('miss');
+      S4.Audio.play('eliminated');
       const self = this;
+      ids.forEach(function (pi) { self._say(pi, 'lose'); });
       await Promise.all(ids.map(function (pi) {
         const p = g.players[pi];
         FX.pulse(self.areas[pi].root, 'elim-flash', 1000);
@@ -1233,6 +1339,20 @@
           ms: T.ELIMINATED_MS
         });
       }));
+    }
+
+    /**
+     * 終盤戦の判定（カード公開・脱落の処理の後に行う。決着した場合は呼ばない）。
+     * 条件を満たしたら1回だけ FINAL PHASE！ を表示し、終盤戦BGMに切り替える（以後は対戦終了まで維持）。
+     */
+    async _checkClimax() {
+      if (this.climax || this.destroyed || this.skipping) return;
+      if (!S4.Special.isClimax(this.game)) return;
+      this.climax = true;
+      this.root.classList.add('is-climax');
+      S4.BGM.crossfadeTo('climax');
+      S4.Audio.play('climax');
+      await this._banner({ title: 'FINAL PHASE！', sub: '決着のときが近づいている！', kind: 'climax', ms: T.CLIMAX_MS });
     }
 
     async _toNextTurn() {
@@ -1263,19 +1383,28 @@
       const g = this.game;
       this.lock();
       this.render();
+      // BGMをフェードアウトしてから勝敗の効果音
+      S4.BGM.stop((S4.AUDIO_CONFIG || {}).winFadeMs);
       await this.sch.wait(500);
       // 勝敗確定時点の状態を保存済み。すべての手札を公開する。
       this.revealAll = true;
       this.render();
       await this.sch.wait(T.FLIP_MS + 150);
-      S4.Audio.play('win');
+      S4.Audio.play(S4.Audio.endSound(g.result, { solo: this.solo }));
       this._showWinOverlay();
     }
 
+    /**
+     * 勝利・敗北演出。主表示は1種類（PERFECT → MIRACLE → GIANT KILLING → SURVIVOR → WINNER）。
+     * 人間1人の対戦でCPUが勝った場合は DEFEAT。判定は勝敗確定時のスナップショット（game.result）から行う。
+     */
     _showWinOverlay() {
       const g = this.game;
       const res = g.result;
       const winner = res.winnerId != null ? g.players[res.winnerId] : null;
+      const sp = S4.Special.evaluate(res, { solo: this.solo });
+      const info = S4.Special.WIN_INFO[sp.main];
+      this.winInfo = sp;
       // 人間が1人：通常の向き／CPUが勝った場合：1Pの向き／それ以外：勝者の向き
       const rot = this.solo || !winner ? 0 : (winner.type === 'cpu' ? g.players[0].rotation : winner.rotation);
       const btn = h('button', { class: 'btn btn-gold btn-lg win-btn', type: 'button', text: 'リザルトを見る' });
@@ -1286,21 +1415,102 @@
         S4.Audio.play('tap');
         app.showResult(g, { skipped: skipped });
       });
-      const box = h('div', { class: 'win-box' + (winner ? ' color-' + winner.color : ''), style: { '--rot': rot + 'deg' } }, [
+      // CPUのセリフ（勝ったCPU、または人間1人の対戦で人間が勝った場合は2位のCPU）
+      let talker = null;
+      let talkEvent = null;
+      if (winner && winner.type === 'cpu') { talker = winner; talkEvent = 'win'; }
+      else if (this.solo && winner) {
+        const second = res.players.filter(function (p) { return p.type === 'cpu'; }).sort(function (a, b) { return a.rank - b.rank; })[0];
+        if (second) { talker = g.players[second.id]; talkEvent = 'lose'; }
+      }
+      let speech = null;
+      if (talker && S4.FxPrefs.speech && !this.skipped) {
+        const ch = S4.cpuCharacter(talker.level);
+        const line = S4.Dialogue.pick(ch.id, talkEvent, talker.id, true);
+        if (line) speech = h('div', { class: 'win-speech', dataset: { event: talkEvent, player: talker.id } }, [S4.charAvatar(ch, 'ws-avatar'), h('span', { class: 'ws-text', text: '「' + line + '」' })]);
+      }
+      const defeat = sp.main === 'defeat';
+      const perfect = sp.main === 'perfect';
+      const nameLine = winner
+        ? (winner.type === 'cpu' && S4.cpuCharacter ? S4.cpuCharacter(winner.level).icon + ' ' : '') + winner.name + ' WIN！'
+        : 'DRAW';
+      const box = h('div', {
+        class: 'win-box win-' + sp.main + (winner ? ' color-' + winner.color : ''),
+        style: { '--rot': rot + 'deg' },
+        dataset: { main: sp.main }
+      }, [
         h('div', { class: 'win-rays' }),
-        h('div', { class: 'win-crown', html: FX.ICONS.crown }),
-        h('div', { class: 'win-title', text: 'WINNER！' }),
-        h('div', { class: 'win-name', text: winner ? winner.name + ' WIN！' : 'DRAW' }),
-        res.perfect ? h('div', { class: 'win-perfect', text: 'PERFECT WIN！' }) : null,
-        res.perfect ? h('div', { class: 'win-perfect-sub', text: '4枚の秘密を守りきった！' }) : null,
+        defeat ? h('div', { class: 'win-defeat-icon', html: FX.ICONS.magnifier }) : h('div', { class: 'win-crown', html: FX.ICONS.crown }),
+        h('div', { class: 'win-title', text: info.title }),
+        defeat ? h('div', { class: 'win-sub', text: info.sub }) : null,
+        h('div', { class: 'win-name', text: nameLine }),
+        perfect ? h('div', { class: 'win-perfect-cards' }, [0, 1, 2, 3].map(function () { return h('span', { class: 'wpc color-' + winner.color }); })) : null,
+        !defeat && info.sub ? h('div', { class: 'win-perfect-sub', text: info.sub }) : null,
+        defeat ? h('div', { class: 'win-sub2', text: info.sub2 }) : null,
+        sp.badges.length ? h('div', { class: 'win-badges' }, sp.badges.map(function (b) { return h('span', { class: 'win-badge', text: S4.Special.BADGE_LABEL[b] }); })) : null,
+        speech,
         btn
       ]);
-      const overlay = h('div', { class: 'win-overlay' }, box);
+      const overlay = h('div', { class: 'win-overlay win-' + sp.main }, box);
       this.fx.appendChild(overlay);
+      if (!defeat && !S4.FxPrefs.isSimple()) {
+        const c = { x: this.fx.clientWidth / 2, y: this.fx.clientHeight / 2 };
+        S4.BattleFX.particles(this.fx, c, { kind: perfect ? 'perfect' : 'win', count: perfect ? 22 : 14, dist: 160, ms: 1100, scheduler: this.sch });
+      }
+      let delay = T.WIN_BUTTON_DELAY_MS + (perfect ? T.PERFECT_EXTRA_MS : 0);
+      if (S4.FxPrefs.isSimple()) delay = Math.round(delay * 0.7);
       this.sch.set(function () {
         btn.style.visibility = 'visible';
         btn.classList.add('pop-in');
-      }, T.WIN_BUTTON_DELAY_MS);
+      }, delay);
+    }
+
+    /* =================== CPUのセリフ =================== */
+
+    /**
+     * CPUキャラクターのセリフを、そのCPUのエリアの案内欄に吹き出しで表示する（進行は止めない）。
+     * 公開されたイベントの種類だけで選び、CPUの内部情報は使わない。演出専用の乱数を使う。
+     */
+    _say(pid, event) {
+      if (this.destroyed || this.skipping || !S4.FxPrefs.speech) return null;
+      const p = this.game.players[pid];
+      const a = this.areas[pid];
+      if (!p || p.type !== 'cpu' || !a || !a.char) return null;
+      const now = Date.now();
+      const pr = S4.Dialogue.priorityOf(event);
+      // 表示中のセリフより重要度が低いものは出さない（溜めずに捨てる）
+      if (a.bubble && a.bubbleUntil > now && a.bubblePri > pr) return null;
+      const line = S4.Dialogue.pick(a.char.id, event, pid);
+      if (!line) return null;
+      this._clearBubble(a);
+      const ms = S4.Dialogue.durationOf(event);
+      a.bubble = h('div', { class: 'speech-bubble', dataset: { event: event, player: pid }, 'aria-live': 'polite' }, [
+        h('span', { class: 'sb-text', text: line })
+      ]);
+      a.bubbleUntil = now + ms;
+      a.bubblePri = pr;
+      a.dock.appendChild(a.bubble);
+      a.dock.classList.add('has-bubble');
+      const bubble = a.bubble;
+      const self = this;
+      this.sch.set(function () {
+        if (a.bubble !== bubble) return;
+        bubble.classList.add('sb-out');
+        self.sch.set(function () { if (a.bubble === bubble) self._clearBubble(a); }, 180);
+      }, ms);
+      return line;
+    }
+
+    _clearBubble(a) {
+      if (a.bubble && a.bubble.parentNode) a.bubble.parentNode.removeChild(a.bubble);
+      if (a.dock) a.dock.classList.remove('has-bubble');
+      a.bubble = null;
+      a.bubbleUntil = 0;
+    }
+
+    _clearAllBubbles() {
+      const self = this;
+      this.areas.forEach(function (a) { if (a) self._clearBubble(a); });
     }
 
     /* =================== CPU =================== */
@@ -1365,6 +1575,7 @@
 
       if (plan.kind === 'flip') {
         const first = g.phase === P.MEMORY_FIRST;
+        if (first) this._say(actor, 'thinking');
         if (!await this._cpuWait(first ? D.FIRST_FLIP_MS : D.SECOND_FLIP_MS, tok)) return;
         const el = this.centerEls[plan.slot];
         el.classList.add('cpu-pick');
@@ -1384,6 +1595,7 @@
       }
 
       if (plan.kind === 'attack') {
+        if (g.turn.attackCount === 0 && g.turn.memorySkipped) this._say(actor, 'thinking');
         if (!await this._cpuWait(D.TARGET_MS, tok)) return;
         const t = g.turn.target;
         if (g.phase === P.ATTACK_TARGET || !t || t.playerIndex !== plan.target || t.cardIndex !== plan.cardIndex) {
@@ -1396,7 +1608,7 @@
         const def = g.players[plan.target];
         FX.pulse(this.areas[plan.target].cards[plan.cardIndex], 'cpu-aim', 1400);
         await this._banner({
-          title: me.name + ' の攻撃！',
+          title: (this.areas[actor].char ? this.areas[actor].char.icon + ' ' : '') + me.name + ' の攻撃！',
           sub: def.symbol + ' ' + def.name + ' の ' + (plan.cardIndex + 1) + '枚目（小さい順）',
           kind: 'cpu',
           ms: Math.round(D.TARGET_MS * this.speed)
@@ -1405,7 +1617,8 @@
         const r2 = g.selectNumber(plan.number, actor);
         if (!r2.ok) return this._cpuFail(plan, r2);
         this.render();
-        // 宣言した数字は大切な情報なので、速度設定で短くしない
+        // 宣言した数字は大切な情報なので、速度設定で短くしない（セリフとは別に必ず表示する）
+        this._say(actor, 'attack');
         await this._banner({ title: 'このカードは ' + plan.number + ' だ！', kind: 'cpu-declare', ms: D.DECLARE_MS });
         if (!await this._cpuWait(0, tok)) return;
         const r = g.confirmAttack(actor);
@@ -1418,6 +1631,7 @@
         if (!await this._cpuWait(D.COMBO_MS, tok)) return;
         this.lock();
         this.render();
+        this._say(actor, plan.cont ? 'combo' : 'turnEnd');
         await this._banner({
           title: me.name + '　' + (plan.cont ? '連続攻撃！' : 'ターン終了'),
           kind: plan.cont ? 'combo' : 'cpu',
@@ -1461,6 +1675,10 @@
       this.resume();
       this.lock();
       this._hideDeclare();
+      this._clearAllBubbles();
+      // スキップ中はBGM・効果音・個別の演出を止める（終了後にまとめて鳴らすこともしない）
+      S4.BGM.stop((S4.AUDIO_CONFIG || {}).fadeOutMs);
+      S4.Audio.setSuppressed(true);
       this.fx.innerHTML = '';
       this.fx.appendChild(h('div', { class: 'skip-overlay' }, [h('div', { class: 'skip-box' }, [h('b', { text: 'SKIP' }), h('span', { text: '結果を計算中…' })])]));
       const self = this;
@@ -1476,11 +1694,12 @@
         }
         if (g.phase === P.GAME_OVER) {
           self.skipping = false;
+          S4.Audio.setSuppressed(false);
           self.fx.innerHTML = '';
           self.centerEls.forEach(function (el) { el.classList.remove('is-pair', 'is-capturing', 'cpu-pick'); });
           self.revealAll = true;
           self.render();
-          S4.Audio.play('win');
+          S4.Audio.play(S4.Audio.endSound(g.result, { solo: self.solo }));
           self._showWinOverlay();
           return;
         }
@@ -1490,6 +1709,14 @@
       this.sch.set(chunk, 60);
     }
   }
+
+  /** 連続攻撃／ターン終了のボタン（暖色系／青系で区別。どちらかを過度に強調しない） */
+  Battle.comboButtons = function () {
+    return [
+      h('button', { class: 'btn btn-continue', type: 'button', dataset: { action: 'continue' } }, [h('span', { class: 'ico', html: FX.ICONS.magnifier }), '連続攻撃する']),
+      h('button', { class: 'btn btn-endturn', type: 'button', text: 'ターン終了', dataset: { action: 'endturn' } })
+    ];
+  };
 
   S4.Battle = Battle;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

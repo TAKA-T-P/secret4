@@ -217,8 +217,18 @@ async function setup(page, cfg, label) {
   const summary = await page.locator('#setup-summary').textContent();
   const cpus = cfg.n - cfg.humans;
   check(summary.indexOf('人間' + cfg.humans + '人＋CPU' + cpus + '人') >= 0, label + 'summary ' + summary);
-  const cpuNames = await page.locator('.player-row.is-cpu .cpu-name').allTextContents();
-  check(cpuNames.every((t, i) => t === 'CPUCPU ' + (i + 1)), label + 'CPU names numbered ' + cpuNames.join('/'));
+  // 第4段階：CPUの名前はキャラクター名（同じキャラクターが複数なら①②③）
+  const cpuNames = await page.locator('.player-row.is-cpu .cpu-name .cn-text').allTextContents();
+  const expNames = await page.evaluate((c) => {
+    const lineup = [{ type: 'human' }];
+    for (let i = 1; i < c.n; i++) {
+      const cpu = c.types ? c.types[i - 1] === 'cpu' : true;
+      lineup.push(cpu ? { type: 'cpu', level: c.levels[i - 1] || '3' } : { type: 'human' });
+    }
+    return S4.cpuCharacterNames(lineup).filter((x) => x);
+  }, { n: cfg.n, types: cfg.types || null, levels: cfg.levels });
+  check(cpuNames.join() === expNames.join(), label + 'CPU character names ' + cpuNames.join('/') + ' vs ' + expNames.join('/'));
+  check((await page.locator('.player-row.is-cpu .cpu-name .cpu-tag').count()) === cpus, label + 'CPU tag shown');
   await page.locator('#setup-first .seg-btn').nth(0).click();
 }
 
@@ -361,7 +371,7 @@ async function finishAndResult(page, cfg, label, vp, skipped) {
   } else if (g.types[g.w] === 'cpu') {
     check(res.rot === '0', label + 'result in 1P orientation when CPU wins');
   }
-  if (cfg.n > 2) check(res.rankText.some((t) => /CPU \d+.*Lv\.(1|2|3|4|5|MAX)/.test(t)), label + 'ranking shows CPU level');
+  if (cfg.n > 2) check(res.rankText.some((t) => /CPU ?Lv\.(1|2|3|4|5|MAX)/.test(t)), label + 'ranking shows CPU level');
   check(res.skippedNote === !!skipped, label + 'skip note ' + skipped);
   if (vp.shots) await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-${cfg.key}-result.png`) });
 }
@@ -386,7 +396,8 @@ async function finishAndResult(page, cfg, label, vp, skipped) {
       await chooseHands(page, cfg, label);
       const snap = await snapshot(page);
       check(snap.players.filter((p) => p.type === 'cpu').map((p) => p.name).join() ===
-        snap.players.filter((p) => p.type === 'cpu').map((_, i) => 'CPU ' + (i + 1)).join(), label + 'CPU names in game');
+        (await page.evaluate((pl) => S4.cpuCharacterNames(pl).filter((x) => x), snap.players.map((p) => ({ type: p.type, level: p.level })))).join(),
+      label + 'CPU character names in game');
       check(snap.players.every((p, i) => p.type === 'human' || p.level === cfg.levels[i - 1]), label + 'CPU levels applied');
 
       // 観戦のテスト：人間がわざと負ける（CPUが2人以上残る構成のみ）

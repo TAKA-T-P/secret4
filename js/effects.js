@@ -79,7 +79,8 @@
     }, [
       o.icon ? h('div', { class: 'fx-icon', html: o.icon }) : null,
       h('div', { class: 'fx-title', text: o.title }),
-      o.sub ? h('div', { class: 'fx-sub', text: o.sub }) : null
+      o.sub ? h('div', { class: 'fx-sub', text: o.sub }) : null,
+      o.sub2 ? h('div', { class: 'fx-sub2', text: o.sub2 }) : null
     ]);
     if (o.at) {
       // 指定位置（px）に表示。多人数戦で中央エリアや各プレイヤーのエリアに合わせる
