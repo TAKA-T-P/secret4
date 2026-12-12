@@ -1,0 +1,114 @@
+/* =========================================================
+ * SECRET 4 - effects.js
+ * DOMヘルパー・タイマー管理・演出（バナー表示など）。
+ * ========================================================= */
+(function (root) {
+  'use strict';
+  const S4 = (root.S4 = root.S4 || {});
+
+  /** 簡易DOM生成: h('div', {class:'a', onclick:fn}, [children...]) */
+  function h(tag, attrs, children) {
+    const el = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        const v = attrs[k];
+        if (v == null || v === false) return;
+        if (k === 'class') el.className = v;
+        else if (k === 'text') el.textContent = v;
+        else if (k === 'html') el.innerHTML = v;
+        else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+        else if (k.indexOf('on') === 0 && typeof v === 'function') el.addEventListener(k.slice(2), v);
+        else if (k === 'dataset') Object.keys(v).forEach(function (d) { el.dataset[d] = v[d]; });
+        else if (v === true) el.setAttribute(k, '');
+        else el.setAttribute(k, v);
+      });
+    }
+    if (children != null) {
+      (Array.isArray(children) ? children : [children]).forEach(function (c) {
+        if (c == null || c === false) return;
+        el.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
+      });
+    }
+    return el;
+  }
+
+  /**
+   * タイマー管理。clearAll() で予約済みの処理をすべて取り消す。
+   * wait() の Promise は取り消されると解決されない（以降の処理は実行されない）。
+   */
+  function createScheduler() {
+    const timers = new Set();
+    let generation = 0;
+    return {
+      set: function (fn, ms) {
+        const gen = generation;
+        const id = setTimeout(function () {
+          timers.delete(id);
+          if (gen === generation) fn();
+        }, ms);
+        timers.add(id);
+        return id;
+      },
+      wait: function (ms) {
+        const self = this;
+        return new Promise(function (resolve) { self.set(resolve, ms); });
+      },
+      clearAll: function () {
+        generation++;
+        timers.forEach(function (id) { clearTimeout(id); });
+        timers.clear();
+      }
+    };
+  }
+
+  /**
+   * 中央にバナーを表示する。
+   * @param {HTMLElement} layer 表示先
+   * @param {{title:string, sub?:string, kind?:string, rotation?:number, ms?:number, scheduler}} o
+   */
+  function banner(layer, o) {
+    const el = h('div', {
+      class: 'fx-banner fx-' + (o.kind || 'info') + (o.rotation === 180 ? ' rot-180' : '') + ' pos-' + (o.position || 'center')
+    }, [
+      o.icon ? h('div', { class: 'fx-icon', html: o.icon }) : null,
+      h('div', { class: 'fx-title', text: o.title }),
+      o.sub ? h('div', { class: 'fx-sub', text: o.sub }) : null
+    ]);
+    layer.appendChild(el);
+    const ms = o.ms || S4.TIMING.BANNER_MS;
+    const sch = o.scheduler;
+    // 取り消された場合も要素が残らないように、レイヤー掃除は呼び出し側の clear でも行う
+    return sch.wait(ms).then(function () {
+      el.classList.add('fx-out');
+      return sch.wait(180);
+    }).then(function () {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+  }
+
+  /** クラスを一時的に付与する（アニメーション再生用） */
+  function pulse(el, cls, ms) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth; // reflow でアニメーションを再生し直す
+    el.classList.add(cls);
+    setTimeout(function () { el.classList.remove(cls); }, ms || 700);
+  }
+
+  const ICONS = {
+    shield:
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3z" fill="currentColor" opacity=".25"/><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    crown:
+      '<svg viewBox="0 0 64 48" aria-hidden="true"><path d="M6 40 2 10l16 12L32 2l14 20 16-12-4 30z" fill="currentColor"/><rect x="6" y="40" width="52" height="6" rx="2" fill="currentColor"/><circle cx="32" cy="28" r="4" fill="#0b1530"/></svg>',
+    magnifier:
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m15 15 6 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>'
+  };
+
+  S4.h = h;
+  S4.Effects = {
+    createScheduler: createScheduler,
+    banner: banner,
+    pulse: pulse,
+    ICONS: ICONS
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);

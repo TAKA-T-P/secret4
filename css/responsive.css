@@ -1,0 +1,89 @@
+/* =========================================================
+ * SECRET 4 - responsive.css
+ * 画面サイズ別の調整。
+ * 対戦画面のカードサイズは battle.js の layout() で計算するため、
+ * ここでは文字サイズや余白など補助的な調整のみ行う。
+ * ========================================================= */
+
+/* ---------- 低い横画面（スマートフォン横向きなど） ---------- */
+@media (max-height: 540px) and (orientation: landscape) {
+  .title-wrap { gap: 12px; padding-top: calc(10px + var(--safe-t)); }
+  .logo-secret { font-size: 13vh; }
+  .logo-four { width: 19vh; height: 19vh; }
+  .four-num { font-size: 16vh; }
+  .logo-ja { margin-top: 2px; }
+  .logo-catch { margin-top: 2px; }
+  .title-menu { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(860px, 100%); }
+  .title-btn.is-primary { grid-column: auto; min-height: 76px; }
+  .title-btn { padding-left: 14px; min-height: 76px; }
+  .tb-num { display: none; }
+  .is-primary .tb-label { font-size: 19px; }
+  .tb-label { font-size: 17px; }
+
+  .hand-inner { --cw: clamp(40px, min(8vw, 19vh), 84px); }
+  .hs-grid { grid-template-columns: repeat(var(--grid-cols, 5), var(--cw)); }
+  .hs-head h2 { margin: 2px 0; }
+  .hs-hint { display: none; }
+  .hs-preview-box { --cw: clamp(30px, 9vh, 48px); }
+
+  .howto-illus { min-height: 110px; padding: 6px; }
+  .howto-slide { padding: 10px; gap: 6px; }
+  .howto-text p { margin: 3px 0; line-height: 1.5; }
+
+  .pass-box { padding: 14px 18px; gap: 8px; }
+  .pass-suit { font-size: 44px; }
+}
+
+/* ---------- 狭い画面（スマートフォン縦向き） ---------- */
+@media (max-width: 480px) {
+  .choice-cards { grid-template-columns: 1fr; }
+  .page-head h2 { font-size: 19px; }
+  .head-spacer, .back-btn, .howto-page { min-width: 72px; }
+  .title-btn { padding-left: 46px; }
+  .tb-label { font-size: 18px; }
+  .hs-actions { width: 100%; }
+  .res-table { font-size: 13px; }
+  .res-table th, .res-table td { padding: 7px 6px; }
+  .modal-box { padding: 16px; }
+}
+
+/* ---------- 対戦画面：小さいカードのときの文字調整 ---------- */
+@media (max-width: 520px), (max-height: 520px) {
+  .pa-name { font-size: 13px; }
+  .pa-suit { width: 22px; height: 22px; font-size: 15px; }
+  .life-pip { font-size: 13px; }
+  .pa-pairs .lbl { display: none; }
+  .pa-dock .guide { font-size: 15px; }
+  .num-btn { font-size: 18px; min-height: 40px; }
+  .ap-pick-value { font-size: 20px; }
+  .btn-attack { min-height: 44px; font-size: 15px; }
+  .btn-cancel { min-height: 36px; }
+  .ap-side { width: clamp(96px, 26%, 130px); }
+  .fx-banner { padding: 8px 18px 10px; min-width: 0; }
+  .fx-icon { width: 38px; height: 38px; }
+  .dock-btns .btn { min-height: 44px; font-size: 14px; padding: 4px 10px; }
+  .hand-card.is-targeted::after,
+  .hand-card.is-penalty-selected::after { top: -15px; font-size: 9px; }
+}
+
+/* 横並びモードで高さが小さい場合：パネル内の余白を詰める */
+@media (max-height: 520px) {
+  .mode-row .attack-panel { padding: 4px 8px; gap: 8px; }
+  .mode-row .ap-numbers { gap: 4px; }
+  .mode-row .num-btn { min-height: 38px; }
+  .mode-row .ap-side { gap: 4px; }
+  .mode-row .btn-cancel { min-height: 34px; }
+  .mode-row .ap-pick { display: none; }
+}
+
+/* ---------- 大きな画面（PC） ---------- */
+@media (min-width: 1100px) and (min-height: 760px) {
+  .pa-name { font-size: 17px; }
+  .pa-dock .guide { font-size: 22px; }
+}
+
+/* マウス操作 */
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { filter: brightness(1.1); }
+  .num-btn:hover { filter: brightness(1.2); }
+}

@@ -1,0 +1,194 @@
+/* =========================================================
+ * SECRET 4 - cards.css
+ * カードの見た目。
+ *   .card         … 枠（--cw × --ch。横長は .landscape で入れ替え）
+ *   .card-orient  … 表示方向（中央カードは 90° 回転）
+ *   .card-flip    … フリップ（rotateY）
+ * 回転とフリップを別要素に分けることで、互いに干渉しない。
+ * ========================================================= */
+
+/* カードサイズ --cw / --ch は親要素（:root の既定値または各画面）から継承する */
+.card {
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--cw);
+  height: var(--ch);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.card.landscape { width: var(--ch); height: var(--cw); }
+
+.card-orient {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--cw);
+  height: var(--ch);
+  transform: translate(-50%, -50%);
+  -webkit-perspective: 900px;
+  perspective: 900px;
+}
+/* 中央カード：時計回りに90° */
+.card.landscape .card-orient { transform: translate(-50%, -50%) rotate(90deg); }
+
+.card-flip {
+  position: absolute;
+  inset: 0;
+  -webkit-transform-style: preserve-3d;
+  transform-style: preserve-3d;
+  transition: transform 0.42s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.card.is-up .card-flip { transform: rotateY(180deg); }
+
+/*
+ * 表裏の切り替え：backface-visibility に加えて、フリップの中間点（カードが真横を向いた瞬間）で
+ * 表示面を入れ替える。backface-visibility の対応が不完全な環境でも裏面が正しく見える。
+ */
+.card-face {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--cw) * 0.12);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  overflow: hidden;
+  transition: opacity 0s linear 0.21s;
+}
+.card-front { opacity: 0; }
+.card.is-up .card-front { opacity: 1; }
+.card.is-up .card-back { opacity: 0; }
+
+/* ---------- 表面 ---------- */
+.card-front {
+  transform: rotateY(180deg);
+  background: linear-gradient(160deg, #ffffff, #f4efe2);
+  border: 1px solid #d9d1bb;
+  color: var(--pc-2, #333);
+  box-shadow: inset 0 0 0 calc(var(--cw) * 0.04) #fff, inset 0 0 0 calc(var(--cw) * 0.055) rgba(0, 0, 0, 0.08);
+}
+.card-front .corner {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.95;
+  font-weight: 900;
+}
+.card-front .corner b { font-size: calc(var(--cw) * 0.22); font-family: var(--font-display);
+  font-weight: 900; }
+.card-front .corner i { font-style: normal; font-size: calc(var(--cw) * 0.18); }
+.card-front .corner.tl { left: 7%; top: 5%; }
+.card-front .corner.br { right: 7%; bottom: 5%; transform: rotate(180deg); }
+.card-front .center-mark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.card-front .big {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: calc(var(--cw) * 0.52);
+  letter-spacing: -0.04em;
+}
+.card-front .pip { font-size: calc(var(--cw) * 0.3); margin-top: calc(var(--cw) * 0.02); }
+
+/* ---------- 裏面 ---------- */
+.card-back {
+  --bk1: #1d2f68;
+  --bk2: #0b1636;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(242, 201, 76, 0.22), transparent 38%),
+    repeating-linear-gradient(45deg, rgba(242, 201, 76, 0.13) 0 1.5px, transparent 1.5px 8px),
+    repeating-linear-gradient(-45deg, rgba(242, 201, 76, 0.13) 0 1.5px, transparent 1.5px 8px),
+    linear-gradient(160deg, var(--bk1), var(--bk2));
+  border: 1.5px solid rgba(242, 201, 76, 0.6);
+  box-shadow: inset 0 0 0 calc(var(--cw) * 0.05) var(--bk2), inset 0 0 0 calc(var(--cw) * 0.065) rgba(242, 201, 76, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.card-back.back-blue { --bk1: #2a5ad0; --bk2: #0d2263; }
+.card-back.back-red { --bk1: #c42a4c; --bk2: #5c0c22; }
+.card-back.back-green { --bk1: #1d9a62; --bk2: #0a4a2d; }
+.card-back.back-gold { --bk1: #c48f12; --bk2: #5c4004; }
+.back-emblem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--cw) * 0.5);
+  height: calc(var(--cw) * 0.5);
+  border-radius: 50%;
+  border: calc(var(--cw) * 0.03) solid rgba(242, 201, 76, 0.85);
+  background: rgba(5, 10, 28, 0.55);
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: calc(var(--cw) * 0.3);
+  line-height: 1;
+}
+
+/* ---------- 共通の状態 ---------- */
+.card .kept-badge { display: none; }
+
+.glow-gold .card-face { box-shadow: 0 0 0 3px var(--gold), 0 0 14px rgba(242, 201, 76, 0.8); }
+.glow-red .card-face { box-shadow: 0 0 0 3px var(--danger), 0 0 14px rgba(255, 90, 110, 0.8); }
+
+/* ---------- 手札選択 ---------- */
+button.card {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+}
+.hs-card { transition: transform 0.15s, opacity 0.15s; }
+.hs-card .card-face { transition: box-shadow 0.15s, opacity 0s linear 0.21s; }
+.hs-card.is-selected { transform: translateY(-8%); }
+.hs-card.is-selected .card-face {
+  box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(242, 201, 76, 0.75);
+}
+.hs-card.is-dim { opacity: 0.45; }
+.hs-check {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #2a1c00;
+  font-weight: 900;
+  font-size: 14px;
+  line-height: 24px;
+  text-align: center;
+  transform: scale(0);
+  transition: transform 0.15s;
+  z-index: 2;
+}
+.hs-card.is-selected .hs-check { transform: scale(1); }
+.hs-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 8px; }
+
+/* ---------- リザルト ---------- */
+.res-card.was-revealed { opacity: 0.55; }
+.res-card.was-kept .card-face { box-shadow: 0 0 0 2px var(--gold), 0 0 10px rgba(242, 201, 76, 0.6); }
+.res-card .kept-badge,
+.hand-card.is-kept .kept-badge {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--gold);
+  color: #2a1c00;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  z-index: 3;
+  white-space: nowrap;
+}

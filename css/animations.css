@@ -1,0 +1,170 @@
+/* =========================================================
+ * SECRET 4 - animations.css
+ * アニメーション定義。テンポを損なわない短い演出にする。
+ * ========================================================= */
+
+@keyframes screen-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slide-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes pop-in-rot {
+  from { opacity: 0; transform: rotate(180deg) scale(0.85); }
+  to { opacity: 1; transform: rotate(180deg) scale(1); }
+}
+.pop-in { animation: pop-in 0.25s ease-out; }
+
+/* タイトル */
+@keyframes float-suit {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50% { transform: translateY(-14px) rotate(6deg); }
+}
+@keyframes ring-glow {
+  0%, 100% { box-shadow: 0 0 18px rgba(242, 201, 76, 0.45), inset 0 0 14px rgba(242, 201, 76, 0.3); }
+  50% { box-shadow: 0 0 34px rgba(242, 201, 76, 0.8), inset 0 0 22px rgba(242, 201, 76, 0.5); }
+}
+
+/* 選択可能カードの点滅 */
+@keyframes target-pulse {
+  0%, 100% { box-shadow: inset 0 0 0 calc(var(--cw) * 0.05) var(--bk2), inset 0 0 0 calc(var(--cw) * 0.065) rgba(242, 201, 76, 0.45), 0 0 0 2px rgba(255, 255, 255, 0.25); }
+  50% { box-shadow: inset 0 0 0 calc(var(--cw) * 0.05) var(--bk2), inset 0 0 0 calc(var(--cw) * 0.065) rgba(242, 201, 76, 0.45), 0 0 0 3px rgba(242, 201, 76, 0.85), 0 0 14px rgba(242, 201, 76, 0.6); }
+}
+@keyframes penalty-pulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(255, 90, 110, 0.35); }
+  50% { box-shadow: 0 0 0 3px rgba(255, 90, 110, 0.95), 0 0 16px rgba(255, 90, 110, 0.7); }
+}
+@keyframes center-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+
+/* 中央カード */
+@keyframes pair-glow {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.15); }
+}
+@keyframes capture-out {
+  0% { transform: scale(1); opacity: 1; }
+  40% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(0.3); opacity: 0; }
+}
+
+/* パネル */
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* バナー */
+@keyframes banner-in {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes banner-in-rot {
+  from { opacity: 0; transform: translate(-50%, -50%) rotate(180deg) scale(0.6); }
+  to { opacity: 1; transform: translate(-50%, -50%) rotate(180deg) scale(1); }
+}
+@keyframes banner-out {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  to { opacity: 0; transform: translate(-50%, -50%) scale(1.15); }
+}
+@keyframes banner-out-rot {
+  from { opacity: 1; transform: translate(-50%, -50%) rotate(180deg) scale(1); }
+  to { opacity: 0; transform: translate(-50%, -50%) rotate(180deg) scale(1.15); }
+}
+
+/* 勝利 */
+@keyframes win-in {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes win-in-rot {
+  from { opacity: 0; transform: rotate(180deg) scale(0.4); }
+  to { opacity: 1; transform: rotate(180deg) scale(1); }
+}
+@keyframes rays-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes crown-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes perfect-shine {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.25); }
+}
+
+/* ---------- JSで一時的に付与するクラス ---------- */
+
+/* ターン切り替え：エリアの発光 */
+@keyframes turn-flash {
+  0% { box-shadow: 0 0 0 0 rgba(242, 201, 76, 0.9), inset 0 0 40px rgba(242, 201, 76, 0.4); }
+  100% { box-shadow: 0 0 0 1px rgba(242, 201, 76, 0.55), 0 0 26px var(--pc-soft); }
+}
+.pa.turn-flash { animation: turn-flash 0.9s ease-out; }
+
+/* 攻撃成功：光 */
+@keyframes hit-flash {
+  0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 1), 0 0 0 rgba(242, 201, 76, 0); }
+  40% { box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.9), 0 0 40px rgba(242, 201, 76, 1); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0), 0 0 0 rgba(242, 201, 76, 0); }
+}
+.hand-card.hit-flash .card-face { animation: hit-flash 0.9s ease-out; }
+
+/* 攻撃失敗：軽い振動 */
+@keyframes miss-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(4px); }
+}
+.hand-card.miss-shake { animation: miss-shake 0.45s ease-in-out; }
+
+@keyframes damage-flash {
+  0% { box-shadow: inset 0 0 0 rgba(255, 90, 110, 0); }
+  30% { box-shadow: inset 0 0 60px rgba(255, 90, 110, 0.55); }
+  100% { box-shadow: inset 0 0 0 rgba(255, 90, 110, 0); }
+}
+.pa.damage-flash { animation: damage-flash 0.7s ease-out; }
+
+/* ガード成功：盾による防御 */
+@keyframes guard-block {
+  0% { box-shadow: 0 0 0 0 rgba(160, 210, 255, 0.95), inset 0 0 0 rgba(160, 210, 255, 0); }
+  35% { box-shadow: 0 0 0 6px rgba(160, 210, 255, 0.7), inset 0 0 50px rgba(160, 210, 255, 0.5); }
+  100% { box-shadow: 0 0 0 0 rgba(160, 210, 255, 0), inset 0 0 0 rgba(160, 210, 255, 0); }
+}
+.pa.guard-block { animation: guard-block 1s ease-out; }
+
+@keyframes penalty-reveal {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+.hand-card.penalty-reveal { animation: penalty-reveal 0.6s ease-out; }
+.hand-card.penalty-reveal .card-face { box-shadow: 0 0 0 3px var(--danger), 0 0 22px rgba(255, 90, 110, 0.8); }
+
+/* ペア獲得・ガード出現 */
+@keyframes pair-in {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.25); filter: brightness(1.5); }
+  100% { transform: scale(1); }
+}
+.pa-pairs.pair-in .chips { animation: pair-in 0.7s ease-out; transform-origin: left center; }
+@keyframes guard-in {
+  0% { transform: scale(0); opacity: 0; }
+  60% { transform: scale(1.35); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.pa-guard.guard-in { animation: guard-in 0.6s cubic-bezier(0.2, 1.4, 0.4, 1); }
+
+/* 動きを減らす設定 */
+@media (prefers-reduced-motion: reduce) {
+  .title-bg .ts,
+  .four-ring,
+  .win-rays,
+  .win-crown,
+  .slot.is-selectable .card-back,
+  .hand-card.is-targetable .card-back { animation: none !important; }
+}
