@@ -18,10 +18,10 @@
       this.prefs = S4.Storage.load();
       S4.Audio.setEnabled(this.prefs.soundEnabled);
       this.settings = {
-        playerCount: 2,
+        playerCount: this.prefs.lastPlayerCount,
         difficulty: this.prefs.lastDifficulty,
         firstPlayer: this.prefs.lastFirstPlayer,
-        names: S4.DEFAULT_SETTINGS.names.slice(0, 2)
+        names: S4.DEFAULT_SETTINGS.names.slice(0, 4)
       };
       const self = this;
       UI.renderTitle(function (id) { self.onTitleMenu(id); });
@@ -86,10 +86,12 @@
 
     normalizedNames: function () {
       const s = this.settings;
-      return s.names.map(function (n, i) {
-        const t = String(n || '').trim().slice(0, S4.NAME_MAX_LENGTH);
-        return t || S4.DEFAULT_SETTINGS.names[i];
-      });
+      const out = [];
+      for (let i = 0; i < 4; i++) {
+        const t = String(s.names[i] || '').trim().slice(0, S4.NAME_MAX_LENGTH);
+        out.push(t || S4.DEFAULT_SETTINGS.names[i]);
+      }
+      return out;
     },
 
     /** 同じ設定で手札選択から開始（前回のデータは引き継がない） */
@@ -97,12 +99,13 @@
       this.endBattle();
       const s = this.settings;
       s.names = this.normalizedNames();
-      this.prefs = S4.Storage.save({ lastDifficulty: s.difficulty, lastFirstPlayer: s.firstPlayer });
+      if (s.firstPlayer !== 'random' && s.firstPlayer >= s.playerCount) s.firstPlayer = 'random';
+      this.prefs = S4.Storage.save({ lastDifficulty: s.difficulty, lastFirstPlayer: s.firstPlayer, lastPlayerCount: s.playerCount });
       this.game = new S4.Game({
         playerCount: s.playerCount,
         difficulty: s.difficulty,
         firstPlayer: s.firstPlayer,
-        names: s.names
+        names: s.names.slice(0, s.playerCount)
       });
       this.handFlow(0);
     },
@@ -121,11 +124,15 @@
 
       UI.renderPass({
         player: p,
+        index: index,
+        total: game.players.length,
         others: others,
         rotation: p.rotation,
         onReady: function () {
           UI.renderHandSelect({
             player: p,
+            index: index,
+            total: game.players.length,
             rule: game.rule,
             rotation: p.rotation,
             onConfirm: function (values) {

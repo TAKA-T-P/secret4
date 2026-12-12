@@ -210,11 +210,15 @@ async function run() {
     // あそびかた
     await page.locator('.title-btn').nth(2).click();
     await page.waitForSelector('#screen-howto.is-active');
-    check((await page.locator('#howto-page').textContent()) === '1 / 10', 'howto page 1/10');
+    const howtoTotal = await page.evaluate(() => S4.HOWTO_SLIDES.length);
+    check(howtoTotal === 15, 'howto has 15 slides (10 + 5 for 3-4 players)');
+    check((await page.locator('#howto-page').textContent()) === '1 / ' + howtoTotal, 'howto page 1/N');
     for (let i = 0; i < 4; i++) await page.locator('#howto-next').click();
-    check((await page.locator('#howto-page').textContent()) === '5 / 10', 'howto next');
+    check((await page.locator('#howto-page').textContent()) === '5 / ' + howtoTotal, 'howto next');
     await shot(page, vp, '02-howto');
-    for (let i = 0; i < 5; i++) await page.locator("#howto-next").click();
+    for (let i = 5; i < howtoTotal; i++) await page.locator("#howto-next").click();
+    check((await page.locator('#howto-page').textContent()) === howtoTotal + ' / ' + howtoTotal, 'howto last page');
+    await shot(page, vp, '02-howto-last');
     check(await page.locator('#howto-next').isDisabled(), 'howto last page next disabled');
     await page.locator('#howto-close2').click();
     await page.waitForSelector('#screen-title.is-active');
@@ -229,8 +233,10 @@ async function run() {
     // 対戦設定
     await page.locator('.title-btn').nth(0).click();
     await page.waitForSelector('#screen-setup.is-active');
+    check(await page.locator('.seg-count[data-count="2"]').evaluate((b) => b.classList.contains('is-selected')), '2 players selected by default');
+    check((await page.locator('.name-input').count()) === 2, '2 name inputs for 2 players');
     await page.locator('.choice-card').nth(1).click(); // 基本
-    await page.locator('.seg-btn').nth(1).click(); // 1P先攻
+    await page.locator('#setup-first .seg-btn').nth(1).click(); // 1P先攻
     await page.locator('.name-input').nth(0).fill('たろう');
     await page.locator('.name-input').nth(1).fill('');
     await shot(page, vp, '03-setup');
@@ -357,7 +363,7 @@ async function run() {
     await page.locator('.res-actions .btn-ghost').nth(0).click(); // 対戦設定へ
     await page.waitForSelector('#screen-setup.is-active');
     await page.locator('.choice-card').nth(0).click();
-    await page.locator('.seg-btn').nth(2).click();
+    await page.locator('#setup-first .seg-btn').nth(2).click();
     await page.locator('#setup-start').click();
     await page.evaluate(fast);
     await chooseHand(page, [1, 3, 5, 9], vp, '16-hand-beginner');
@@ -442,7 +448,8 @@ async function run() {
     await page.waitForSelector('#screen-setup.is-active');
     check(await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('secret4.settings.v1'));
-      return s.lastDifficulty === 'beginner' && s.lastFirstPlayer === 1 && Object.keys(s).sort().join() === 'lastDifficulty,lastFirstPlayer,soundEnabled';
+      return s.lastDifficulty === 'beginner' && s.lastFirstPlayer === 1 && s.lastPlayerCount === 2 &&
+        Object.keys(s).sort().join() === 'lastDifficulty,lastFirstPlayer,lastPlayerCount,soundEnabled';
     }), 'storage has only prefs (difficulty/first)');
 
     check(errors.length === 0, 'no console errors: ' + errors.join(' / '));

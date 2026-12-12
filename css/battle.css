@@ -6,6 +6,7 @@
  *   画面下部：1Pエリア（0°）
  * カードサイズ --cw / --ch とレイアウト方式（mode-stack / mode-row）は
  * battle.js の layout() が画面サイズから決める。
+ * 3～4人対戦（.battle.multi）のスタイルはファイル末尾にまとめている。
  * ========================================================= */
 
 #screen-battle {
@@ -493,11 +494,10 @@
   background: linear-gradient(170deg, rgba(28, 45, 99, 0.95), rgba(8, 16, 41, 0.95));
   border: 2px solid var(--gold);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6), 0 0 40px rgba(242, 201, 76, 0.3);
+  transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
   animation: banner-in 0.28s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
-.fx-banner.rot-180 { animation-name: banner-in-rot; }
 .fx-banner.fx-out { animation: banner-out 0.18s ease-in forwards; }
-.fx-banner.rot-180.fx-out { animation-name: banner-out-rot; }
 .fx-banner.pos-top { top: 26%; }
 .fx-banner.pos-bottom { top: 74%; }
 .fx-title {
@@ -547,10 +547,10 @@
   border: 2px solid var(--gold);
   background: linear-gradient(170deg, rgba(28, 45, 99, 0.96), rgba(8, 16, 41, 0.97));
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 60px rgba(242, 201, 76, 0.45);
+  transform: rotate(var(--rot, 0deg));
   animation: win-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
   max-width: 92%;
 }
-.win-box.rot-180 { animation-name: win-in-rot; }
 .win-rays {
   position: absolute;
   left: 50%;
@@ -593,3 +593,295 @@
 }
 .win-perfect-sub { font-size: 14px; font-weight: 800; color: var(--gold-3); }
 .win-btn { margin-top: 12px; }
+
+/* =========================================================
+ * 3～4人対戦（.battle.multi）
+ *   盤面のグリッド（行・列・領域名）とサイズの変数は battle.js の _layoutMulti() が設定する。
+ *   各エリアの中身（.pa-inner）は、その座席のプレイヤーから見て正しい向きになるよう回転する。
+ *   左右の座席は、幅と高さを入れ替えた .pa-inner を 90°／270° 回転して配置する。
+ *   2人対戦のスタイルには影響しない。
+ * ========================================================= */
+
+.battle.multi { --area-h: 120px; --mid-h: 300px; --sq: 70px; --side-col: 110px; max-width: none; }
+.battle.multi .battle-board { gap: var(--gap); padding: 6px; }
+.battle.multi .pa[data-seat="top"] { grid-area: top; }
+.battle.multi .pa[data-seat="bottom"] { grid-area: bottom; }
+.battle.multi .pa[data-seat="left"] { grid-area: left; }
+.battle.multi .pa[data-seat="right"] { grid-area: right; }
+.battle.multi .center-area { grid-area: center; min-width: 0; min-height: 0; padding: 8px; }
+
+.battle.multi .pa { display: block; border-radius: 14px; }
+.battle.multi .pa-inner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  gap: 0 var(--gap);
+  transform: translate(-50%, -50%);
+}
+.battle.multi .pa-inner.rot-180 { transform: translate(-50%, -50%) rotate(180deg); }
+.battle.multi .pa-inner.rot-90,
+.battle.multi .pa-inner.rot-270 {
+  width: calc(var(--mid-h) - 4px);
+  height: calc(var(--area-h) - 4px);
+}
+.battle.multi .pa-inner.rot-90 { transform: translate(-50%, -50%) rotate(90deg); }
+.battle.multi .pa-inner.rot-270 { transform: translate(-50%, -50%) rotate(270deg); }
+
+/* 横並び：情報｜手札｜案内 */
+.battle.multi.lay-wide .pa-inner {
+  grid-template-columns: var(--side-col) minmax(0, 1fr) var(--side-col);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+}
+.battle.multi.lay-wide .pa-info { grid-column: 1; grid-row: 1; }
+.battle.multi.lay-wide .pa-hand { grid-column: 2; grid-row: 1; }
+.battle.multi.lay-wide .pa-dock { grid-column: 3; grid-row: 1; padding-top: 30px; }
+.battle.multi.lay-wide .pa-info {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  align-self: stretch;
+  overflow: hidden;
+}
+.battle.multi.lay-wide .pa-pairs { flex: 0 0 auto; flex-wrap: wrap; max-width: 100%; }
+.battle.multi.lay-wide .pa-pairs .chips { flex-wrap: wrap; }
+.battle.multi.lay-wide .menu-btn { position: absolute; right: 4px; top: 4px; min-height: 30px; }
+.battle.multi.lay-wide .menu-lbl { display: none; }
+
+/* 縦積み：手札（中央側）→ 情報 → 案内（手元側） */
+.battle.multi.lay-tall .pa-inner {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--ch) 26px 20px;
+  align-content: space-between;
+  row-gap: var(--gap);
+}
+.battle.multi.lay-tall .pa-info { gap: 6px; font-size: 12px; overflow: hidden; }
+.battle.multi.lay-tall .pa-name { font-size: 13px; }
+.battle.multi.lay-tall .pa-suit { width: 22px; height: 22px; font-size: 15px; }
+.battle.multi.lay-tall .life-pip { font-size: 13px; }
+.battle.multi.lay-tall .pa-pairs .lbl { display: none; }
+.battle.multi.lay-tall .menu-btn { min-height: 26px; padding: 2px 6px; }
+.battle.multi.lay-tall .menu-lbl { display: none; }
+.battle.multi.lay-tall .pa-guard { padding: 1px 6px 1px 3px; font-size: 10px; }
+.battle.multi.lay-tall .pa-guard .shield { width: 14px; height: 14px; }
+.battle.multi.lay-tall .pa-dock { flex-direction: row; overflow: hidden; }
+.battle.multi.lay-tall .pa-dock .note,
+.battle.multi.lay-tall .pa-dock .guard-note { display: none; }
+
+.battle.multi .pa-name { min-width: 0; max-width: 100%; }
+.battle.multi .pa-dock { overflow: hidden; }
+.battle.multi .pa-dock .guide { font-size: clamp(12px, calc(var(--cw) * 0.2), 18px); line-height: 1.2; }
+.battle.multi .pa-dock .guide.muted { font-size: 12px; }
+.battle.multi .pa-dock .note { font-size: 11px; line-height: 1.3; }
+.battle.multi .pa-dock .guard-note { font-size: 10px; padding: 2px 6px 2px 4px; }
+.battle.multi .pa-dock.dock-over .guide { font-size: clamp(14px, calc(var(--cw) * 0.26), 22px); }
+.battle.multi .hand-card.is-targeted::after { top: -15px; font-size: 9px; }
+
+/* 脱落したプレイヤー：暗くするが、公開されたカードは読める */
+.battle.multi .pa.is-eliminated {
+  border-color: rgba(200, 208, 228, 0.08);
+  background: rgba(0, 0, 0, 0.25);
+  box-shadow: none;
+}
+.battle.multi .pa.is-eliminated .pa-hand,
+.battle.multi .pa.is-eliminated .pa-info,
+.battle.multi .pa.is-eliminated .pa-dock { filter: saturate(0.35) brightness(0.72); }
+.battle.multi .pa.is-eliminated .life-pip { text-shadow: none; }
+.elim-tag {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 4;
+  padding: 3px 14px;
+  border-radius: 8px;
+  border: 2px solid #ff8094;
+  background: rgba(60, 6, 18, 0.82);
+  color: #ffd0d7;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(13px, calc(var(--cw) * 0.24), 20px);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(-6deg);
+  pointer-events: none;
+}
+.battle.is-over .elim-tag { display: none; }
+
+/* 連続攻撃の相手（このターンに攻撃できるプレイヤー） */
+.battle.multi .pa.is-locked-target {
+  border-color: #ff9a3c;
+  box-shadow: 0 0 0 1px rgba(255, 154, 60, 0.7), 0 0 22px rgba(255, 140, 50, 0.45);
+  animation: lock-glow 1.4s ease-in-out infinite alternate;
+}
+.lock-tag {
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  z-index: 4;
+  padding: 1px 10px;
+  border-radius: 0 0 8px 8px;
+  background: #ff9a3c;
+  color: #2a1000;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.battle.multi .pa.is-locked-out .pa-hand { opacity: 0.45; }
+
+/* 中央カード（正方形） */
+.battle.multi .center-area { border-radius: 16px; overflow: visible; }
+.battle.multi .center-grid {
+  grid-template-columns: repeat(var(--cols), var(--sq));
+  grid-auto-rows: var(--sq);
+}
+.battle.multi .slot { width: var(--sq); height: var(--sq); border-radius: calc(var(--sq) * 0.12); }
+
+/* ---------- 中央の操作ボックス（現在のプレイヤーの向きで表示） ---------- */
+.center-overlay { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+.co-box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-radius: 16px;
+  border: 2px solid var(--gold);
+  background: linear-gradient(170deg, #1c2d63, #081029);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), 0 0 24px rgba(242, 201, 76, 0.25);
+  overflow-y: auto;
+  pointer-events: auto;
+  text-align: center;
+}
+.co-box.co-penalty { border-color: var(--danger); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), 0 0 24px rgba(255, 90, 110, 0.3); }
+.co-box.co-combo { border-color: #ff9a3c; }
+.co-box .attack-panel {
+  position: static;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  animation: none;
+  text-align: left;
+}
+.co-box .ap-numbers { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+.co-box .ap-main { flex-direction: column; gap: 8px; }
+.co-box .ap-side { width: auto; flex-direction: row; align-items: stretch; }
+.co-box .ap-side > * { flex: 1 1 0; }
+.co-box .ap-pick { flex: 0 0 auto; }
+.co-box.ap-wide .ap-main { flex-direction: row; }
+.co-box.ap-wide .ap-side { width: clamp(120px, 28%, 170px); flex-direction: column; }
+.co-box.ap-wide .ap-side > * { flex: 0 0 auto; }
+.co-box .co-actions:empty { display: none; }
+.co-box .co-actions { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.ap-mini-wrap { display: inline-flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.ap-mini-lbl { font-size: 10px; color: var(--text-dim); font-weight: 700; white-space: nowrap; }
+.co-title { font-family: var(--font-display); font-weight: 900; font-size: 20px; color: var(--gold-3); letter-spacing: 0.04em; }
+.co-penalty .co-title { color: #ffc2cc; }
+.co-note { font-size: 13px; color: var(--silver); line-height: 1.5; }
+.co-note b { color: var(--pc); }
+.co-box .dock-btns .btn { min-height: 46px; }
+
+/* ---------- 攻撃宣言（全員に見えるよう4方向に数字を表示） ---------- */
+.declare-tile {
+  --dt: 180px;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--dt);
+  height: var(--dt);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.dt-inner {
+  position: absolute;
+  inset: 0;
+  border-radius: 22%;
+  border: 3px solid var(--gold);
+  background: radial-gradient(circle, #23377a, #0a1433 75%);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7), 0 0 40px rgba(242, 201, 76, 0.45);
+}
+.dt-num {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: calc(var(--dt) * 0.22);
+  line-height: 1;
+  color: var(--gold);
+  text-shadow: 0 0 12px rgba(242, 201, 76, 0.6);
+  transform: translate(-50%, -50%) rotate(var(--qr)) translateY(calc(var(--dt) * 0.33));
+}
+.dt-0 { --qr: 0deg; }
+.dt-90 { --qr: 90deg; }
+.dt-180 { --qr: 180deg; }
+.dt-270 { --qr: 270deg; }
+.dt-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--dt) * 0.03);
+  transform: translate(-50%, -50%);
+  font-size: calc(var(--dt) * 0.16);
+  line-height: 1;
+}
+.dt-suit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--dt) * 0.2);
+  height: calc(var(--dt) * 0.2);
+  border-radius: 24%;
+  background: var(--pc);
+  color: #fff;
+}
+.dt-arrow { font-size: calc(var(--dt) * 0.1); color: var(--silver); }
+.dt-result {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: calc(var(--dt) * 0.5);
+  line-height: 1;
+}
+.dt-result:empty { display: none; }
+.declare-tile.is-hit .dt-inner { border-color: #7dffb0; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7), 0 0 50px rgba(90, 255, 160, 0.55); }
+.declare-tile.is-hit .dt-result { color: #7dffb0; text-shadow: 0 0 18px rgba(90, 255, 160, 0.8); }
+.declare-tile.is-miss .dt-inner { border-color: var(--danger); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7), 0 0 50px rgba(255, 90, 110, 0.5); }
+.declare-tile.is-miss .dt-result { color: #ff8094; text-shadow: 0 0 18px rgba(255, 90, 110, 0.8); }
+.declare-tile.is-hit .dt-center,
+.declare-tile.is-miss .dt-center { opacity: 0.25; }
+
+/* ---------- 多人数戦の演出（中央エリアや各エリアに合わせた小さめのバナー） ---------- */
+.fx-banner.is-compact {
+  min-width: 0;
+  max-width: min(420px, 70vmin);
+  padding: 8px 18px 10px;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+.fx-banner.is-compact .fx-title { font-size: clamp(20px, 4.4vmin, 38px); }
+.fx-banner.is-compact .fx-sub { font-size: clamp(12px, 2.2vmin, 16px); white-space: normal; }
+.fx-banner.is-compact .fx-icon { width: 36px; height: 36px; }
+.fx-banner.is-compact.fx-turn .fx-title { font-size: clamp(18px, 3.8vmin, 32px); }
+.fx-banner.is-compact.fx-start .fx-title { font-size: clamp(16px, 3.2vmin, 28px); }
+.fx-elim { border-color: #ff5a70; background: linear-gradient(170deg, rgba(90, 10, 28, 0.96), rgba(30, 4, 12, 0.96)); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6), 0 0 40px rgba(255, 90, 110, 0.45); }
+.fx-elim .fx-title { background: linear-gradient(180deg, #ffe0e5, #ff6a80 60%, #c0203c); -webkit-background-clip: text; background-clip: text; }
+.battle.multi .win-box { max-width: min(92%, 88vmin); }
+/* 情報欄が狭いとき：メニューボタンを優先して表示し、ほかの項目を縮める */
+.battle.multi.lay-tall .pa-info .menu-btn { order: 9; flex-shrink: 0; }
+.battle.multi.lay-tall .pa-name,
+.battle.multi.lay-tall .pa-lives { flex-shrink: 1; min-width: 0; overflow: hidden; }

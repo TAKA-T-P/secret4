@@ -57,6 +57,9 @@
         this.firstPlayerIndex = fp >= 0 && fp < this.players.length ? fp : 0;
       }
 
+      // ターン順：座席の時計回り（プレイヤー番号順とは限らない）
+      this.turnOrder = S4.getTurnOrder(o.playerCount);
+
       this.settings = {
         playerCount: o.playerCount,
         difficulty: o.difficulty,
@@ -71,6 +74,7 @@
       this.endedAt = null;
       this.winnerId = null;
       this.result = null;
+      this.eliminationOrder = []; // [{ playerId, turn, cause:'attack'|'penalty', by }]
       this.publicLog = [];
     }
 
@@ -82,6 +86,7 @@
         memorySkipped: false,
         attackCount: 0,
         combo: 0,
+        turnTargetPlayerId: null, // 最初の攻撃で固定される攻撃相手
         target: null, // { playerIndex, cardIndex }
         selectedNumber: null,
         lastAttack: null,
@@ -103,6 +108,20 @@
 
     is(phase) {
       return this.phase === phase;
+    }
+
+    alivePlayers() {
+      return this.players.filter(function (p) { return !p.eliminated; });
+    }
+
+    /**
+     * 操作者の検証。actorId を省略した場合は「現在のプレイヤーによる操作」とみなす。
+     * 現在のプレイヤー以外・脱落者による操作は拒否する。
+     */
+    _actorOk(actorId) {
+      const cur = this.currentPlayer;
+      if (!cur || cur.eliminated) return false;
+      return actorId == null || actorId === cur.id;
     }
 
     remainingCenterCount() {
@@ -137,6 +156,7 @@
       this.currentPlayerIndex = this.firstPlayerIndex;
       this.turnCount = 1;
       this.turn = this._freshTurn();
+      this.currentPlayer.stats.turnsPlayed++;
       this.startedAt = this.now();
       this.phase = PHASE.TURN_START;
       this._log({ type: 'battle_start', firstPlayer: this.firstPlayerIndex });
@@ -157,16 +177,17 @@
 
     /* ---------- フェーズ1：めくる ---------- */
 
-    canFlipCenter(slotIndex) {
+    canFlipCenter(slotIndex, actorId) {
       if (this.phase !== PHASE.MEMORY_FIRST && this.phase !== PHASE.MEMORY_SECOND) return false;
+      if (!this._actorOk(actorId)) return false;
       const slot = this.center[slotIndex];
       if (!slot || !slot.card || slot.faceUp) return false;
       if (this.phase === PHASE.MEMORY_SECOND && slotIndex === this.turn.firstSlot) return false;
       return true;
     }
 
-    flipCenter(slotIndex) {
-      if (!this.canFlipCenter(slotIndex)) return fail('cannot_flip');
+    flipCenter(slotIndex, actorId) {
+      if (!this.canFlipCenter(slotIndex, actorId)) return fail('cannot_flip');
       const slot = this.center[slotIndex];
       slot.faceUp = true;
       this._log({ type: 'center_flip', player: this.currentPlayerIndex, slot: slotIndex, card: cloneCard(slot.card) });
@@ -212,40 +233,46 @@
 
     /* ---------- フェーズ2：当てる ---------- */
 
-    canTarget(playerIndex, cardIndex) {
+    canTarget(playerIndex, cardIndex, actorId) {
       if (this.phase !== PHASE.ATTACK_TARGET && this.phase !== PHASE.ATTACK_NUMBER) return false;
+      if (!this._actorOk(actorId)) return false;
       if (playerIndex === this.currentPlayerIndex) return false;
+      // 連続攻撃中は最初に攻撃した相手のみ
+      if (this.turn.turnTargetPlayerId != null && playerIndex !== this.turn.turnTargetPlayerId) return false;
       const p = this.players[playerIndex];
       if (!p || p.eliminated) return false;
       const c = p.hand[cardIndex];
       return !!c && !c.revealed;
     }
 
-    selectTarget(playerIndex, cardIndex) {
-      if (!this.canTarget(playerIndex, cardIndex)) return fail('cannot_target');
+    selectTarget(playerIndex, cardIndex, actorId) {
+      if (!this.canTarget(playerIndex, cardIndex, actorId)) return fail('cannot_target');
       this.turn.target = { playerIndex: playerIndex, cardIndex: cardIndex };
       this.turn.selectedNumber = null;
       this.phase = PHASE.ATTACK_NUMBER;
       return { ok: true };
     }
 
-    selectNumber(n) {
+    selectNumber(n, actorId) {
       if (this.phase !== PHASE.ATTACK_NUMBER) return fail('phase');
+      if (!this._actorOk(actorId)) return fail('actor');
       if (this.rule.numbers.indexOf(n) < 0) return fail('range');
       this.turn.selectedNumber = n;
       return { ok: true };
     }
 
-    cancelAttack() {
+    cancelAttack(actorId) {
       if (this.phase !== PHASE.ATTACK_NUMBER) return fail('phase');
+      if (!this._actorOk(actorId)) return fail('actor');
       this.turn.target = null;
       this.turn.selectedNumber = null;
       this.phase = PHASE.ATTACK_TARGET;
       return { ok: true };
     }
 
-    confirmAttack() {
+    confirmAttack(actorId) {
       if (this.phase !== PHASE.ATTACK_NUMBER) return fail('phase');
+      if (!this._actorOk(actorId)) return fail('actor');
       const t = this.turn.target;
       const n = this.turn.selectedNumber;
       if (!t || n == null) return fail('incomplete');
@@ -258,6 +285,7 @@
       this.turn.attackCount++;
       attacker.stats.attacks++;
       const isFirst = this.turn.attackCount === 1;
+      if (isFirst) this.turn.turnTargetPlayerId = defender.id; // 攻撃相手をこのターンの間固定
       const guardApplies = isFirst && attacker.guardActive;
       attacker.guardActive = false; // ガードは最初の攻撃で必ず消滅
 
@@ -272,6 +300,8 @@
         guardUsed: false,
         combo: 0,
         complete: false,
+        eliminated: [], // この攻撃で脱落したプレイヤーID
+        turnEnds: false, // 相手を脱落させたためターン終了
         gameOver: false,
         winnerId: null
       };
@@ -299,9 +329,17 @@
 
       this.turn.lastAttack = result;
       this.phase = PHASE.ATTACK_RESULT;
-      if (hit && this._checkGameOver()) {
-        result.gameOver = true;
-        result.winnerId = this.winnerId;
+      if (hit) {
+        const ch = this._checkEliminations('attack', attacker.id);
+        result.eliminated = ch.eliminated;
+        if (ch.over) {
+          result.gameOver = true;
+          result.winnerId = this.winnerId;
+        } else if (ch.eliminated.length) {
+          // 相手を脱落させたら別の相手への連続攻撃は不可。ターン終了。
+          this.turn.afterAttack = 'turn_end';
+          result.turnEnds = true;
+        }
       }
       return result;
     }
@@ -317,34 +355,38 @@
       return { ok: true, phase: this.phase };
     }
 
-    continueAttack() {
+    continueAttack(actorId) {
       if (this.phase !== PHASE.COMBO_CHOICE) return fail('phase');
+      if (!this._actorOk(actorId)) return fail('actor');
       this.phase = PHASE.ATTACK_TARGET;
       return { ok: true };
     }
 
-    endTurn() {
+    endTurn(actorId) {
       if (this.phase !== PHASE.COMBO_CHOICE) return fail('phase');
+      if (!this._actorOk(actorId)) return fail('actor');
       this.phase = PHASE.TURN_END;
       return { ok: true };
     }
 
     /* ---------- ペナルティ ---------- */
 
-    canSelectPenaltyCard(cardIndex) {
+    canSelectPenaltyCard(cardIndex, actorId) {
       if (this.phase !== PHASE.PENALTY_SELECT) return false;
+      if (!this._actorOk(actorId)) return false;
       const c = this.currentPlayer.hand[cardIndex];
       return !!c && !c.revealed;
     }
 
-    selectPenaltyCard(cardIndex) {
-      if (!this.canSelectPenaltyCard(cardIndex)) return fail('cannot_select');
+    selectPenaltyCard(cardIndex, actorId) {
+      if (!this.canSelectPenaltyCard(cardIndex, actorId)) return fail('cannot_select');
       this.turn.penaltyCard = cardIndex;
       return { ok: true };
     }
 
-    confirmPenalty() {
+    confirmPenalty(actorId) {
       if (this.phase !== PHASE.PENALTY_SELECT) return fail('phase');
+      if (!this._actorOk(actorId)) return fail('actor');
       const idx = this.turn.penaltyCard;
       if (idx == null || !this.canSelectPenaltyCard(idx)) return fail('no_selection');
       const p = this.currentPlayer;
@@ -352,8 +394,10 @@
       this.turn.penaltyCard = null;
       this._log({ type: 'penalty', player: p.id, cardIndex: idx, value: p.hand[idx].value });
       this.phase = PHASE.PENALTY_RESULT;
-      const result = { ok: true, player: p.id, cardIndex: idx, value: p.hand[idx].value, gameOver: false, winnerId: null };
-      if (this._checkGameOver()) {
+      const result = { ok: true, player: p.id, cardIndex: idx, value: p.hand[idx].value, eliminated: [], gameOver: false, winnerId: null };
+      const ch = this._checkEliminations('penalty', p.id);
+      result.eliminated = ch.eliminated;
+      if (ch.over) {
         result.gameOver = true;
         result.winnerId = this.winnerId;
       }
@@ -373,30 +417,52 @@
       const cur = this.currentPlayer;
       cur.guardActive = false; // 次ターンへの持ち越しなし
       this.turn = this._freshTurn();
-      const n = this.players.length;
-      let next = this.currentPlayerIndex;
-      for (let i = 0; i < n; i++) {
-        next = (next + 1) % n;
-        if (!this.players[next].eliminated) break;
-      }
+      const next = this.nextPlayerIndex(this.currentPlayerIndex);
       this.currentPlayerIndex = next;
       this.turnCount++;
+      this.players[next].stats.turnsPlayed++;
       this.phase = PHASE.TURN_START;
       return { ok: true, currentPlayerIndex: next };
     }
 
+    /** 座席の時計回りで次の生存プレイヤー（脱落者はスキップ） */
+    nextPlayerIndex(fromIndex) {
+      const order = this.turnOrder;
+      const pos = order.indexOf(fromIndex);
+      for (let i = 1; i <= order.length; i++) {
+        const cand = order[(pos + i) % order.length];
+        if (!this.players[cand].eliminated) return cand;
+      }
+      return fromIndex;
+    }
+
     /* ---------- 勝敗 ---------- */
 
-    _checkGameOver() {
+    /**
+     * 脱落判定と勝敗判定。裏向きが0枚になったプレイヤーを脱落とし、脱落順を記録する。
+     * @param {'attack'|'penalty'} cause
+     * @param {number} byId 原因となったプレイヤー（攻撃者／ペナルティなら本人）
+     * @returns {{eliminated:number[], over:boolean}}
+     */
+    _checkEliminations(cause, byId) {
+      const self = this;
+      const eliminated = [];
       this.players.forEach(function (p) {
-        if (!p.eliminated && S4.Player.faceDownCount(p) === 0) p.eliminated = true;
+        if (p.eliminated || S4.Player.faceDownCount(p) > 0) return;
+        p.eliminated = true;
+        p.eliminatedTurn = self.turnCount;
+        self.eliminationOrder.push({ playerId: p.id, turn: self.turnCount, cause: cause, by: byId });
+        // 攻撃成功による脱落のみ撃破数に加算（自分のペナルティは含めない）
+        if (cause === 'attack' && byId !== p.id) self.players[byId].stats.knockouts++;
+        self._log({ type: 'eliminated', player: p.id, cause: cause, by: byId });
+        eliminated.push(p.id);
       });
-      const alive = this.players.filter(function (p) { return !p.eliminated; });
+      const alive = this.alivePlayers();
       if (alive.length <= 1) {
         this._finish(alive.length === 1 ? alive[0].id : null);
-        return true;
+        return { eliminated: eliminated, over: true };
       }
-      return false;
+      return { eliminated: eliminated, over: false };
     }
 
     _finish(winnerId) {
@@ -404,6 +470,12 @@
       this.endedAt = this.now();
       this.winnerId = winnerId;
       const winner = winnerId != null ? this.players[winnerId] : null;
+      // 順位：勝者1位、脱落が遅いほど上位（最初の脱落者が最下位）
+      const n = this.players.length;
+      const ranks = {};
+      if (winnerId != null) ranks[winnerId] = 1;
+      this.eliminationOrder.forEach(function (e, i) { ranks[e.playerId] = n - i; });
+      const order = this.eliminationOrder;
       // 勝敗確定時点の状態を保存（以後の描画はこのスナップショットを使用）
       this.result = {
         winnerId: winnerId,
@@ -411,6 +483,8 @@
         durationMs: this.endedAt - this.startedAt,
         turns: this.turnCount,
         difficulty: this.rule.difficulty,
+        playerCount: n,
+        eliminationOrder: order.map(function (e) { return Object.assign({}, e); }),
         players: this.players.map(function (p) {
           return {
             id: p.id,
@@ -419,6 +493,10 @@
             symbol: p.symbol,
             color: p.color,
             hand: p.hand.map(function (h) { return { value: h.value, revealed: h.revealed }; }),
+            seat: p.seat,
+            rotation: p.rotation,
+            rank: ranks[p.id] || null,
+            eliminatedTurn: p.eliminatedTurn,
             remaining: S4.Player.faceDownCount(p),
             pairs: p.capturedPairs.length,
             stats: Object.assign({}, p.stats)
@@ -438,6 +516,12 @@
         rule: this.rule,
         currentPlayerIndex: this.currentPlayerIndex,
         viewerId: viewerId,
+        turnOrder: this.turnOrder.slice(),
+        alivePlayerIds: this.alivePlayers().map(function (p) { return p.id; }),
+        eliminationOrder: this.eliminationOrder.map(function (e) { return Object.assign({}, e); }),
+        turnTargetPlayerId: this.turn.turnTargetPlayerId,
+        targetLocked: this.turn.turnTargetPlayerId != null,
+        winnerId: this.winnerId,
         players: this.players.map(function (p) {
           return {
             id: p.id,
@@ -446,7 +530,10 @@
             hand: p.hand.map(function (h) { return h.revealed ? { revealed: true, value: h.value } : { revealed: false }; }),
             capturedPairs: p.capturedPairs.map(function (pair) { return pair.map(cloneCard); }),
             guardActive: p.guardActive,
-            eliminated: p.eliminated
+            eliminated: p.eliminated,
+            eliminatedTurn: p.eliminatedTurn,
+            seat: p.seat,
+            rotation: p.rotation
           };
         }),
         center: this.center.map(function (s) {

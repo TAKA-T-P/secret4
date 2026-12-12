@@ -20,6 +20,52 @@
     };
   }
 
+  /* ---------------- 回転表示 ---------------- */
+
+  /**
+   * 画面全体を覆う要素を座席の向きに回転させる。
+   * 90°/270° のときは幅と高さを入れ替えたサイズ（px）で配置してから回転するため、
+   * 内容が画面外にはみ出さない。画面サイズ変更時は自動で再計算する。
+   */
+  const rotatedEls = new Set();
+  function rotateInner(el, deg) {
+    deg = ((deg || 0) % 360 + 360) % 360;
+    el.dataset.rot = deg;
+    ['rot-0', 'rot-90', 'rot-180', 'rot-270'].forEach(function (c) { el.classList.remove(c); });
+    el.classList.add('rot-' + deg);
+    const st = el.style;
+    if (deg % 180 === 0) {
+      st.width = st.height = st.left = st.top = st.right = st.bottom = '';
+      st.transform = deg ? 'rotate(180deg)' : '';
+      rotatedEls.delete(el);
+    } else {
+      const app = $('app');
+      const W = app.clientWidth;
+      const H = app.clientHeight;
+      st.right = st.bottom = 'auto';
+      st.width = H + 'px';
+      st.height = W + 'px';
+      st.left = (W - H) / 2 + 'px';
+      st.top = (H - W) / 2 + 'px';
+      st.transform = 'rotate(' + deg + 'deg)';
+      rotatedEls.add(el);
+    }
+    if (el._onRotate) el._onRotate();
+  }
+  /** 回転後の要素の「本人から見た」幅と高さ */
+  function localSize(el) {
+    const app = $('app');
+    const deg = Number(el.dataset.rot || 0);
+    return deg % 180 === 0 ? { w: app.clientWidth, h: app.clientHeight } : { w: app.clientHeight, h: app.clientWidth };
+  }
+  root.addEventListener('resize', function () {
+    rotatedEls.forEach(function (el) { rotateInner(el, Number(el.dataset.rot)); });
+    ['hand-inner', 'pass-inner'].forEach(function (id) {
+      const el = $(id);
+      if (el && el._onRotate) el._onRotate();
+    });
+  });
+
   /* ---------------- 画面切り替え ---------------- */
 
   function showScreen(name) {
@@ -55,9 +101,37 @@
   /* ---------------- 対戦設定 ---------------- */
 
   function renderSetup(settings, handlers) {
+    const countBox = $('setup-count');
     const diffBox = $('setup-difficulty');
     const firstBox = $('setup-first');
     const namesBox = $('setup-names');
+    const notice = $('setup-notice');
+
+    function drawCount() {
+      countBox.innerHTML = '';
+      S4.SUPPORTED_PLAYER_COUNTS.forEach(function (n) {
+        const b = h('button', {
+          class: 'seg-btn seg-count' + (settings.playerCount === n ? ' is-selected' : ''),
+          type: 'button',
+          'aria-pressed': settings.playerCount === n ? 'true' : 'false',
+          dataset: { count: n }
+        }, [h('b', { text: String(n) }), '人対戦']);
+        b.addEventListener('click', tap(function () {
+          settings.playerCount = n;
+          // 存在しないプレイヤーが先攻になっていたらランダムに戻す
+          if (settings.firstPlayer !== 'random' && settings.firstPlayer >= n) settings.firstPlayer = 'random';
+          drawAll();
+        }));
+        countBox.appendChild(b);
+      });
+    }
+
+    function drawNotice() {
+      const app = $('app');
+      const small = Math.min(app.clientWidth, app.clientHeight) < 600;
+      notice.hidden = !(settings.playerCount > 2 && small);
+      notice.textContent = '3～4人対戦は画面が広いタブレットでのプレイがおすすめです。';
+    }
 
     function drawDifficulty() {
       diffBox.innerHTML = '';
@@ -67,10 +141,14 @@
         const b = h('button', {
           class: 'choice-card' + (settings.difficulty === d ? ' is-selected' : ''),
           type: 'button',
-          'aria-pressed': settings.difficulty === d ? 'true' : 'false'
+          'aria-pressed': settings.difficulty === d ? 'true' : 'false',
+          dataset: { difficulty: d }
         }, [
+          h('span', { class: 'cc-sub', text: settings.playerCount + '人対戦' }),
           h('span', { class: 'cc-title', text: '【' + info.label + '】' }),
-          h('span', { class: 'cc-line', text: '数字：1～' + rule.maxNumber }),
+          h('span', { class: 'cc-line', text: '使用する数字：1～' + rule.maxNumber }),
+          h('span', { class: 'cc-line', text: '使用カード：' + rule.maxNumber * settings.playerCount + '枚' }),
+          h('span', { class: 'cc-line', text: '1人の手札：' + rule.handSize + '枚' }),
           h('span', { class: 'cc-line', text: '中央カード：' + rule.centerCount + '枚' }),
           h('span', { class: 'cc-comment', text: info.comment })
         ]);
@@ -85,7 +163,7 @@
     function drawFirst() {
       firstBox.innerHTML = '';
       const opts = [{ v: 'random', label: 'ランダム' }];
-      for (let i = 0; i < settings.playerCount; i++) opts.push({ v: i, label: (i + 1) + 'P' });
+      for (let i = 0; i < settings.playerCount; i++) opts.push({ v: i, label: 'PLAYER ' + (i + 1) });
       opts.forEach(function (o) {
         const b = h('button', {
           class: 'seg-btn' + (settings.firstPlayer === o.v ? ' is-selected' : ''),
@@ -109,7 +187,7 @@
           type: 'text',
           class: 'name-input',
           maxlength: S4.NAME_MAX_LENGTH,
-          value: settings.names[i],
+          value: settings.names[i] || '',
           placeholder: S4.DEFAULT_SETTINGS.names[i],
           autocomplete: 'off',
           'aria-label': (i + 1) + 'Pの名前'
@@ -122,9 +200,14 @@
       }
     }
 
-    drawDifficulty();
-    drawFirst();
-    drawNames();
+    function drawAll() {
+      drawCount();
+      drawDifficulty();
+      drawFirst();
+      drawNames();
+      drawNotice();
+    }
+    drawAll();
     $('setup-start').onclick = tap(handlers.onStart);
     $('setup-back').onclick = tap(handlers.onBack);
   }
@@ -216,16 +299,24 @@
 
   function renderPass(o) {
     const inner = $('pass-inner');
-    inner.className = 'screen-inner pass-inner' + (o.rotation === 180 ? ' rot-180' : '');
+    inner.className = 'screen-inner pass-inner';
     inner.innerHTML = '';
+    // 本人から見て高さが低い画面（スマートフォンの横向き・左右の座席）では詰めて表示する
+    inner._onRotate = function () {
+      inner.classList.toggle('pass-short', localSize(inner).h < 540);
+    };
+    rotateInner(inner, o.rotation);
     const ready = h('button', { class: 'btn btn-gold btn-lg', type: 'button', text: '準備OK' });
     ready.addEventListener('click', tap(o.onReady));
     const quit = h('button', { class: 'btn btn-text', type: 'button', text: '対戦設定に戻る' });
     quit.addEventListener('click', tap(o.onQuit));
     inner.appendChild(h('div', { class: 'pass-box color-' + o.player.color }, [
+      h('div', { class: 'pass-progress', text: 'PLAYER ' + (o.index + 1) + ' / ' + o.total }),
       h('div', { class: 'pass-suit', text: o.player.symbol }),
       h('h2', { class: 'pass-title' }, [h('span', { class: 'pass-name', text: o.player.name }), 'の番です。']),
-      h('p', { class: 'pass-warn' }, [h('b', { text: o.others }), ' は画面を見ないでください。']),
+      o.total > 2
+        ? h('p', { class: 'pass-warn', text: 'ほかのプレイヤーは画面を見ないでください。' })
+        : h('p', { class: 'pass-warn' }, [h('b', { text: o.others }), ' は画面を見ないでください。']),
       h('p', { class: 'pass-desc', text: '秘密の数字を4つ選びます。' }),
       ready,
       quit
@@ -239,10 +330,24 @@
     const rule = o.rule;
     const player = o.player;
     const selected = new Set();
-    inner.className = 'screen-inner hand-inner' + (o.rotation === 180 ? ' rot-180' : '');
+    inner.className = 'screen-inner hand-inner';
     inner.innerHTML = '';
-    // 横長の低い画面では全カードを1列に並べる（responsive.css）
-    inner.style.setProperty('--grid-cols', rule.maxNumber);
+    // カードの大きさは「本人から見た」画面の幅・高さから決める（左右の座席は90°回転するため）
+    inner._onRotate = function () {
+      const sz = localSize(inner);
+      const short = sz.h < 540 && sz.w > sz.h;
+      inner.classList.toggle('hs-short', short);
+      const cols = short ? rule.maxNumber : Math.min(5, rule.maxNumber);
+      inner.style.setProperty('--grid-cols', cols);
+      const cw = short
+        ? Math.max(40, Math.min(84, sz.w * 0.08, sz.h * 0.19, (sz.w - 60) / (cols * 1.15)))
+        : Math.max(44, Math.min(104, sz.w * 0.15, sz.h * 0.13, (sz.w - 40) / (cols * 1.2)));
+      inner.style.setProperty('--cw', Math.round(cw) + 'px');
+      inner.style.setProperty('--ch', Math.round(cw * 1.4) + 'px');
+      const pw = short ? Math.max(30, Math.min(48, sz.h * 0.09)) : Math.max(34, Math.min(64, sz.w * 0.09, sz.h * 0.08));
+      inner.style.setProperty('--pw', Math.round(pw) + 'px');
+    };
+    rotateInner(inner, o.rotation);
 
     const grid = h('div', { class: 'hs-grid' });
     const cardEls = {};
@@ -312,6 +417,7 @@
 
     inner.appendChild(h('div', { class: 'hs-wrap color-' + player.color }, [
       h('div', { class: 'hs-head' }, [
+        h('span', { class: 'hs-progress', text: 'PLAYER ' + (o.index + 1) + ' / ' + o.total }),
         h('span', { class: 'hs-badge' }, [h('b', { text: player.symbol }), ' ' + player.name]),
         h('h2', { text: '秘密の数字を4つ選ぼう' }),
         h('p', { class: 'hs-hint', text: '対戦が始まると自分のカードも見られません。選んだ数字をしっかり覚えよう！' })
@@ -338,8 +444,12 @@
     const inner = $('result-inner');
     inner.innerHTML = '';
     const winner = res.winnerId != null ? res.players[res.winnerId] : null;
-    let rotated = winner ? game.players[res.winnerId].rotation === 180 : false;
-    inner.classList.toggle('rot-180', rotated);
+    const multi = res.players.length > 2;
+    // 初期表示は勝者の座席方向
+    let rot = winner ? winner.rotation : 0;
+    rotateInner(inner, rot);
+    // 多人数戦では順位順に並べる
+    const ordered = multi ? res.players.slice().sort(function (a, b) { return a.rank - b.rank; }) : res.players;
 
     const head = h('div', { class: 'res-head' + (winner ? ' color-' + winner.color : '') }, [
       h('div', { class: 'res-crown', html: S4.Effects.ICONS.crown }),
@@ -348,8 +458,17 @@
       res.perfect ? h('div', { class: 'res-perfect', text: 'PERFECT WIN！' }) : null
     ]);
 
+    const ranking = multi ? h('ol', { class: 'res-ranking' }, ordered.map(function (p) {
+      return h('li', { class: 'res-rank color-' + p.color + (p.rank === 1 ? ' is-first' : ''), dataset: { rank: p.rank } }, [
+        h('span', { class: 'rk-num', text: p.rank + '位' }),
+        h('span', { class: 'rk-suit', text: p.symbol }),
+        h('span', { class: 'rk-name', text: p.name }),
+        h('span', { class: 'rk-note', text: p.rank === 1 ? 'WINNER' : (p.eliminatedTurn ? p.eliminatedTurn + 'ターン目に脱落' : '') })
+      ]);
+    })) : null;
+
     const hands = h('div', { class: 'res-hands' });
-    res.players.forEach(function (p) {
+    ordered.forEach(function (p) {
       const row = h('div', { class: 'res-hand' });
       p.hand.forEach(function (c) {
         const el = S4.CardView.create({ suit: p.suit, value: c.value, faceUp: true, extraClass: 'res-card' + (c.revealed ? ' was-revealed' : ' was-kept') });
@@ -363,7 +482,7 @@
     });
 
     const table = h('table', { class: 'res-table' });
-    const thead = h('tr', {}, [h('th', { text: '' })].concat(res.players.map(function (p) {
+    const thead = h('tr', {}, [h('th', { text: '' })].concat(ordered.map(function (p) {
       return h('th', { class: 'color-' + p.color }, [h('b', { text: p.symbol }), ' ' + p.name]);
     })));
     table.appendChild(h('thead', {}, thead));
@@ -372,10 +491,11 @@
       tbody.appendChild(h('tr', {}, [h('th', { text: label }), h('td', { colspan: res.players.length, class: 'span', text: value })]));
     }
     function row(label, fn) {
-      tbody.appendChild(h('tr', {}, [h('th', { text: label })].concat(res.players.map(function (p) {
+      tbody.appendChild(h('tr', {}, [h('th', { text: label })].concat(ordered.map(function (p) {
         return h('td', { text: fn(p) });
       }))));
     }
+    if (multi) row('順位', function (p) { return p.rank + '位'; });
     spanRow('勝者', winner ? winner.name : '－');
     spanRow('対戦時間', formatDuration(res.durationMs));
     spanRow('ターン数', res.turns + 'ターン');
@@ -388,6 +508,10 @@
     row('獲得ペア数', function (p) { return p.pairs + 'ペア'; });
     row('ガード成功回数', function (p) { return p.stats.guardSuccesses + '回'; });
     row('残りカード枚数', function (p) { return p.remaining + '枚'; });
+    if (multi) {
+      row('撃破人数', function (p) { return p.stats.knockouts + '人'; });
+      row('生存ターン数', function (p) { return p.stats.turnsPlayed + 'ターン'; });
+    }
     table.appendChild(tbody);
 
     const again = h('button', { class: 'btn btn-gold btn-lg', type: 'button', text: 'もう一度対戦する' });
@@ -396,18 +520,28 @@
     setup.addEventListener('click', tap(handlers.onSetup));
     const title = h('button', { class: 'btn btn-ghost', type: 'button', text: 'タイトルに戻る' });
     title.addEventListener('click', tap(handlers.onTitle));
-    const rot = h('button', { class: 'btn btn-text res-rotate', type: 'button', text: '⟲ 画面の向きを反転' });
-    rot.addEventListener('click', tap(function () {
-      rotated = !rotated;
-      inner.classList.toggle('rot-180', rotated);
-    }));
+    let rotBtns;
+    if (multi) {
+      const left = h('button', { class: 'btn btn-text res-rotate', type: 'button', text: '⟲ 左に90°回転', dataset: { rotate: 'left' } });
+      const right = h('button', { class: 'btn btn-text res-rotate', type: 'button', text: '右に90°回転 ⟳', dataset: { rotate: 'right' } });
+      left.addEventListener('click', tap(function () { rot = (rot + 270) % 360; rotateInner(inner, rot); }));
+      right.addEventListener('click', tap(function () { rot = (rot + 90) % 360; rotateInner(inner, rot); }));
+      rotBtns = h('div', { class: 'res-rotate-row' }, [left, right]);
+    } else {
+      rotBtns = h('button', { class: 'btn btn-text res-rotate', type: 'button', text: '⟲ 画面の向きを反転' });
+      rotBtns.addEventListener('click', tap(function () {
+        rot = (rot + 180) % 360;
+        rotateInner(inner, rot);
+      }));
+    }
 
-    inner.appendChild(h('div', { class: 'res-wrap' }, [
+    inner.appendChild(h('div', { class: 'res-wrap' + (multi ? ' is-multi' : '') }, [
       head,
+      ranking,
       hands,
       h('div', { class: 'res-table-wrap' }, table),
       h('div', { class: 'res-actions' }, [again, setup, title]),
-      rot
+      rotBtns
     ]));
   }
 
@@ -416,7 +550,9 @@
   function openModal(content, rotation) {
     const m = $('modal');
     m.innerHTML = '';
-    const box = h('div', { class: 'modal-box' + (rotation === 180 ? ' rot-180' : ''), role: 'dialog', 'aria-modal': 'true' }, content);
+    const deg = ((rotation || 0) % 360 + 360) % 360;
+    const box = h('div', { class: 'modal-box rot-' + deg, role: 'dialog', 'aria-modal': 'true' }, content);
+    box.style.setProperty('--rot', deg + 'deg');
     m.appendChild(box);
     m.hidden = false;
     return box;
@@ -476,6 +612,7 @@
 
   S4.UI = {
     showScreen: showScreen,
+    rotateInner: rotateInner,
     renderTitle: renderTitle,
     renderSetup: renderSetup,
     renderHowto: renderHowto,

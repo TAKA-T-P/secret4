@@ -10,7 +10,7 @@
     name: 'シークレット4（フォー）',
     nameEn: 'SECRET 4',
     catchCopy: '記憶×推理×駆け引き ― 相手の秘密を見破れ！',
-    version: '1.0.0'
+    version: '1.1.0'
   };
 
   /** 手札の枚数 */
@@ -41,25 +41,51 @@
     4: { beginner: { maxNumber: 6 }, basic: { maxNumber: 7 } }
   };
 
-  /** 今回の段階で選択可能な人数 */
-  S4.SUPPORTED_PLAYER_COUNTS = [2];
+  /** 選択可能な人数 */
+  S4.SUPPORTED_PLAYER_COUNTS = [2, 3, 4];
 
-  /** 中央カードの配置（枚数 → 列×行）。未定義の枚数は自動計算。 */
+  /**
+   * 中央カードの基本配置（人数 → 枚数 → 列×行）。
+   * 3～4人対戦では、対戦開始時の画面の縦横比に合わせて列と行を入れ替えることがある。
+   */
   S4.CENTER_LAYOUTS = {
-    10: { cols: 5, rows: 2 },
-    12: { cols: 4, rows: 3 }
+    2: { 10: { cols: 5, rows: 2 }, 12: { cols: 4, rows: 3 } },
+    3: { 9: { cols: 3, rows: 3 }, 12: { cols: 4, rows: 3 } },
+    4: { 8: { cols: 4, rows: 2 }, 12: { cols: 4, rows: 3 } }
   };
 
   /**
-   * 座席。rotation はそのプレイヤーのエリア全体の表示角度。
-   * 2人戦：1P=画面下(0°)、2P=画面上(180°)
+   * 座席。rotation はそのプレイヤーのエリア全体の表示角度（1Pから見た画面の通常方向が基準、時計回り）。
+   *   bottom 0° / left 90° / top 180° / right 270°
+   * 配列の順番 = プレイヤー番号（0 = 1P）。
    */
   S4.SEATS = {
     2: [
       { position: 'bottom', rotation: 0 },
       { position: 'top', rotation: 180 }
+    ],
+    3: [
+      { position: 'bottom', rotation: 0 },
+      { position: 'top', rotation: 180 },
+      { position: 'left', rotation: 90 }
+    ],
+    4: [
+      { position: 'bottom', rotation: 0 },
+      { position: 'left', rotation: 90 },
+      { position: 'top', rotation: 180 },
+      { position: 'right', rotation: 270 }
     ]
-    // 3人・4人用の座席は将来追加する
+  };
+
+  /** 物理的な座席の時計回りの順番（ターン順の決定に使用） */
+  S4.SEAT_CLOCKWISE = ['bottom', 'left', 'top', 'right'];
+
+  /** 座席の時計回り順に並べたプレイヤー番号の配列（ターン順） */
+  S4.getTurnOrder = function getTurnOrder(playerCount) {
+    return S4.SEATS[playerCount]
+      .map(function (seat, i) { return { i: i, k: S4.SEAT_CLOCKWISE.indexOf(seat.position) }; })
+      .sort(function (a, b) { return a.k - b.k; })
+      .map(function (x) { return x.i; });
   };
 
   /** 演出時間（ミリ秒）。調整はここだけで行う。 */
@@ -73,6 +99,8 @@
     GUARD_BANNER_MS: 1500,
     COMBO_BANNER_MS: 1000,
     PENALTY_RESULT_MS: 900,
+    DECLARE_MS: 1000, // 多人数戦：攻撃内容を全員に見せる時間
+    ELIMINATED_MS: 1500, // 脱落演出
     WIN_BUTTON_DELAY_MS: 1600
   };
 
@@ -128,7 +156,7 @@
     for (let n = 1; n <= maxNumber; n++) numbers.push(n);
     const handSize = S4.HAND_SIZE;
     const centerCount = playerCount * maxNumber - playerCount * handSize;
-    let centerLayout = S4.CENTER_LAYOUTS[centerCount];
+    let centerLayout = (S4.CENTER_LAYOUTS[playerCount] || {})[centerCount];
     if (!centerLayout) {
       const cols = Math.ceil(Math.sqrt(centerCount * 1.4));
       centerLayout = { cols: cols, rows: Math.ceil(centerCount / cols) };

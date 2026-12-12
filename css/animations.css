@@ -7,15 +7,16 @@
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes slide-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
 
+/* --rot：座席の向き（0/90/180/270deg）。回転を保ったまま拡大・縮小する */
 @keyframes pop-in {
+  from { opacity: 0; transform: rotate(var(--rot, 0deg)) scale(0.85); }
+  to { opacity: 1; transform: rotate(var(--rot, 0deg)) scale(1); }
+}
+@keyframes btn-pop {
   from { opacity: 0; transform: scale(0.85); }
   to { opacity: 1; transform: scale(1); }
 }
-@keyframes pop-in-rot {
-  from { opacity: 0; transform: rotate(180deg) scale(0.85); }
-  to { opacity: 1; transform: rotate(180deg) scale(1); }
-}
-.pop-in { animation: pop-in 0.25s ease-out; }
+.pop-in { animation: btn-pop 0.25s ease-out; }
 
 /* タイトル */
 @keyframes float-suit {
@@ -60,30 +61,18 @@
 
 /* バナー */
 @keyframes banner-in {
-  from { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
-  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-}
-@keyframes banner-in-rot {
-  from { opacity: 0; transform: translate(-50%, -50%) rotate(180deg) scale(0.6); }
-  to { opacity: 1; transform: translate(-50%, -50%) rotate(180deg) scale(1); }
+  from { opacity: 0; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(0.6); }
+  to { opacity: 1; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(1); }
 }
 @keyframes banner-out {
-  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  to { opacity: 0; transform: translate(-50%, -50%) scale(1.15); }
-}
-@keyframes banner-out-rot {
-  from { opacity: 1; transform: translate(-50%, -50%) rotate(180deg) scale(1); }
-  to { opacity: 0; transform: translate(-50%, -50%) rotate(180deg) scale(1.15); }
+  from { opacity: 1; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(1); }
+  to { opacity: 0; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(1.15); }
 }
 
 /* 勝利 */
 @keyframes win-in {
-  from { opacity: 0; transform: scale(0.4); }
-  to { opacity: 1; transform: scale(1); }
-}
-@keyframes win-in-rot {
-  from { opacity: 0; transform: rotate(180deg) scale(0.4); }
-  to { opacity: 1; transform: rotate(180deg) scale(1); }
+  from { opacity: 0; transform: rotate(var(--rot, 0deg)) scale(0.4); }
+  to { opacity: 1; transform: rotate(var(--rot, 0deg)) scale(1); }
 }
 @keyframes rays-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
 @keyframes crown-bob {
@@ -168,3 +157,28 @@
   .slot.is-selectable .card-back,
   .hand-card.is-targetable .card-back { animation: none !important; }
 }
+
+/* ---------- 3～4人対戦 ---------- */
+@keyframes lock-glow {
+  from { box-shadow: 0 0 0 1px rgba(255, 154, 60, 0.5), 0 0 12px rgba(255, 140, 50, 0.3); }
+  to { box-shadow: 0 0 0 2px rgba(255, 154, 60, 0.9), 0 0 28px rgba(255, 140, 50, 0.6); }
+}
+@keyframes co-fade { from { opacity: 0; } to { opacity: 1; } }
+.co-box.co-in { animation: co-fade 0.25s ease-out; }
+@keyframes dt-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+  70% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+.declare-tile.dt-in { animation: dt-pop 0.4s ease-out; }
+@keyframes declare-flash {
+  0%, 100% { filter: none; }
+  50% { filter: drop-shadow(0 0 10px rgba(242, 201, 76, 1)) brightness(1.2); }
+}
+.hand-card.declare-flash { animation: declare-flash 0.5s ease-in-out 2; }
+@keyframes elim-flash {
+  0% { box-shadow: 0 0 0 0 rgba(255, 90, 110, 0); }
+  30% { box-shadow: 0 0 0 4px rgba(255, 90, 110, 0.9), 0 0 40px rgba(255, 90, 110, 0.7); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 90, 110, 0); }
+}
+.pa.elim-flash { animation: elim-flash 1s ease-out; }

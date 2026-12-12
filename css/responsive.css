@@ -20,11 +20,6 @@
   .is-primary .tb-label { font-size: 19px; }
   .tb-label { font-size: 17px; }
 
-  .hand-inner { --cw: clamp(40px, min(8vw, 19vh), 84px); }
-  .hs-grid { grid-template-columns: repeat(var(--grid-cols, 5), var(--cw)); }
-  .hs-head h2 { margin: 2px 0; }
-  .hs-hint { display: none; }
-  .hs-preview-box { --cw: clamp(30px, 9vh, 48px); }
 
   .howto-illus { min-height: 110px; padding: 6px; }
   .howto-slide { padding: 10px; gap: 6px; }
@@ -33,6 +28,22 @@
   .pass-box { padding: 14px 18px; gap: 8px; }
   .pass-suit { font-size: 44px; }
 }
+
+/* ---------- 手札選択：本人から見て低い横長の画面（ui.js が .hs-short を付与） ---------- */
+.hand-inner.hs-short .hs-head h2 { margin: 2px 0; }
+.hand-inner.hs-short .hs-hint { display: none; }
+.hand-inner.hs-short .hs-wrap { gap: 8px; }
+.hand-inner.hs-short .hs-bottom { flex-wrap: nowrap; align-items: center; }
+.hand-inner.hs-short .hs-actions { min-width: 0; width: min(280px, 40%); }
+.hand-inner.hs-short .hs-actions .btn-lg { min-height: 50px; padding: 8px 14px; font-size: 17px; }
+.hand-inner.hs-short .hs-sub-actions .btn { min-height: 40px; padding: 4px 10px; font-size: 14px; }
+
+/* ---------- 交代画面：本人から見て低い画面（ui.js が .pass-short を付与） ---------- */
+.pass-inner.pass-short .pass-box { padding: 12px 18px; gap: 6px; width: min(560px, 100%); }
+.pass-inner.pass-short .pass-suit { font-size: 40px; }
+.pass-inner.pass-short .pass-title { font-size: 22px; }
+.pass-inner.pass-short .pass-warn { padding: 6px 12px; font-size: 15px; }
+.pass-inner.pass-short .pass-box .btn-lg { min-height: 52px; margin-top: 2px; }
 
 /* ---------- 狭い画面（スマートフォン縦向き） ---------- */
 @media (max-width: 480px) {

@@ -7,7 +7,8 @@
   const S4 = (root.S4 = root.S4 || {});
 
   function createStats() {
-    return { attacks: 0, hits: 0, maxCombo: 0, pairs: 0, guardSuccesses: 0 };
+    // knockouts：攻撃成功で脱落させた相手の数 / turnsPlayed：本人が開始したターン数
+    return { attacks: 0, hits: 0, maxCombo: 0, pairs: 0, guardSuccesses: 0, knockouts: 0, turnsPlayed: 0 };
   }
 
   /**
@@ -28,6 +29,7 @@
       capturedPairs: [], // [[card, card], ...]
       guardActive: false,
       eliminated: false,
+      eliminatedTurn: null, // 脱落したターン番号
       stats: createStats()
     };
   }

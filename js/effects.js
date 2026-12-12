@@ -16,7 +16,12 @@
         if (k === 'class') el.className = v;
         else if (k === 'text') el.textContent = v;
         else if (k === 'html') el.innerHTML = v;
-        else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+        else if (k === 'style' && typeof v === 'object') {
+          Object.keys(v).forEach(function (sk) {
+            if (sk.indexOf('--') === 0) el.style.setProperty(sk, v[sk]);
+            else el.style[sk] = v[sk];
+          });
+        }
         else if (k.indexOf('on') === 0 && typeof v === 'function') el.addEventListener(k.slice(2), v);
         else if (k === 'dataset') Object.keys(v).forEach(function (d) { el.dataset[d] = v[d]; });
         else if (v === true) el.setAttribute(k, '');
@@ -67,13 +72,20 @@
    * @param {{title:string, sub?:string, kind?:string, rotation?:number, ms?:number, scheduler}} o
    */
   function banner(layer, o) {
+    const deg = ((o.rotation || 0) % 360 + 360) % 360;
     const el = h('div', {
-      class: 'fx-banner fx-' + (o.kind || 'info') + (o.rotation === 180 ? ' rot-180' : '') + ' pos-' + (o.position || 'center')
+      class: 'fx-banner fx-' + (o.kind || 'info') + ' pos-' + (o.at ? 'at' : (o.position || 'center')) + (o.compact ? ' is-compact' : ''),
+      style: { '--rot': deg + 'deg' }
     }, [
       o.icon ? h('div', { class: 'fx-icon', html: o.icon }) : null,
       h('div', { class: 'fx-title', text: o.title }),
       o.sub ? h('div', { class: 'fx-sub', text: o.sub }) : null
     ]);
+    if (o.at) {
+      // 指定位置（px）に表示。多人数戦で中央エリアや各プレイヤーのエリアに合わせる
+      el.style.left = o.at.x + 'px';
+      el.style.top = o.at.y + 'px';
+    }
     layer.appendChild(el);
     const ms = o.ms || S4.TIMING.BANNER_MS;
     const sch = o.scheduler;

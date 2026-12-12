@@ -28,6 +28,24 @@
     return card('spade', null, { back: back, cls: cls });
   }
 
+  /** 座席の図（タブレットを囲む配置）。n人分のマークを座席の位置に置く */
+  function seatMap(n, opts) {
+    const o = opts || {};
+    const seats = S4.SEATS[n];
+    const order = S4.getTurnOrder(n);
+    const table = h('div', { class: 'illus-table' }, [h('div', { class: 'illus-tablet' }, [h('span', { text: 'TABLET' })])]);
+    seats.forEach(function (st, i) {
+      const suit = S4.SUITS[i];
+      const cls = 'illus-seat at-' + st.position + ' color-' + suit.color +
+        (o.out === i ? ' is-out' : '') + (o.target === i ? ' is-target' : '') + (o.attacker === i ? ' is-attacker' : '');
+      table.appendChild(h('div', { class: cls }, [
+        h('b', { text: suit.symbol }),
+        h('span', { text: (i + 1) + 'P' + (o.showOrder ? '・' + (order.indexOf(i) + 1) + '番' : '') })
+      ]));
+    });
+    return h('div', { class: 'illus-seatmap' }, [table, o.label ? h('div', { class: 'illus-seat-label', text: o.label }) : null]);
+  }
+
   S4.HOWTO_SLIDES = [
     {
       title: 'どんなゲーム？',
@@ -39,7 +57,7 @@
       },
       text: [
         '<b>相手の秘密の数字をすべて見破ったら勝ち！</b>',
-        '記憶力・推理力・駆け引きで戦う、2人用のカードバトルです。'
+        '記憶力・推理力・駆け引きで戦う、2～4人用のカードバトルです。'
       ]
     },
     {
@@ -51,7 +69,7 @@
         ]);
       },
       text: [
-        '自分のマーク（1P ♠ / 2P ♥）のカードから、好きな数字を<b>4つ</b>選びます。',
+        '自分のマーク（1P ♠ / 2P ♥ / 3P ♣ / 4P ♦）のカードから、好きな数字を<b>4つ</b>選びます。',
         '選んだカードは小さい順に並べられ、裏向きになります。',
         '対戦中は<b>自分のカードも見られません</b>。選んだ数字を覚えておこう！'
       ]
@@ -174,7 +192,73 @@
       text: [
         '相手の4枚をすべて公開させたら<b>勝利</b>！',
         '自分の4枚を1枚も公開せずに勝つと<b>PERFECT WIN</b>！',
-        '初心者ルールは数字1～9、基本ルールは数字1～10で遊びます。'
+        '2人対戦の初心者ルールは数字1～9、基本ルールは数字1～10で遊びます。'
+      ]
+    },
+    {
+      title: 'みんなで対戦！',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          row([seatMap(2, { label: '2人' }), seatMap(3, { label: '3人' }), seatMap(4, { label: '4人' })], 'seatmaps')
+        ]);
+      },
+      text: [
+        '<b>2～4人</b>で遊べます。1台のタブレットをみんなで囲んで対戦！',
+        '3人：初心者ルール 1～7／基本ルール 1～8　4人：初心者ルール 1～6／基本ルール 1～7',
+        'どの人数でも、手札は1人<b>4枚</b>です。'
+      ]
+    },
+    {
+      title: '攻撃する相手を選ぼう！',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          seatMap(4, { attacker: 0, target: 2, label: '♠1P が ♣3P を攻撃' })
+        ]);
+      },
+      text: [
+        '3人以上のときは、まだ残っている<b>好きな相手</b>を攻撃できます。',
+        '攻撃したい相手の<b>裏向きのカードをタップ</b>しよう。',
+        '「攻撃する」を押す前なら、別のカードに選び直せます。'
+      ]
+    },
+    {
+      title: '連続攻撃のルール',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          row([hidden('green'), hidden('green', 'glow-gold'), card('club', 5), hidden('green')], 'small'),
+          tag('連続攻撃できるのは同じ相手だけ！', 'gold')
+        ]);
+      },
+      text: [
+        '1回目の攻撃を決定すると、そのターンの<b>攻撃相手が決まります</b>。',
+        '正解して連続攻撃するときは、<b>同じ相手</b>のカードしか選べません。',
+        '相手を変えたいときは、ターン終了して次のチャンスを待とう。'
+      ]
+    },
+    {
+      title: '最後まで生き残れ！',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          row([seatMap(4, { out: 3, label: '♦4P 脱落' }), tag('ELIMINATED！', 'red big')], 'seatmaps')
+        ]);
+      },
+      text: [
+        '4枚すべてが公開されたプレイヤーは<b>脱落</b>。最後まで残った1人が<b>勝利</b>！',
+        '先に脱落した人ほど順位が下になります。',
+        '脱落した人のマークのカードも、中央に残っていればペアに使えます。'
+      ]
+    },
+    {
+      title: 'タブレットを囲んで遊ぼう！',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          row([seatMap(3, { showOrder: true, label: '3人' }), seatMap(4, { showOrder: true, label: '4人' })], 'seatmaps')
+        ]);
+      },
+      text: [
+        '画面の<b>下・上・左・右</b>に座ります。各プレイヤーの手札は、その人から見て正しい向きで表示されます。',
+        'ターンは<b>時計回り</b>に進みます（先攻のプレイヤーから）。',
+        '手札を選ぶときは、ほかの人は画面を見ないようにしよう。'
       ]
     }
   ];
