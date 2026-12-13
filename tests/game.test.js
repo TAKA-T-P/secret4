@@ -1,5 +1,9 @@
-/* SECRET 4 - ゲームエンジンの自動テスト（Node.js）
+/* SECRET 4 - ゲームエンジンの自動テスト（Node.js） Ver.2.0.0
  * 実行: node tests/game.test.js
+ *
+ * Ver.2.0.0 でルールが変わった項目（場札のマーク別の列・神経衰弱の選択制限・攻撃相手の固定の廃止・
+ * 脱落させても連続攻撃・4人タッグ戦）は新しい仕様で確認し、変わっていない仕様（手札の検証・ガード・
+ * ペナルティ・勝敗・公開情報・統計など）は引き続き同じ条件で確認する。
  */
 'use strict';
 const fs = require('fs');
@@ -44,39 +48,60 @@ function seededRng(seed) {
   };
 }
 
+const DEFAULT_HANDS = {
+  2: [[2, 4, 7, 9], [1, 3, 5, 8]],
+  3: [[1, 3, 5, 7], [2, 4, 6, 8], [1, 2, 8, 9]],
+  4: [[1, 3, 5, 7], [2, 4, 6, 8], [1, 2, 8, 9], [3, 4, 5, 6]]
+};
+
 function newGame(opts) {
-  return new S4.Game(Object.assign({ difficulty: 'basic', firstPlayer: 0, rng: seededRng(42) }, opts || {}));
+  return new S4.Game(Object.assign({ playerCount: 2, difficulty: 'basic', firstPlayer: 0, rng: seededRng(42) }, opts || {}));
 }
 
 /** 手札確定～ターン開始まで進める */
-function started(opts, h0, h1) {
-  const g = newGame(opts);
-  g.setHand(0, h0 || [2, 4, 7, 9]);
-  g.setHand(1, h1 || [1, 3, 5, 8]);
-  g.startBattle();
+function startedN(n, opts, hands) {
+  const g = newGame(Object.assign({ playerCount: n }, opts || {}));
+  const hs = hands || DEFAULT_HANDS[n];
+  for (let i = 0; i < n; i++) eq(g.setHand(i, hs[i]).ok, true, 'setHand ' + i);
+  eq(g.startBattle().ok, true, 'startBattle');
   g.beginTurn();
   return g;
 }
+function started(opts, h0, h1) {
+  return startedN(2, opts, [h0 || [2, 4, 7, 9], h1 || [1, 3, 5, 8]]);
+}
 
-/** 中央でペア/非ペアになる2スロットを探す */
-function findSlots(g, pair) {
+function slotsOf(g, owner) {
+  return g.center.filter(function (s) { return s.ownerId === owner; });
+}
+function slotOf(g, owner, value) {
+  return g.center.find(function (s) { return s.ownerId === owner && s.card && s.card.value === value; });
+}
+
+/** 合法な2枚の組（pair=true ならペア、false なら非ペア）を探す */
+function findLegal(g, pair) {
   for (let i = 0; i < g.center.length; i++) {
-    for (let j = i + 1; j < g.center.length; j++) {
-      const a = g.center[i].card;
-      const b = g.center[j].card;
-      if (a && b && (a.value === b.value) === pair) return [i, j];
+    for (let j = 0; j < g.center.length; j++) {
+      const a = g.center[i];
+      const b = g.center[j];
+      if (i === j || !a.card || !b.card || g.slotGroup(a) === g.slotGroup(b)) continue;
+      if ((a.card.value === b.card.value) === pair) return [i, j];
     }
   }
   return null;
 }
 
-/** めくるフェーズを非ペアで終える */
+/** めくるフェーズを（できれば非ペアで）終える */
 function skipMemory(g) {
   if (g.phase !== P.MEMORY_FIRST) return;
-  const s = findSlots(g, false) || findSlots(g, true);
-  g.flipCenter(s[0]);
-  g.flipCenter(s[1]);
+  const s = findLegal(g, false) || findLegal(g, true);
+  eq(g.flipCenter(s[0]).ok, true, 'flip1');
+  eq(g.flipCenter(s[1]).ok, true, 'flip2');
   g.resolveMemory();
+}
+function toAttack(g) {
+  if (g.phase === P.TURN_START) g.beginTurn();
+  skipMemory(g);
 }
 
 function attack(g, pi, ci, n) {
@@ -84,273 +109,601 @@ function attack(g, pi, ci, n) {
   eq(g.selectNumber(n).ok, true, 'selectNumber');
   return g.confirmAttack();
 }
+/** 正解で攻撃し、決着していなければ連続攻撃を選ぶ */
+function hitAndContinue(g, pi, ci) {
+  const r = attack(g, pi, ci, g.players[pi].hand[ci].value);
+  eq(r.hit, true, 'hit');
+  if (g.phase !== P.GAME_OVER) {
+    g.proceedAfterAttack();
+    eq(g.phase, P.COMBO_CHOICE, 'combo choice');
+    g.continueAttack();
+  }
+  return r;
+}
+function revealAll(g, pi, except) {
+  g.players[pi].hand.forEach(function (h, i) { if (i !== except) h.revealed = true; });
+}
+/** ターンを強制的に終えて次へ（ターン順の確認用） */
+function forceNext(g) {
+  g.phase = P.TURN_END;
+  g.nextTurn();
+}
+/** 場札をすべて取り除く（スキップ条件の確認用。位置は残す） */
+function clearRow(g, owner, keep) {
+  let k = keep || 0;
+  slotsOf(g, owner).forEach(function (s) {
+    if (k > 0 && s.card) { k--; return; }
+    s.card = null;
+  });
+}
 
-console.log('SECRET 4 engine tests');
+console.log('SECRET 4 engine tests (Ver.2.0.0)');
 
-/* ---- ルール設定 ---- */
-test('基本ルール: 1～10・中央12枚・4×3', function () {
-  const r = S4.getRule(2, 'basic');
-  eq(r.maxNumber, 10);
-  eq(r.centerCount, 12);
-  eq(r.centerLayout, { cols: 4, rows: 3 });
+/* ======================= ルール設定 ======================= */
+
+test('人数・難易度別ルール（使用数字・場札・形式・マーク・最大コンボ）', function () {
+  const expect = [
+    [2, 'beginner', 8, 4, 8, 'duel', 'spade,heart', 'differentRow', 4],
+    [2, 'basic', 10, 6, 12, 'duel', 'spade,heart', 'differentRow', 4],
+    [3, 'beginner', 8, 4, 12, 'free', 'spade,heart,diamond', 'differentRow', 8],
+    [3, 'basic', 9, 5, 15, 'free', 'spade,heart,diamond', 'differentRow', 8],
+    [4, 'beginner', 8, 4, 16, 'tag', 'spade,heart,club,diamond', 'differentTeam', 8],
+    [4, 'basic', 9, 5, 20, 'tag', 'spade,heart,club,diamond', 'differentTeam', 8]
+  ];
+  expect.forEach(function (e) {
+    const r = S4.getRule(e[0], e[1]);
+    const label = e[0] + '人' + e[1];
+    eq(r.maxNumber, e[2], label + ' max');
+    eq(r.numbers.length, e[2], label + ' numbers');
+    eq(r.handSize, 4, label + ' hand');
+    eq(r.fieldCardsPerPlayer, e[3], label + ' per');
+    eq(r.fieldCardCount, e[4], label + ' total');
+    eq(r.centerCount, e[4], label + ' centerCount alias');
+    eq(r.playerCount * r.maxNumber, r.fieldCardCount + r.playerCount * 4, label + ' total cards');
+    eq(r.battleType, e[5], label + ' type');
+    eq(r.suits.join(), e[6], label + ' suits');
+    eq(r.memoryRule, e[7], label + ' memoryRule');
+    eq(r.maxCombo, e[8], label + ' maxCombo');
+  });
 });
-test('初心者ルール: 1～9・中央10枚・5×2', function () {
-  const r = S4.getRule(2, 'beginner');
-  eq(r.maxNumber, 9);
-  eq(r.centerCount, 10);
-  eq(r.centerLayout, { cols: 5, rows: 2 });
+test('初心者ルールはすべての人数で1～8', function () {
+  [2, 3, 4].forEach(function (n) { eq(S4.getRule(n, 'beginner').maxNumber, 8); });
 });
-test('将来の人数別設定: 3人/4人基本ルールは中央12枚', function () {
-  eq(S4.getRule(3, 'basic').centerCount, 12);
-  eq(S4.getRule(4, 'basic').centerCount, 12);
+test('3人対戦は♠♥♦（♣を使わない）・4人は♠♥♣♦・色はマーク別のまま', function () {
+  const g3 = newGame({ playerCount: 3 });
+  eq(g3.players.map(function (p) { return p.suit; }), ['spade', 'heart', 'diamond']);
+  eq(g3.players[2].color, 'gold');
+  const g4 = newGame({ playerCount: 4 });
+  eq(g4.players.map(function (p) { return p.suit; }), ['spade', 'heart', 'club', 'diamond']);
+  eq(g4.players.map(function (p) { return p.color; }), ['blue', 'red', 'green', 'gold']);
+});
+test('タッグ戦のチーム構成と座席（BLACK=1P♠下・3P♣上／RED=2P♥左・4P♦右）', function () {
+  const g = newGame({ playerCount: 4 });
+  eq(g.isTeamBattle(), true);
+  eq(g.players.map(function (p) { return p.teamId; }), ['black', 'red', 'black', 'red']);
+  eq(g.players.map(function (p) { return p.seat + p.rotation; }), ['bottom0', 'left90', 'top180', 'right270']);
+  eq(g.isTeammate(0, 2), true);
+  eq(g.isTeammate(1, 3), true);
+  eq(g.isEnemy(0, 1), true);
+  eq(g.isEnemy(0, 2), false);
+  eq(g.getTeamMembers('black').map(function (p) { return p.id; }), [0, 2]);
+  eq(newGame({ playerCount: 3 }).isTeamBattle(), false);
+  eq(newGame({ playerCount: 3 }).players.every(function (p) { return p.teamId === null; }), true);
+});
+test('座席と回転角度（2人・3人）', function () {
+  eq(newGame({ playerCount: 2 }).players.map(function (p) { return p.seat + p.rotation; }), ['bottom0', 'top180']);
+  eq(newGame({ playerCount: 3 }).players.map(function (p) { return p.seat + p.rotation; }), ['bottom0', 'top180', 'left90']);
 });
 
-/* ---- 手札選択 ---- */
+/* ======================= 手札 ======================= */
+
 test('4枚未満/5枚/重複/範囲外の手札は確定できない', function () {
   const g = newGame();
   eq(g.setHand(0, [1, 2, 3]).ok, false);
   eq(g.setHand(0, [1, 2, 3, 4, 5]).ok, false);
-  eq(g.setHand(0, [1, 1, 3, 4]).ok, false);
+  eq(g.setHand(0, [1, 1, 2, 3]).ok, false);
   eq(g.setHand(0, [0, 2, 3, 4]).ok, false);
   eq(g.setHand(0, [2, 3, 4, 11]).ok, false);
   const b = newGame({ difficulty: 'beginner' });
-  eq(b.setHand(0, [2, 3, 4, 10]).ok, false, '初心者で10は不可');
+  eq(b.setHand(0, [2, 3, 4, 9]).ok, false, '初心者は1～8');
+  eq(b.setHand(0, [2, 3, 4, 8]).ok, true);
 });
 test('手札は昇順で保存され、確定後は変更不可', function () {
   const g = newGame();
-  eq(g.setHand(0, [9, 2, 7, 4]).ok, true);
+  g.setHand(0, [9, 2, 7, 4]);
   eq(g.players[0].hand.map(function (h) { return h.value; }), [2, 4, 7, 9]);
   eq(g.setHand(0, [1, 2, 3, 4]).ok, false);
 });
-test('ランダム手札は異なる4枚・昇順（1000回）', function () {
-  const r = S4.getRule(2, 'basic');
+test('ランダム手札は異なる4枚・昇順（全6設定×300回）', function () {
   const rng = seededRng(7);
-  for (let i = 0; i < 1000; i++) {
-    const h = S4.Cards.randomHand(r, rng);
-    ok(S4.Cards.validateHand(h, r), 'valid');
-    eq(h, h.slice().sort(function (a, b) { return a - b; }));
-  }
+  [2, 3, 4].forEach(function (n) {
+    ['beginner', 'basic'].forEach(function (d) {
+      const rule = S4.getRule(n, d);
+      for (let i = 0; i < 300; i++) {
+        const h = S4.Cards.randomHand(rule, rng);
+        ok(S4.Cards.validateHand(h, rule), 'valid');
+        for (let k = 1; k < 4; k++) ok(h[k] > h[k - 1], 'asc');
+      }
+    });
+  });
 });
-test('両者の手札が揃う前は開始できない', function () {
+test('全員の手札が揃うまで開始できない（2人・4人）', function () {
   const g = newGame();
   g.setHand(0, [1, 2, 3, 4]);
   eq(g.startBattle().ok, false);
+  const g4 = newGame({ playerCount: 4 });
+  g4.setHand(0, [1, 2, 3, 4]); g4.setHand(1, [1, 2, 3, 4]); g4.setHand(2, [1, 2, 3, 4]);
+  eq(g4.startBattle().ok, false);
+  eq(g4.setHand(3, [1, 2, 3, 10]).ok, false, '4人基本は1～9');
+  g4.setHand(3, [5, 6, 7, 9]);
+  eq(g4.startBattle().ok, true);
 });
 
-/* ---- カード管理 ---- */
-[['basic', 12, 20], ['beginner', 10, 18]].forEach(function (c) {
-  test(c[0] + ': 中央' + c[1] + '枚・重複なし・欠落なし', function () {
-    const g = started({ difficulty: c[0] }, [2, 4, 7, 9], [1, 3, 5, 8]);
-    eq(g.center.length, c[1]);
-    const ids = {};
-    g.players.forEach(function (p) {
-      p.hand.forEach(function (h) { ids[p.suit + '-' + h.value] = (ids[p.suit + '-' + h.value] || 0) + 1; });
-    });
-    g.center.forEach(function (s) { ids[s.card.id] = (ids[s.card.id] || 0) + 1; });
-    eq(Object.keys(ids).length, c[2], '全カード数');
-    Object.keys(ids).forEach(function (k) { eq(ids[k], 1, '重複 ' + k); });
+/* ======================= 場札の生成 ======================= */
+
+[[2, 'beginner'], [2, 'basic'], [3, 'beginner'], [3, 'basic'], [4, 'beginner'], [4, 'basic']].forEach(function (c) {
+  test(c[0] + '人・' + c[1] + '：場札はマーク別の列・重複/欠落なし・所属が一致', function () {
+    for (let seed = 1; seed <= 40; seed++) {
+      const rng = seededRng(seed);
+      const g = new S4.Game({ playerCount: c[0], difficulty: c[1], firstPlayer: 0, rng: rng });
+      for (let i = 0; i < c[0]; i++) g.setHand(i, S4.Cards.randomHand(g.rule, rng));
+      g.startBattle();
+      eq(g.center.length, g.rule.fieldCardCount, 'total');
+      const ids = {};
+      g.center.forEach(function (s, i) {
+        eq(s.index, i, 'index');
+        ok(!ids[s.slotId], 'slotId unique');
+        ids[s.slotId] = true;
+        const owner = g.players[s.ownerId];
+        eq(s.suit, owner.suit, 'slot suit');
+        eq(s.card.suit, owner.suit, 'card suit');
+        eq(s.teamId, owner.teamId, 'team');
+        eq(s.faceUp, false);
+      });
+      g.players.forEach(function (p) {
+        const row = slotsOf(g, p.id);
+        eq(row.length, g.rule.fieldCardsPerPlayer, 'row length');
+        eq(row.map(function (s) { return s.column; }), row.map(function (_, i) { return i; }), 'columns');
+        const all = p.hand.map(function (h) { return h.value; }).concat(row.map(function (s) { return s.card.value; })).sort(function (a, b) { return a - b; });
+        eq(all, g.rule.numbers, 'hand + row = 1..max');
+      });
+      // 列はプレイヤー番号順に連続して並ぶ（異なるプレイヤーの列を混ぜない）
+      for (let i = 1; i < g.center.length; i++) ok(g.center[i].ownerId >= g.center[i - 1].ownerId, 'rows contiguous');
+    }
   });
 });
-test('中央カードはランダムに配置される', function () {
-  const a = started({ rng: seededRng(1) }).center.map(function (s) { return s.card.id; }).join();
-  const b = started({ rng: seededRng(2) }).center.map(function (s) { return s.card.id; }).join();
-  ok(a !== b);
+test('3人対戦の場札に♣が使われない', function () {
+  const g = startedN(3);
+  ok(g.center.every(function (s) { return s.card.suit !== 'club'; }));
+  eq(Object.keys(g.center.reduce(function (m, s) { m[s.suit] = 1; return m; }, {})).sort(), ['diamond', 'heart', 'spade']);
+});
+test('それぞれの列は独立してシャッフルされる（列ごとに並びが変わる）', function () {
+  const seenRow0 = {};
+  const seenRow1 = {};
+  let sameOrder = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const g = started({ rng: seededRng(seed) }, [1, 2, 3, 4], [1, 2, 3, 4]); // 同じ手札 → 同じ数字の集合
+    const r0 = slotsOf(g, 0).map(function (s) { return s.card.value; }).join();
+    const r1 = slotsOf(g, 1).map(function (s) { return s.card.value; }).join();
+    seenRow0[r0] = 1;
+    seenRow1[r1] = 1;
+    if (r0 === r1) sameOrder++;
+  }
+  ok(Object.keys(seenRow0).length > 20 && Object.keys(seenRow1).length > 20, 'shuffled');
+  ok(sameOrder < 5, 'rows independent');
+});
+test('ペア獲得後も場札の位置・スロットIDは変わらない（空欄のまま）', function () {
+  const g = started();
+  const before = g.center.map(function (s) { return s.slotId + ':' + (s.card && s.card.id); });
+  const pr = findLegal(g, true);
+  g.flipCenter(pr[0]); g.flipCenter(pr[1]);
+  eq(g.resolveMemory().pair, true);
+  g.center.forEach(function (s, i) {
+    if (i === pr[0] || i === pr[1]) {
+      eq(s.card, null, 'removed');
+      eq(s.slotId, before[i].split(':')[0], 'slot kept');
+    } else eq(s.slotId + ':' + (s.card && s.card.id), before[i], 'unchanged');
+  });
+  eq(g.center.length, g.rule.fieldCardCount);
 });
 
-/* ---- 神経衰弱 ---- */
-test('1ターンに2枚だけ・同じカードは2回選べない', function () {
-  const g = started();
-  eq(g.phase, P.MEMORY_FIRST);
-  const s = findSlots(g, false);
-  eq(g.flipCenter(s[0]).ok, true);
-  eq(g.flipCenter(s[0]).ok, false, '同じカード');
-  eq(g.flipCenter(s[1]).ok, true);
-  const third = g.center.findIndex(function (x, i) { return i !== s[0] && i !== s[1]; });
-  eq(g.flipCenter(third).ok, false, '3枚目');
-  eq(g.phase, P.MEMORY_RESULT);
+/* ======================= 神経衰弱：2人 ======================= */
+
+test('2人：自分の列と相手の列から1枚ずつ（順番は自由）・同じ列は不可', function () {
+  let g = started();
+  const own = slotsOf(g, 0);
+  const opp = slotsOf(g, 1);
+  eq(g.canFlipCenter(own[0].index), true);
+  eq(g.canFlipCenter(opp[0].index), true);
+  g.flipCenter(own[0].index);
+  eq(g.canFlipCenter(own[1].index), false, '同じ列の2枚目は不可');
+  eq(g.flipCenter(own[1].index).ok, false);
+  eq(g.canFlipCenter(own[0].index), false, '同じカードは不可');
+  eq(g.flipCenter(opp[2].index).ok, true, '相手の列は可');
+  // 相手の列を先にめくる
+  g = started();
+  g.flipCenter(slotsOf(g, 1)[3].index);
+  eq(g.canFlipCenter(slotsOf(g, 1)[0].index), false);
+  eq(g.flipCenter(slotsOf(g, 0)[5].index).ok, true);
 });
-test('ペア不成立: 裏向きに戻り、ガードなし', function () {
+test('1ターンに2枚だけ（3枚目は不可）', function () {
   const g = started();
-  const s = findSlots(g, false);
+  const s = findLegal(g, false);
+  g.flipCenter(s[0]); g.flipCenter(s[1]);
+  eq(g.phase, P.MEMORY_RESULT);
+  g.center.forEach(function (x) { eq(g.canFlipCenter(x.index), false); });
+  g.resolveMemory();
+  g.center.forEach(function (x) { eq(g.canFlipCenter(x.index), false, 'attack phase'); });
+});
+test('ペア不成立: 元の位置で裏向きに戻り、ガードなし', function () {
+  const g = started();
+  const s = findLegal(g, false);
   g.flipCenter(s[0]);
   const r = g.flipCenter(s[1]);
   eq(r.pair, false);
-  g.resolveMemory();
+  eq(g.phase, P.MEMORY_RESULT);
+  const res = g.resolveMemory();
+  eq(res.pair, false);
   eq(g.center[s[0]].faceUp, false);
-  eq(g.center[s[1]].faceUp, false);
-  ok(g.center[s[0]].card && g.center[s[1]].card);
+  ok(g.center[s[0]].card && g.center[s[1]].card, 'still there');
   eq(g.players[0].guardActive, false);
   eq(g.phase, P.ATTACK_TARGET);
 });
-test('ペア成立: 獲得・空欄化・他の位置は不変・ガード付与', function () {
+test('ペア成立: 獲得・空欄化・ガード付与（ペアは公開情報）', function () {
   const g = started();
-  const before = g.center.map(function (s) { return s.card.id; });
-  const s = findSlots(g, true);
-  ok(s, 'pair exists');
-  g.flipCenter(s[0]);
-  eq(g.flipCenter(s[1]).pair, true);
+  const pr = findLegal(g, true);
+  const v = g.center[pr[0]].card.value;
+  g.flipCenter(pr[0]);
+  eq(g.flipCenter(pr[1]).pair, true);
   g.resolveMemory();
-  eq(g.center[s[0]].card, null);
-  eq(g.center[s[1]].card, null);
-  eq(g.center.length, 12);
-  g.center.forEach(function (slot, i) {
-    if (i !== s[0] && i !== s[1]) eq(slot.card.id, before[i], '位置 ' + i);
-  });
   eq(g.players[0].capturedPairs.length, 1);
-  eq(g.players[0].stats.pairs, 1);
+  eq(g.players[0].capturedPairs[0].map(function (c) { return c.value; }), [v, v]);
   eq(g.players[0].guardActive, true);
-  eq(g.phase, P.ATTACK_TARGET);
+  eq(g.players[0].stats.pairs, 1);
+  eq(g.players[1].guardActive, false);
+  eq(g.getPublicView(1).players[0].capturedPairs[0][0].value, v);
 });
-test('中央が1枚以下ならめくるフェーズを省略 / 2枚なら通常', function () {
+test('空きスロットは選べない', function () {
   const g = started();
-  g.center.forEach(function (s, i) { if (i > 1) s.card = null; });
-  g.phase = P.TURN_END;
-  g.nextTurn();
-  eq(g.beginTurn().memorySkipped, false);
-  eq(g.phase, P.MEMORY_FIRST);
-  g.center[1].card = null;
-  g.phase = P.TURN_END;
-  g.nextTurn();
+  const pr = findLegal(g, true);
+  g.flipCenter(pr[0]); g.flipCenter(pr[1]); g.resolveMemory();
+  attack(g, 1, 0, 2); g.proceedAfterAttack(); // ガードで終了
+  g.nextTurn(); g.beginTurn();
+  eq(g.canFlipCenter(pr[0]), false);
+  eq(g.canFlipCenter(pr[1]), false);
+});
+test('2人：どちらかの列が空ならめくるフェーズを省略（合計枚数では判定しない）', function () {
+  let g = started();
+  g.phase = P.TURN_START;
+  clearRow(g, 1);
+  eq(g.remainingCenterCount(), 6);
   eq(g.beginTurn().memorySkipped, true);
   eq(g.phase, P.ATTACK_TARGET);
+  g = started();
+  g.phase = P.TURN_START;
+  clearRow(g, 0, 1); clearRow(g, 1, 1);
+  eq(g.beginTurn().memorySkipped, false, '1枚ずつ残れば行う');
+  eq(g.phase, P.MEMORY_FIRST);
 });
-test('めくるフェーズでは攻撃できない', function () {
+test('ペアが存在しなくても合法手があればめくるフェーズを行う', function () {
+  const g = started({}, [1, 2, 3, 4], [5, 6, 7, 8]); // ♠列 5～10、♥列 1～4,9,10
+  g.phase = P.TURN_START;
+  // 共通の数字（9,10）を取り除く → ペアは存在しない
+  g.center.forEach(function (s) { if (s.card && s.card.value >= 9) s.card = null; });
+  eq(findLegal(g, true), null, 'no pair exists');
+  eq(g.beginTurn().memorySkipped, false);
+  eq(g.getLegalMemorySlots().length, 8);
+});
+test('最初の攻撃前のめくるフェーズでは攻撃できない', function () {
   const g = started();
   eq(g.selectTarget(1, 0).ok, false);
 });
 
-/* ---- 攻撃 ---- */
+/* ======================= 神経衰弱：3人 ======================= */
+
+test('3人：異なるマークの列から1枚ずつ（相手2人の列どうしも可）・同じマークは不可', function () {
+  const g = startedN(3);
+  const s = slotsOf(g, 0); const h = slotsOf(g, 1); const d = slotsOf(g, 2);
+  g.flipCenter(h[0].index);
+  eq(g.canFlipCenter(h[1].index), false, '♥+♥');
+  eq(g.canFlipCenter(s[0].index), true, '♥+♠');
+  eq(g.canFlipCenter(d[0].index), true, '♥+♦');
+  eq(g.flipCenter(d[4].index).ok, true);
+});
+test('3人：場札が残っている列が1つだけなら省略・2列に1枚ずつなら行う', function () {
+  let g = startedN(3);
+  g.phase = P.TURN_START;
+  clearRow(g, 1); clearRow(g, 2);
+  eq(g.beginTurn().memorySkipped, true);
+  g = startedN(3);
+  g.phase = P.TURN_START;
+  clearRow(g, 0); clearRow(g, 1, 1); clearRow(g, 2, 1);
+  eq(g.beginTurn().memorySkipped, false);
+  eq(g.getLegalMemorySlots().length, 2);
+});
+test('3人：合法な2枚目が1つしかない組み合わせ', function () {
+  const g = startedN(3);
+  g.phase = P.TURN_START;
+  clearRow(g, 0); clearRow(g, 2, 1); // ♥列5枚・♦列1枚
+  g.beginTurn();
+  const d = slotsOf(g, 2).find(function (s) { return s.card; });
+  eq(g.getLegalMemorySlots().length, 6);
+  g.flipCenter(slotsOf(g, 1)[0].index);
+  eq(g.getLegalMemorySlots(), [d.index], '2枚目は♦の1枚だけ');
+});
+test('脱落者の場札も選べる（3人）', function () {
+  const g = startedN(3);
+  revealAll(g, 1, -1);
+  g.players[1].eliminated = true;
+  g.phase = P.TURN_START;
+  g.beginTurn();
+  const h = slotsOf(g, 1);
+  eq(g.canFlipCenter(h[0].index), true);
+  g.flipCenter(h[0].index);
+  eq(g.canFlipCenter(slotsOf(g, 0)[0].index), true);
+});
+
+/* ======================= 神経衰弱：タッグ戦 ======================= */
+
+test('タッグ戦：BLACK（♠♣）とRED（♥♦）から1枚ずつ・同じチームの異なるマークは不可', function () {
+  const g = startedN(4);
+  const sp = slotsOf(g, 0); const ht = slotsOf(g, 1); const cl = slotsOf(g, 2); const di = slotsOf(g, 3);
+  g.flipCenter(sp[0].index);
+  eq(g.canFlipCenter(cl[0].index), false, '♠+♣');
+  eq(g.canFlipCenter(sp[1].index), false, '♠+♠');
+  eq(g.canFlipCenter(ht[0].index), true, '♠+♥');
+  eq(g.canFlipCenter(di[0].index), true, '♠+♦');
+  const g2 = startedN(4);
+  g2.flipCenter(slotsOf(g2, 1)[0].index);
+  eq(g2.canFlipCenter(slotsOf(g2, 3)[0].index), false, '♥+♦');
+  eq(g2.canFlipCenter(slotsOf(g2, 2)[0].index), true, '♥+♣');
+  // ♠のターンに味方の♣を先にめくり、敵の♦を次にめくる
+  const g3 = startedN(4);
+  eq(g3.currentPlayerIndex, 0);
+  eq(g3.flipCenter(slotsOf(g3, 2)[1].index).ok, true);
+  eq(g3.flipCenter(slotsOf(g3, 3)[1].index).ok, true);
+});
+test('タッグ戦：どちらかのチームの場札が0枚なら省略（他チームに何枚あっても）', function () {
+  let g = startedN(4);
+  g.phase = P.TURN_START;
+  clearRow(g, 1); clearRow(g, 3);
+  eq(g.remainingCenterCount(), 10);
+  eq(g.beginTurn().memorySkipped, true);
+  g = startedN(4);
+  g.phase = P.TURN_START;
+  clearRow(g, 0); clearRow(g, 2, 1); clearRow(g, 1); clearRow(g, 3, 1);
+  eq(g.beginTurn().memorySkipped, false);
+});
+test('タッグ戦：脱落者の場札は元のチームに所属したまま選べる', function () {
+  const g = startedN(4);
+  revealAll(g, 3, -1);
+  g.players[3].eliminated = true;
+  const di = slotsOf(g, 3);
+  eq(di[0].teamId, 'red');
+  eq(g.canFlipCenter(di[0].index), true);
+  g.flipCenter(di[0].index);
+  eq(g.canFlipCenter(slotsOf(g, 1)[0].index), false, '♦+♥（同じRED）');
+  eq(g.canFlipCenter(slotsOf(g, 2)[0].index), true);
+});
+test('合法性は裏向きの数字に依存しない（同じ列内で数字を入れ替えても同じ）', function () {
+  [2, 3, 4].forEach(function (n) {
+    const g = startedN(n);
+    const a = g.getLegalMemorySlots();
+    slotsOf(g, 1).reverse().forEach(function (s, i, arr) { void arr; });
+    const row = slotsOf(g, 1);
+    const vals = row.map(function (s) { return s.card; }).reverse();
+    row.forEach(function (s, i) { s.card = vals[i]; });
+    eq(g.getLegalMemorySlots(), a);
+    g.flipCenter(row[0].index);
+    const b = g.getLegalMemorySlots();
+    ok(b.every(function (i) { return g.slotGroup(g.center[i]) !== g.slotGroup(row[0]); }));
+  });
+});
+test('getLegalMemorySlots と canFlipCenter は一致し、手番以外は空', function () {
+  const g = startedN(4);
+  const legal = g.getLegalMemorySlots();
+  g.center.forEach(function (s) { eq(legal.indexOf(s.index) >= 0, g.canFlipCenter(s.index)); });
+  eq(g.getLegalMemorySlots(1), []);
+  eq(g.flipCenter(legal[0], 1).ok, false, '手番以外の操作');
+});
+
+/* ======================= 攻撃 ======================= */
+
 test('攻撃成功: 公開・コンボ選択へ', function () {
   const g = started();
   skipMemory(g);
   const r = attack(g, 1, 0, 1);
   eq(r.hit, true);
+  eq(r.combo, 1);
   eq(g.players[1].hand[0].revealed, true);
   eq(g.phase, P.ATTACK_RESULT);
   g.proceedAfterAttack();
   eq(g.phase, P.COMBO_CHOICE);
 });
-test('自分のカード・公開済みカードには攻撃できない', function () {
+test('自分のカード・公開済みのカードには攻撃できない', function () {
   const g = started();
   skipMemory(g);
-  eq(g.selectTarget(0, 0).ok, false, '自分');
+  eq(g.selectTarget(0, 0).ok, false);
   attack(g, 1, 0, 1);
-  g.proceedAfterAttack();
-  g.continueAttack();
-  eq(g.selectTarget(1, 0).ok, false, '公開済み');
+  g.proceedAfterAttack(); g.continueAttack();
+  eq(g.selectTarget(1, 0).ok, false);
 });
 test('数字選択だけでは確定しない・キャンセル/変更可能', function () {
   const g = started();
   skipMemory(g);
-  g.selectTarget(1, 0);
-  g.selectNumber(5);
-  eq(g.players[1].hand[0].revealed, false);
-  eq(g.turn.attackCount, 0);
+  eq(g.selectTarget(1, 1).ok, true);
+  eq(g.selectNumber(3).ok, true);
+  eq(g.players[1].hand[1].revealed, false);
+  eq(g.selectNumber(4).ok, true);
   eq(g.selectTarget(1, 2).ok, true, '対象変更');
   eq(g.turn.selectedNumber, null);
-  g.selectNumber(5);
-  g.selectNumber(6);
-  eq(g.turn.selectedNumber, 6);
   eq(g.cancelAttack().ok, true);
   eq(g.phase, P.ATTACK_TARGET);
-  eq(g.confirmAttack().ok, false);
+  eq(g.selectNumber(11).ok, false);
 });
 test('攻撃失敗: ペナルティ選択（正解の数字は返さない）', function () {
   const g = started();
   skipMemory(g);
   const r = attack(g, 1, 0, 2);
   eq(r.hit, false);
-  ok(r.value === undefined, '正解を含まない');
-  eq(g.players[1].hand[0].revealed, false);
+  ok(r.value === undefined, 'no value on miss');
+  eq(JSON.stringify(r).indexOf('"value"'), -1);
   g.proceedAfterAttack();
   eq(g.phase, P.PENALTY_SELECT);
-  eq(g.confirmPenalty().ok, false, '未選択では確定不可');
-  eq(g.selectPenaltyCard(2).ok, true);
-  eq(g.selectPenaltyCard(1).ok, true, '選び直し可');
-  eq(g.players[0].hand[1].revealed, false, '選択だけでは公開しない');
+  eq(g.confirmPenalty().ok, false, '選択前は確定不可');
+  g.selectPenaltyCard(2);
   const pr = g.confirmPenalty();
-  eq(pr.ok, true);
-  eq(g.players[0].hand[1].revealed, true);
+  eq(pr.value, 7);
+  eq(g.players[0].hand[2].revealed, true);
   g.proceedAfterPenalty();
   eq(g.phase, P.TURN_END);
-  g.nextTurn();
-  eq(g.currentPlayerIndex, 1);
-  eq(g.turnCount, 2);
-  eq(g.selectPenaltyCard(0).ok, false, 'ペナルティ以外では選べない');
 });
 test('公開済みの自分のカードはペナルティで選べない', function () {
   const g = started();
+  g.players[0].hand[1].revealed = true;
   skipMemory(g);
   attack(g, 1, 0, 2);
   g.proceedAfterAttack();
-  g.selectPenaltyCard(0);
-  g.confirmPenalty();
-  g.proceedAfterPenalty();
-  g.nextTurn();
-  g.beginTurn();
+  eq(g.selectPenaltyCard(1).ok, false);
+  eq(g.selectPenaltyCard(0).ok, true);
+});
+test('最初の攻撃前にターン終了はできない・コンボ選択中は場札をめくれない', function () {
+  const g = started();
   skipMemory(g);
-  attack(g, 0, 1, 1);
+  eq(g.endTurn().ok, false);
+  attack(g, 1, 0, 1);
   g.proceedAfterAttack();
-  // 1P(index1)… 2Pのターンで2Pがミス→2Pが自分のカードを選ぶ
-  eq(g.canSelectPenaltyCard(0), true);
-  g.selectPenaltyCard(0);
-  g.confirmPenalty();
-  g.proceedAfterPenalty();
-  g.nextTurn();
-  g.beginTurn();
-  skipMemory(g);
-  attack(g, 1, 1, 1);
-  g.proceedAfterAttack();
-  eq(g.selectPenaltyCard(0).ok, false, '公開済み');
+  g.center.forEach(function (s) { eq(g.canFlipCenter(s.index), false); });
+  eq(g.endTurn().ok, true);
+  eq(g.phase, P.TURN_END);
 });
 test('連続攻撃: 上限なし・コンボ計測・失敗でペナルティ', function () {
   const g = started();
   skipMemory(g);
-  attack(g, 1, 0, 1);
-  g.proceedAfterAttack();
-  g.continueAttack();
-  const r2 = attack(g, 1, 1, 3);
-  eq(r2.combo, 2);
-  g.proceedAfterAttack();
-  g.continueAttack();
-  const r3 = attack(g, 1, 2, 9);
-  eq(r3.hit, false);
+  hitAndContinue(g, 1, 0);
+  hitAndContinue(g, 1, 1);
+  const r = attack(g, 1, 2, 9);
+  eq(r.hit, false);
+  eq(g.players[0].stats.maxCombo, 2);
   g.proceedAfterAttack();
   eq(g.phase, P.PENALTY_SELECT);
-  eq(g.players[0].stats.maxCombo, 2);
-  eq(g.players[0].stats.attacks, 3);
-  eq(g.players[0].stats.hits, 2);
 });
-test('コンボ選択中は中央をめくれない・ターン終了できる', function () {
-  const g = started();
-  skipMemory(g);
-  attack(g, 1, 0, 1);
+test('攻撃相手の固定は廃止：連続攻撃で別の相手に切り替えられ、コンボは継続（3人：A→B→A）', function () {
+  const g = startedN(3);
+  toAttack(g);
+  hitAndContinue(g, 1, 0);
+  eq(g.canTarget(2, 0), true, '別の相手も選べる');
+  hitAndContinue(g, 2, 0);
+  const r = hitAndContinue(g, 1, 1);
+  eq(r.combo, 3);
+  eq(g.players[0].stats.maxCombo, 3);
+  ok(g.getPublicView(0).turnTargetPlayerId === undefined, '固定の状態は公開情報にない');
+});
+test('ミスした最初の攻撃の後も相手は固定されない（ガードなしはペナルティへ）', function () {
+  const g = startedN(3);
+  toAttack(g);
+  attack(g, 1, 0, 9); // ♥ [2,4,6,8] の0番は2
   g.proceedAfterAttack();
-  const idx = g.center.findIndex(function (s) { return s.card; });
-  eq(g.flipCenter(idx).ok, false);
-  eq(g.endTurn().ok, true);
-  eq(g.phase, P.TURN_END);
+  eq(g.phase, P.PENALTY_SELECT);
 });
-test('最初の攻撃前にターン終了はできない', function () {
+test('相手を脱落させても未決着なら連続攻撃できる（3人）', function () {
+  const g = startedN(3);
+  revealAll(g, 1, 3);
+  toAttack(g);
+  const r = attack(g, 1, 3, 8);
+  eq(r.eliminated, [1]);
+  eq(r.turnEnds, false);
+  eq(r.gameOver, false);
+  eq(g.players[0].stats.knockouts, 1);
+  g.proceedAfterAttack();
+  eq(g.phase, P.COMBO_CHOICE, '連続攻撃の選択へ');
+  g.continueAttack();
+  eq(g.canTarget(1, 0), false, '脱落者は不可');
+  eq(g.canTarget(2, 0), true);
+});
+test('勝敗確定後は連続攻撃・ターン切り替えができない', function () {
   const g = started();
+  revealAll(g, 1, 3);
   skipMemory(g);
+  const r = attack(g, 1, 3, 8);
+  eq(r.gameOver, true);
+  eq(g.phase, P.GAME_OVER);
+  eq(g.proceedAfterAttack().ok, false);
+  eq(g.continueAttack().ok, false);
   eq(g.endTurn().ok, false);
   eq(g.nextTurn().ok, false);
+  eq(g.selectTarget(1, 0).ok, false);
+});
+test('5～8 COMBO を記録できる（3人：8連続成功で決着）', function () {
+  const g = startedN(3);
+  toAttack(g);
+  let r;
+  const order = [[1, 0], [2, 0], [1, 1], [2, 1], [1, 2], [2, 2], [1, 3], [2, 3]];
+  order.forEach(function (o) { r = hitAndContinue(g, o[0], o[1]); });
+  eq(r.combo, 8);
+  eq(r.gameOver, true);
+  eq(g.players[0].stats.maxCombo, 8);
+  eq(r.turnKnockouts, 2, 'このターンに2人撃破');
+  eq(g.result.players[0].stats.knockouts, 2);
+});
+test('自分・脱落者・表向きのカードは攻撃できない／手番以外の操作は拒否', function () {
+  const g = startedN(3);
+  revealAll(g, 2, -1);
+  g.players[2].eliminated = true;
+  toAttack(g);
+  eq(g.canTarget(0, 0), false);
+  eq(g.canTarget(2, 0), false);
+  eq(g.selectTarget(1, 0, 1).ok, false, '2Pによる操作');
+  eq(g.selectTarget(1, 0, 0).ok, true);
+  eq(g.selectNumber(2, 2).ok, false);
 });
 
-/* ---- ガード ---- */
-function withGuard() {
-  const g = started();
-  const s = findSlots(g, true);
-  g.flipCenter(s[0]);
-  g.flipCenter(s[1]);
-  g.resolveMemory();
-  return g;
+/* ======================= タッグ戦の攻撃 ======================= */
+
+test('タッグ戦：敵チームの2人だけを攻撃でき、味方は攻撃できない', function () {
+  const g = startedN(4);
+  toAttack(g);
+  eq(g.getLegalAttackTargets(0), [1, 3]);
+  eq(g.canTarget(2, 0), false, '味方');
+  eq(g.selectTarget(2, 0).ok, false);
+  eq(g.canTarget(1, 0), true);
+  eq(g.canTarget(3, 0), true);
+  eq(g.getPublicView(0).legalAttackTargets, [1, 3]);
+});
+test('タッグ戦：敵チーム内の2人を自由に切り替えて連続攻撃できる', function () {
+  const g = startedN(4);
+  toAttack(g);
+  hitAndContinue(g, 1, 0);
+  hitAndContinue(g, 3, 0);
+  const r = hitAndContinue(g, 1, 1);
+  eq(r.combo, 3);
+});
+test('タッグ戦：1ターンで敵2人を撃破（DOUBLE KNOCKOUT 判定値）して勝利', function () {
+  const g = startedN(4);
+  revealAll(g, 1, 0);
+  revealAll(g, 3, 0);
+  toAttack(g);
+  const r1 = hitAndContinue(g, 1, 0);
+  eq(r1.eliminated, [1]);
+  eq(r1.gameOver, false);
+  const r2 = attack(g, 3, 0, 3);
+  eq(r2.turnKnockouts, 2);
+  eq(r2.gameOver, true);
+  eq(r2.winnerTeamId, 'black');
+  eq(r2.winnerId, null);
+});
+
+/* ======================= ガード ======================= */
+
+function pairTurn(g) {
+  const pr = findLegal(g, true);
+  g.flipCenter(pr[0]); g.flipCenter(pr[1]); g.resolveMemory();
+  eq(g.currentPlayer.guardActive, true, 'guard');
 }
 test('ガード: 最初の攻撃失敗はノーダメージでターン終了', function () {
-  const g = withGuard();
-  const r = attack(g, 1, 0, 2);
-  eq(r.hit, false);
+  const g = started();
+  pairTurn(g);
+  const r = attack(g, 1, 0, 9);
   eq(r.guardUsed, true);
   eq(g.players[0].guardActive, false);
   g.proceedAfterAttack();
@@ -359,58 +712,58 @@ test('ガード: 最初の攻撃失敗はノーダメージでターン終了', 
   eq(g.players[0].stats.guardSuccesses, 1);
 });
 test('ガード: 最初の攻撃成功でも消滅し、連続攻撃には適用されない', function () {
-  const g = withGuard();
-  attack(g, 1, 0, 1);
+  const g = started();
+  pairTurn(g);
+  hitAndContinue(g, 1, 0);
   eq(g.players[0].guardActive, false);
-  g.proceedAfterAttack();
-  g.continueAttack();
   const r = attack(g, 1, 1, 9);
   eq(r.guardUsed, false);
   g.proceedAfterAttack();
   eq(g.phase, P.PENALTY_SELECT);
-  eq(g.players[0].stats.guardSuccesses, 0);
 });
 test('ガードは次ターンへ持ち越さない', function () {
-  const g = withGuard();
+  const g = started();
+  pairTurn(g);
   attack(g, 1, 0, 1);
-  g.proceedAfterAttack();
-  g.endTurn();
-  g.players[0].guardActive = true; // 仮に残っていても
-  g.nextTurn();
+  g.proceedAfterAttack(); g.endTurn(); g.nextTurn();
+  eq(g.players[0].guardActive, false);
+});
+test('タッグ戦のガード：ペア獲得者だけ・味方へ引き継がない', function () {
+  const g = startedN(4);
+  pairTurn(g);
+  eq(g.players[2].guardActive, false, '味方には付かない');
+  attack(g, 1, 0, 2); // hit
+  g.proceedAfterAttack(); g.endTurn(); g.nextTurn(); // ♥
+  eq(g.currentPlayerIndex, 1);
+  g.beginTurn(); skipMemory(g);
+  attack(g, 0, 0, 9); g.proceedAfterAttack();
+  if (g.phase === P.PENALTY_SELECT) { g.selectPenaltyCard(1); g.confirmPenalty(); g.proceedAfterPenalty(); }
+  g.nextTurn(); // ♣
+  eq(g.currentPlayerIndex, 2);
+  eq(g.players[2].guardActive, false);
   eq(g.players[0].guardActive, false);
 });
 
-/* ---- 勝敗 ---- */
-test('相手の4枚を公開すると勝利・COMPLETE・PERFECT・操作不可', function () {
+/* ======================= 勝敗（個人戦） ======================= */
+
+test('2人：相手の4枚を公開すると勝利・COMPLETE・PERFECT・4 COMBO', function () {
   const g = started();
   skipMemory(g);
-  const vals = [1, 3, 5, 8];
   let r;
-  for (let i = 0; i < 4; i++) {
-    r = attack(g, 1, i, vals[i]);
-    if (i < 3) {
-      g.proceedAfterAttack();
-      g.continueAttack();
-    }
-  }
+  [1, 3, 5, 8].forEach(function (v, i) { r = hitAndContinue(g, 1, i); });
   eq(r.gameOver, true);
   eq(r.complete, true);
   eq(r.combo, 4);
-  eq(g.phase, P.GAME_OVER);
   eq(g.winnerId, 0);
   eq(g.result.perfect, true);
+  eq(g.result.battleType, 'duel');
+  eq(g.result.winnerIds, [0]);
   eq(g.result.players[1].remaining, 0);
   eq(g.result.players[0].remaining, 4);
-  eq(g.result.players[0].stats.maxCombo, 4);
-  eq(g.proceedAfterAttack().ok, false);
-  eq(g.selectTarget(1, 0).ok, false);
-  eq(g.nextTurn().ok, false);
 });
 test('ペナルティで自分の4枚が公開されると敗北', function () {
   const g = started();
-  g.players[0].hand[0].revealed = true;
-  g.players[0].hand[1].revealed = true;
-  g.players[0].hand[2].revealed = true;
+  revealAll(g, 0, 3);
   skipMemory(g);
   attack(g, 1, 0, 9);
   g.proceedAfterAttack();
@@ -419,56 +772,53 @@ test('ペナルティで自分の4枚が公開されると敗北', function () {
   eq(r.gameOver, true);
   eq(g.winnerId, 1);
   eq(g.result.perfect, true);
-  eq(g.result.players[0].remaining, 0);
+  eq(g.result.players[0].stats.knockouts, 0);
+  eq(g.result.players[1].stats.knockouts, 0, '自滅は撃破に数えない');
 });
 test('PERFECTでない勝利', function () {
   const g = started();
   g.players[0].hand[0].revealed = true;
-  g.players[1].hand[0].revealed = true;
-  g.players[1].hand[1].revealed = true;
-  g.players[1].hand[2].revealed = true;
+  revealAll(g, 1, 3);
   skipMemory(g);
   const r = attack(g, 1, 3, 8);
   eq(r.gameOver, true);
   eq(g.result.perfect, false);
   eq(g.result.players[0].remaining, 3);
 });
-test('リザルト: 対戦時間・ターン数・統計', function () {
+test('リザルト: 対戦時間・ターン数・統計・順位', function () {
   let t = 1000;
   const g = started({ now: function () { return t; } });
   skipMemory(g);
   attack(g, 1, 0, 2); // miss
-  g.proceedAfterAttack();
-  g.selectPenaltyCard(0);
-  g.confirmPenalty();
-  g.proceedAfterPenalty();
-  g.nextTurn();
-  g.beginTurn();
-  skipMemory(g);
-  [2, 4, 7, 9].forEach(function (v, i) {
-    if (i === 0) return; // index0 は公開済み
-    attack(g, 0, i, v);
-    if (g.phase !== P.GAME_OVER) {
-      g.proceedAfterAttack();
-      g.continueAttack();
-    }
-  });
+  g.proceedAfterAttack(); g.selectPenaltyCard(0); g.confirmPenalty(); g.proceedAfterPenalty();
+  g.nextTurn(); g.beginTurn(); skipMemory(g);
+  [1, 2, 3].forEach(function (i) { hitAndContinue(g, 0, i); });
   t = 61000;
-  // 終了時刻は _finish 時点で確定済み
   eq(g.phase, P.GAME_OVER);
   eq(g.winnerId, 1);
   eq(g.result.turns, 2);
   eq(g.result.durationMs, 0);
   eq(g.result.players[0].stats, { attacks: 1, hits: 0, maxCombo: 0, pairs: 0, guardSuccesses: 0, knockouts: 0, turnsPlayed: 1 });
-  eq(g.result.players[1].stats.knockouts, 1, '2人戦: 撃破1');
+  eq(g.result.players[1].stats.knockouts, 1);
   eq(g.result.players[0].rank, 2);
   eq(g.result.players[1].rank, 1);
-  eq(g.result.players[1].stats.attacks, 3);
-  eq(g.result.players[1].stats.hits, 3);
   eq(g.result.players[1].stats.maxCombo, 3);
-  eq(g.result.perfect, true);
 });
-test('再対戦（新しいGame）は前回データを持たない', function () {
+test('3人：順位（最初の脱落者が3位）・生存者2人以上なら続行', function () {
+  const g = startedN(3);
+  revealAll(g, 2, 3);
+  toAttack(g);
+  const r = attack(g, 2, 3, 9);
+  eq(r.gameOver, false);
+  g.proceedAfterAttack(); g.endTurn(); g.nextTurn();
+  eq(g.currentPlayerIndex, 1, '3Pは脱落 → 2P');
+  g.beginTurn(); skipMemory(g);
+  revealAll(g, 0, 0);
+  const r2 = attack(g, 0, 0, 1);
+  eq(r2.gameOver, true);
+  eq(g.result.players.map(function (p) { return p.rank; }), [2, 1, 3]);
+});
+test('再戦（新しいGame）は前回データを持たない', function () {
   const g1 = started();
   skipMemory(g1);
   attack(g1, 1, 0, 1);
@@ -477,6 +827,7 @@ test('再対戦（新しいGame）は前回データを持たない', function (
   eq(g2.players[0].stats.attacks, 0);
   eq(g2.center.length, 0);
   eq(g2.publicLog.length, 0);
+  eq(g2.teamLastActor, {});
 });
 test('先攻設定: 2P指定・ランダム', function () {
   eq(newGame({ firstPlayer: 1 }).firstPlayerIndex, 1);
@@ -485,535 +836,256 @@ test('先攻設定: 2P指定・ランダム', function () {
   ok(seen[0] && seen[1], 'both');
 });
 
-/* ---- 公開情報 ---- */
-test('getPublicView は非公開の数字を含まない', function () {
-  const g = started();
-  const v = g.getPublicView(0);
-  v.players.forEach(function (p) { p.hand.forEach(function (h) { ok(h.value === undefined); }); });
-  v.center.forEach(function (c) { ok(c.card === null); });
+/* ======================= ターン順 ======================= */
+
+test('ターン順（個人戦）: 2人 1P→2P / 3人 1P→3P→2P', function () {
+  const g2 = startedN(2);
+  const s2 = [];
+  for (let i = 0; i < 4; i++) { s2.push(g2.currentPlayerIndex); forceNext(g2); }
+  eq(s2, [0, 1, 0, 1]);
+  const g3 = startedN(3);
+  const s3 = [];
+  for (let i = 0; i < 6; i++) { s3.push(g3.currentPlayerIndex); forceNext(g3); }
+  eq(s3, [0, 2, 1, 0, 2, 1]);
+  const g3b = startedN(3, { firstPlayer: 1 });
+  const s3b = [];
+  for (let i = 0; i < 3; i++) { s3b.push(g3b.currentPlayerIndex); forceNext(g3b); }
+  eq(s3b, [1, 0, 2]);
 });
-
-/* ---- ランダム通しプレイ（状態遷移の健全性） ---- */
-test('ランダム通しプレイ 300局: 不正な状態にならず必ず決着', function () {
-  const rng = seededRng(99);
-  for (let gi = 0; gi < 300; gi++) {
-    const diff = gi % 2 ? 'basic' : 'beginner';
-    const g = new S4.Game({ difficulty: diff, firstPlayer: 'random', rng: rng });
-    g.setHand(0, S4.Cards.randomHand(g.rule, rng));
-    g.setHand(1, S4.Cards.randomHand(g.rule, rng));
-    g.startBattle();
-    let steps = 0;
-    while (g.phase !== P.GAME_OVER) {
-      if (++steps > 5000) throw new Error('no termination');
-      const cur = g.currentPlayerIndex;
-      switch (g.phase) {
-        case P.TURN_START: g.beginTurn(); break;
-        case P.MEMORY_FIRST:
-        case P.MEMORY_SECOND: {
-          const c = g.center.map(function (s, i) { return i; }).filter(function (i) { return g.canFlipCenter(i); });
-          ok(c.length > 0, 'flippable');
-          g.flipCenter(c[Math.floor(rng() * c.length)]);
-          break;
-        }
-        case P.MEMORY_RESULT: g.resolveMemory(); break;
-        case P.ATTACK_TARGET: {
-          const opp = 1 - cur;
-          const c = [0, 1, 2, 3].filter(function (i) { return g.canTarget(opp, i); });
-          g.selectTarget(opp, c[Math.floor(rng() * c.length)]);
-          break;
-        }
-        case P.ATTACK_NUMBER: {
-          const opp = g.players[g.turn.target.playerIndex];
-          const truth = opp.hand[g.turn.target.cardIndex].value;
-          g.selectNumber(rng() < 0.45 ? truth : g.rule.numbers[Math.floor(rng() * g.rule.maxNumber)]);
-          g.confirmAttack();
-          break;
-        }
-        case P.ATTACK_RESULT: g.proceedAfterAttack(); break;
-        case P.COMBO_CHOICE: if (rng() < 0.5) g.continueAttack(); else g.endTurn(); break;
-        case P.PENALTY_SELECT: {
-          const c = [0, 1, 2, 3].filter(function (i) { return g.canSelectPenaltyCard(i); });
-          g.selectPenaltyCard(c[Math.floor(rng() * c.length)]);
-          g.confirmPenalty();
-          break;
-        }
-        case P.PENALTY_RESULT: g.proceedAfterPenalty(); break;
-        case P.TURN_END: g.nextTurn(); break;
-        default: throw new Error('unexpected phase ' + g.phase);
-      }
-      // 不変条件
-      g.players.forEach(function (p) {
-        if (p.guardActive) ok(p.id === g.currentPlayerIndex, 'guard only for current');
-      });
-      ok(g.center.filter(function (s) { return s.faceUp; }).length <= 2, 'at most 2 face up');
-    }
-    ok(g.result && g.winnerId !== null, 'winner');
-    const loser = g.result.players[1 - g.winnerId];
-    eq(loser.remaining, 0, 'loser has no hidden cards');
-    ok(g.result.players[g.winnerId].remaining > 0, 'winner has hidden cards');
-    const s = g.result.players[0].stats;
-    ok(s.hits <= s.attacks && s.maxCombo <= s.hits);
-  }
-});
-
-
-/* =========================================================
- * 第2段階：3～4人対戦
- * ========================================================= */
-console.log('\n-- 3～4人対戦 --');
-
-function gameN(n, diff, first, seed) {
-  return new S4.Game({ playerCount: n, difficulty: diff || 'basic', firstPlayer: first == null ? 0 : first, rng: seededRng(seed || 5) });
+function tagSeq(g, k) {
+  const out = [];
+  for (let i = 0; i < k; i++) { out.push(g.players[g.currentPlayerIndex].symbol); forceNext(g); }
+  return out.join('');
 }
-/** n人分の手札を設定して開始（hands 省略時は各自 1,2,3,4） */
-function startedN(n, diff, hands, first, seed) {
-  const g = gameN(n, diff, first, seed);
-  for (let i = 0; i < n; i++) eq(g.setHand(i, (hands && hands[i]) || [1, 2, 3, 4]).ok, true, 'setHand ' + i);
-  eq(g.startBattle().ok, true, 'startBattle');
-  g.beginTurn();
-  return g;
-}
-/** 中央カードを差し替えて特定の配置にする（テスト用） */
-function setCenter(g, cards) {
-  g.center = cards.map(function (c, i) {
-    return { index: i, card: c ? S4.Cards.createCard(c[0], c[1]) : null, faceUp: false };
-  });
-}
-/** 現在のプレイヤーのターンを「ガードなし・めくりなし」で攻撃フェーズへ */
-function toAttack(g) {
-  if (g.phase === P.TURN_START) g.beginTurn();
-  if (g.phase === P.MEMORY_FIRST) skipMemory(g);
-}
-function revealAll(g, pi, except) {
-  g.players[pi].hand.forEach(function (h, i) { if (i !== except) h.revealed = true; });
-}
-
-/* ---- 19-1 人数・カード生成 ---- */
-[[2, 'beginner', 9, 10], [2, 'basic', 10, 12], [3, 'beginner', 7, 9], [3, 'basic', 8, 12], [4, 'beginner', 6, 8], [4, 'basic', 7, 12]].forEach(function (c) {
-  test(c[0] + '人・' + c[1] + ': 1～' + c[2] + '・中央' + c[3] + '枚・重複/欠落なし・マーク別', function () {
-    const r = S4.getRule(c[0], c[1]);
-    eq(r.maxNumber, c[2]);
-    eq(r.centerCount, c[3]);
-    eq(r.handSize, 4);
-    const g = startedN(c[0], c[1]);
-    eq(g.center.length, c[3]);
-    const suits = g.players.map(function (p) { return p.suit; });
-    eq(new Set(suits).size, c[0], '異なるマーク');
-    eq(suits, S4.SUITS.slice(0, c[0]).map(function (x) { return x.key; }));
-    const ids = {};
-    g.players.forEach(function (p) {
-      eq(p.hand.length, 4);
-      eq(p.hand.map(function (h) { return h.value; }), [1, 2, 3, 4], '昇順');
-      p.hand.forEach(function (h) { ids[p.suit + '-' + h.value] = (ids[p.suit + '-' + h.value] || 0) + 1; });
-    });
-    g.center.forEach(function (sl) { ids[sl.card.id] = (ids[sl.card.id] || 0) + 1; });
-    eq(Object.keys(ids).length, c[0] * c[2], '総カード数');
-    Object.keys(ids).forEach(function (k) { eq(ids[k], 1, '重複 ' + k); });
-  });
+test('タッグ戦：全員生存時は ♠→♥→♣→♦（チーム交互・チーム内も交互）', function () {
+  eq(tagSeq(startedN(4), 8), '♠♥♣♦♠♥♣♦');
 });
-test('中央カードの基本配置（人数別）', function () {
-  eq(S4.getRule(3, 'beginner').centerLayout, { cols: 3, rows: 3 });
-  eq(S4.getRule(3, 'basic').centerLayout, { cols: 4, rows: 3 });
-  eq(S4.getRule(4, 'beginner').centerLayout, { cols: 4, rows: 2 });
-  eq(S4.getRule(4, 'basic').centerLayout, { cols: 4, rows: 3 });
+test('タッグ戦：任意のプレイヤーを先攻にできる（3P♣先攻 → ♣♦♠♥）', function () {
+  eq(tagSeq(startedN(4, { firstPlayer: 2 }), 8), '♣♦♠♥♣♦♠♥');
+  eq(tagSeq(startedN(4, { firstPlayer: 1 }), 8), '♥♣♦♠♥♣♦♠');
+  eq(tagSeq(startedN(4, { firstPlayer: 3 }), 8), '♦♠♥♣♦♠♥♣');
 });
-test('座席と回転角度', function () {
-  const r = function (n) { return S4.SEATS[n].map(function (x) { return x.position + ':' + x.rotation; }).join(); };
-  eq(r(2), 'bottom:0,top:180');
-  eq(r(3), 'bottom:0,top:180,left:90');
-  eq(r(4), 'bottom:0,left:90,top:180,right:270');
-  const g = gameN(4);
-  eq(g.players.map(function (p) { return p.rotation; }), [0, 90, 180, 270]);
-});
-test('全員の手札が揃うまで開始できない（4人）', function () {
-  const g = gameN(4);
-  g.setHand(0, [1, 2, 3, 4]);
-  g.setHand(1, [1, 2, 3, 4]);
-  g.setHand(2, [1, 2, 3, 4]);
-  eq(g.startBattle().ok, false);
-  eq(g.setHand(3, [1, 2, 3, 8]).ok, false, '4人基本は1～7');
-  g.setHand(3, [4, 5, 6, 7]);
-  eq(g.startBattle().ok, true);
-});
-
-/* ---- 19-6 ターン管理 ---- */
-function turnSeq(g, k) {
-  const seq = [g.currentPlayerIndex];
-  for (let i = 0; i < k; i++) { g.phase = P.TURN_END; g.nextTurn(); seq.push(g.currentPlayerIndex); }
-  return seq;
-}
-test('ターン順: 2人 1P→2P / 3人 1P→3P→2P / 4人 1P→2P→3P→4P', function () {
-  eq(S4.getTurnOrder(2), [0, 1]);
-  eq(S4.getTurnOrder(3), [0, 2, 1]);
-  eq(S4.getTurnOrder(4), [0, 1, 2, 3]);
-  eq(turnSeq(startedN(3), 4), [0, 2, 1, 0, 2]);
-  eq(turnSeq(startedN(4), 4), [0, 1, 2, 3, 0]);
-});
-test('任意のプレイヤーを先攻にできる（3人で2P先攻 → 2P→1P→3P）', function () {
-  const g = startedN(3, 'basic', null, 1);
-  eq(turnSeq(g, 3), [1, 0, 2, 1]);
-  const g4 = startedN(4, 'basic', null, 3);
-  eq(turnSeq(g4, 2), [3, 0, 1]);
-});
-test('脱落者を1人・2人連続で飛ばす', function () {
+test('タッグ戦：♦が脱落すると ♠→♥→♣→♥→♠→♥（チームの行動機会は平等）', function () {
   const g = startedN(4);
-  g.players[1].eliminated = true;
-  eq(turnSeq(g, 3), [0, 2, 3, 0]);
-  const g2 = startedN(4);
-  g2.players[1].eliminated = true;
-  g2.players[2].eliminated = true;
-  eq(turnSeq(g2, 2), [0, 3, 0]);
+  revealAll(g, 3, -1);
+  g.players[3].eliminated = true;
+  eq(tagSeq(g, 8), '♠♥♣♥♠♥♣♥');
 });
-
-/* ---- 19-2 神経衰弱 ---- */
-test('同じ数字が3枚: 任意の2枚でペア、残り1枚は元の場所に残る', function () {
-  const g = startedN(3);
-  setCenter(g, [['spade', 5], ['heart', 6], ['heart', 5], ['club', 7], ['club', 5], ['spade', 6]]);
-  g.phase = P.MEMORY_FIRST;
-  g.flipCenter(0);
-  eq(g.flipCenter(4).pair, true, '♠5と♣5');
-  g.resolveMemory();
-  eq(g.center[0].card, null);
-  eq(g.center[4].card, null);
-  eq(g.center[2].card.id, 'heart-5', '♥5は残る');
-  eq(g.center.map(function (c) { return c.card && c.card.id; }), [null, 'heart-6', 'heart-5', 'club-7', null, 'spade-6'], '位置不変');
-  eq(g.players[0].capturedPairs[0].map(function (c) { return c.id; }), ['spade-5', 'club-5']);
-});
-test('同じ数字が4枚: 2組のペアとして獲得できる（一度に4枚は取らない）', function () {
+test('タッグ戦：途中で脱落しても正しく交互（♦が♥の後に脱落）', function () {
   const g = startedN(4);
-  setCenter(g, [['spade', 6], ['heart', 6], ['club', 6], ['diamond', 6]]);
-  g.phase = P.MEMORY_FIRST;
-  g.flipCenter(1);
-  g.flipCenter(3);
-  g.resolveMemory();
-  eq(g.remainingCenterCount(), 2);
-  eq(g.players[0].capturedPairs.length, 1);
-  g.phase = P.TURN_END;
-  g.nextTurn();
-  g.beginTurn();
-  eq(g.phase, P.MEMORY_FIRST);
-  g.flipCenter(0);
-  eq(g.flipCenter(2).pair, true);
-  g.resolveMemory();
-  eq(g.players[1].capturedPairs.length, 1);
-  eq(g.remainingCenterCount(), 0);
+  forceNext(g); forceNext(g); // ♠ ♥ → ♣
+  revealAll(g, 3, -1);
+  g.players[3].eliminated = true;
+  eq(tagSeq(g, 6), '♣♥♠♥♣♥');
 });
-test('3人初心者: 中央が1枚だけ残ると攻撃フェーズへ', function () {
-  const g = startedN(3, 'beginner');
-  eq(g.center.length, 9);
-  g.center.forEach(function (c, i) { if (i > 0) c.card = null; });
-  g.phase = P.TURN_END;
-  g.nextTurn();
-  eq(g.beginTurn().memorySkipped, true);
-  eq(g.phase, P.ATTACK_TARGET);
+test('タッグ戦：両チーム1人ずつになったら交互（♣→♥→♣→♥）', function () {
+  const g = startedN(4, { firstPlayer: 2 });
+  revealAll(g, 0, -1); g.players[0].eliminated = true;
+  revealAll(g, 3, -1); g.players[3].eliminated = true;
+  eq(tagSeq(g, 6), '♣♥♣♥♣♥');
 });
-test('脱落者のマークのカードも中央に残り、ペアに使える', function () {
-  const g = startedN(3);
-  revealAll(g, 1, 0);
-  g.players[1].hand[0].revealed = false;
-  // 2P(heart) を脱落させる
+test('タッグ戦：ペナルティで自分が脱落しても相手チームへ正しくターンが移る', function () {
+  const g = startedN(4);
+  revealAll(g, 0, 3);
   toAttack(g);
-  const r = attack(g, 1, 0, 1);
-  eq(r.eliminated, [1]);
-  eq(g.players[1].eliminated, true);
-  const heartsLeft = g.center.filter(function (c) { return c.card && c.card.suit === 'heart'; }).length;
-  ok(heartsLeft > 0, '♥カードが中央に残る');
-  setCenter(g, [['heart', 7], ['spade', 7], ['club', 8]]);
+  attack(g, 1, 0, 9);
   g.proceedAfterAttack();
-  g.nextTurn();
-  g.beginTurn();
-  g.flipCenter(0);
-  eq(g.flipCenter(1).pair, true, '脱落者の♥7とペア');
-});
-
-/* ---- 19-3 攻撃対象 ---- */
-test('生存している任意の相手を攻撃できる・確定前は相手を変更できる', function () {
-  const g = startedN(4);
-  toAttack(g);
-  [1, 2, 3].forEach(function (pi) { ok(g.canTarget(pi, 0), 'target ' + pi); });
-  eq(g.selectTarget(2, 1).ok, true);
-  eq(g.selectTarget(3, 0).ok, true, '相手変更');
-  eq(g.turn.turnTargetPlayerId, null, '確定前は未固定');
-  eq(g.cancelAttack().ok, true);
-  eq(g.selectTarget(1, 3).ok, true);
-});
-test('最初の攻撃確定で相手が固定され、連続攻撃で別の相手は不可', function () {
-  const g = startedN(4);
-  toAttack(g);
-  attack(g, 2, 0, 1); // 3Pに命中
-  eq(g.turn.turnTargetPlayerId, 2);
-  g.proceedAfterAttack();
-  g.continueAttack();
-  eq(g.canTarget(1, 0), false, '2P不可');
-  eq(g.canTarget(3, 0), false, '4P不可');
-  eq(g.selectTarget(3, 0).ok, false);
-  eq(g.canTarget(2, 1), true, '3Pは可');
-  eq(g.getPublicView(0).targetLocked, true);
-  g.selectTarget(2, 1);
-  g.selectNumber(2);
-  eq(g.confirmAttack().hit, true);
-  g.proceedAfterAttack();
-  g.endTurn();
-  g.nextTurn();
-  eq(g.turn.turnTargetPlayerId, null, 'ターン終了で解除');
-  g.beginTurn();
-  toAttack(g);
-  ok(g.canTarget(0, 0) && g.canTarget(2, 2) && g.canTarget(3, 0), '新しいターンは自由');
-});
-test('ミスした最初の攻撃でも相手は固定（ガードなしはペナルティへ）', function () {
-  const g = startedN(4);
-  toAttack(g);
-  const r = attack(g, 3, 0, 6);
-  eq(r.hit, false);
-  eq(g.turn.turnTargetPlayerId, 3);
-});
-test('自分・脱落者・表向きのカードは攻撃できない', function () {
-  const g = startedN(4);
-  toAttack(g);
-  eq(g.canTarget(0, 0), false, '自分');
-  g.players[1].eliminated = true;
-  revealAll(g, 1);
-  eq(g.canTarget(1, 0), false, '脱落者');
-  g.players[2].hand[0].revealed = true;
-  eq(g.canTarget(2, 0), false, '表向き');
-});
-test('操作者の検証: 現在のプレイヤー以外の操作は拒否', function () {
-  const g = startedN(3);
-  const slot = g.center.findIndex(function (c) { return c.card; });
-  eq(g.flipCenter(slot, 2).ok, false, '3Pの操作は不可');
-  eq(g.flipCenter(slot, 0).ok, true, '1Pの操作は可');
-  skipMemoryFrom(g);
-  eq(g.selectTarget(1, 0, 1).ok, false, '2Pが自分を狙う操作');
-  eq(g.selectTarget(1, 0, 0).ok, true);
-  eq(g.selectNumber(1, 2).ok, false);
-  eq(g.selectNumber(1, 0).ok, true);
-  eq(g.confirmAttack(1).ok, false);
-  eq(g.confirmAttack(0).ok, true);
-});
-function skipMemoryFrom(g) {
-  // 1枚目をめくり済みの状態から2枚目をめくって攻撃フェーズへ
-  const i = g.center.findIndex(function (c, k) { return c.card && !c.faceUp && k !== g.turn.firstSlot; });
-  g.flipCenter(i);
-  g.resolveMemory();
-}
-
-/* ---- 19-4 ガード ---- */
-test('4人戦のガード: 最初の攻撃ミスはノーダメージでターン終了・持ち越しなし', function () {
-  const g = startedN(4);
-  setCenter(g, [['heart', 5], ['club', 5], ['spade', 6]]);
-  g.phase = P.MEMORY_FIRST;
-  g.flipCenter(0);
-  g.flipCenter(1);
-  g.resolveMemory();
-  eq(g.players[0].guardActive, true);
-  const r = attack(g, 2, 0, 6);
-  eq(r.guardUsed, true);
-  g.proceedAfterAttack();
-  eq(g.phase, P.TURN_END);
-  eq(g.players[0].hand.every(function (h) { return !h.revealed; }), true);
-  g.nextTurn();
-  eq(g.currentPlayerIndex, 1);
-  eq(g.players.every(function (p) { return !p.guardActive; }), true, '持ち越しなし');
-});
-test('4人戦のガード: 最初の攻撃成功で消滅し、連続攻撃のミスはペナルティ', function () {
-  const g = startedN(4);
-  setCenter(g, [['heart', 5], ['club', 5], ['spade', 6]]);
-  g.phase = P.MEMORY_FIRST;
-  g.flipCenter(0);
-  g.flipCenter(1);
-  g.resolveMemory();
-  attack(g, 1, 0, 1);
-  eq(g.players[0].guardActive, false);
-  g.proceedAfterAttack();
-  g.continueAttack();
-  eq(attack(g, 1, 1, 6).guardUsed, false);
-  g.proceedAfterAttack();
-  eq(g.phase, P.PENALTY_SELECT);
-});
-
-/* ---- 19-5 脱落処理 ---- */
-test('攻撃による脱落: 撃破数・脱落記録・ターン終了（連続攻撃不可）・手札は公開のまま', function () {
-  const g = startedN(4);
-  revealAll(g, 2, 3);
-  toAttack(g);
-  const r = attack(g, 2, 3, 4);
-  eq(r.hit, true);
-  eq(r.eliminated, [2]);
-  eq(r.turnEnds, true);
-  eq(r.gameOver, false);
-  eq(g.players[2].eliminated, true);
-  eq(g.players[2].eliminatedTurn, 1);
-  eq(g.players[0].stats.knockouts, 1);
-  eq(g.eliminationOrder, [{ playerId: 2, turn: 1, cause: 'attack', by: 0 }]);
-  ok(g.publicLog.some(function (e) { return e.type === 'eliminated' && e.player === 2 && e.by === 0; }), 'log');
-  g.proceedAfterAttack();
-  eq(g.phase, P.TURN_END, 'コンボ選択ではなくターン終了');
-  eq(g.continueAttack().ok, false);
-  eq(g.players[2].hand.every(function (h) { return h.revealed; }), true);
-  g.nextTurn();
-  eq(turnSeq(g, 3), [1, 3, 0, 1], '脱落者(3P)をスキップ');
-});
-test('ペナルティによる自己脱落: 撃破数に加算されない・次の生存者へ', function () {
-  const g = startedN(4, 'basic', null, 3); // 4P先攻
-  revealAll(g, 3, 0);
-  toAttack(g);
-  attack(g, 0, 0, 6); // ミス
-  g.proceedAfterAttack();
-  g.selectPenaltyCard(0);
+  g.selectPenaltyCard(3);
   const r = g.confirmPenalty();
-  eq(r.eliminated, [3]);
-  eq(r.gameOver, false);
-  eq(g.players.reduce(function (a, p) { return a + p.stats.knockouts; }, 0), 0, '撃破0');
-  eq(g.eliminationOrder[0].cause, 'penalty');
-  g.proceedAfterPenalty();
-  g.nextTurn();
-  eq(g.currentPlayerIndex, 0, '4P→1P');
-  eq(g.alivePlayers().length, 3);
-});
-test('生存者2人以上なら続行・1人になると即決着（ターン切り替えなし）', function () {
-  const g = startedN(3);
-  revealAll(g, 1, 0);
-  revealAll(g, 2, 0);
-  toAttack(g);
-  const r1 = attack(g, 1, 0, 1);
-  eq(r1.gameOver, false);
-  eq(g.alivePlayers().length, 2);
-  g.proceedAfterAttack();
-  g.nextTurn(); // 3P
-  eq(g.currentPlayerIndex, 2);
-  g.beginTurn();
-  toAttack(g);
-  eq(g.canTarget(1, 0), false, '脱落した2Pは不可');
-  attack(g, 0, 0, 6); // 3Pミス
-  g.proceedAfterAttack();
-  g.selectPenaltyCard(0);
-  const r2 = g.confirmPenalty();
-  eq(r2.gameOver, true);
-  eq(g.phase, P.GAME_OVER);
-  eq(g.winnerId, 0);
-  eq(g.nextTurn().ok, false);
+  eq(r.eliminated, [0]);
+  eq(r.gameOver, false, '味方♣が生存');
+  g.proceedAfterPenalty(); g.nextTurn();
+  eq(g.currentPlayerIndex, 1, '♥');
+  forceNext(g);
+  eq(g.currentPlayerIndex, 2, '♣');
+  forceNext(g);
+  eq(g.currentPlayerIndex, 3, '♦');
+  forceNext(g);
+  eq(g.currentPlayerIndex, 2, '♣（♠は脱落）');
 });
 
-/* ---- 19-7 順位・リザルト ---- */
-test('4人戦の順位: 脱落順（最初が4位）・撃破数・生存ターン数・PERFECT', function () {
-  const g = startedN(4);
-  // T1 1P: 3Pを脱落させる
-  revealAll(g, 2, 0);
-  toAttack(g);
-  attack(g, 2, 0, 1);
-  g.proceedAfterAttack();
-  g.nextTurn(); // 2P
-  g.beginTurn();
-  // T2 2P: ミス→ペナルティ（まだ脱落しない）
-  toAttack(g);
-  attack(g, 3, 0, 6);
-  g.proceedAfterAttack();
-  g.selectPenaltyCard(0);
-  g.confirmPenalty();
-  g.proceedAfterPenalty();
-  g.nextTurn(); // 3Pは脱落済み → 4P
-  eq(g.currentPlayerIndex, 3);
-  g.beginTurn();
-  // T3 4P: 2Pの残り3枚を全部当てる→脱落
-  toAttack(g);
-  [1, 2, 3].forEach(function (ci, k) {
-    const r = attack(g, 1, ci, ci + 1);
-    if (k < 2) { g.proceedAfterAttack(); g.continueAttack(); } else eq(r.eliminated, [1]);
-  });
-  g.proceedAfterAttack();
-  g.nextTurn(); // 1P
-  eq(g.currentPlayerIndex, 0);
-  g.beginTurn();
-  // T4 1P: 4Pを4枚連続で当てて勝利
-  toAttack(g);
-  let r;
-  [0, 1, 2, 3].forEach(function (ci, k) {
-    r = attack(g, 3, ci, ci + 1);
-    if (k < 3) { g.proceedAfterAttack(); g.continueAttack(); }
-  });
-  eq(r.gameOver, true);
-  eq(r.combo, 4);
-  const res = g.result;
-  eq(res.winnerId, 0);
-  eq(res.perfect, true);
-  eq(res.players.map(function (p) { return p.rank; }), [1, 3, 4, 2]);
-  eq(res.players.map(function (p) { return p.stats.knockouts; }), [2, 0, 0, 1]);
-  eq(res.players.map(function (p) { return p.stats.turnsPlayed; }), [2, 1, 0, 1]);
-  eq(res.players.map(function (p) { return p.remaining; }), [4, 0, 0, 0]);
-  eq(res.eliminationOrder.map(function (e) { return e.playerId; }), [2, 1, 3]);
-  eq(res.turns, 4);
-  // スナップショットは手札公開で変化しない
-  g.players[0].hand.forEach(function (h) { h.revealed = true; });
-  eq(res.players[0].remaining, 4);
-  eq(res.perfect, true);
-});
-test('3人戦の順位（最初の脱落者3位）と生存ターン数（脱落まで）', function () {
-  const g = startedN(3);
-  revealAll(g, 2, 0);
-  toAttack(g);
-  attack(g, 2, 0, 1); // 1Pが3Pを撃破（3Pはまだターンなし）
-  g.proceedAfterAttack();
-  g.nextTurn(); // 3P脱落済み → 2P
-  eq(g.currentPlayerIndex, 1);
-  g.beginTurn();
+/* ======================= タッグ戦の勝敗 ======================= */
+
+test('タッグ戦：人間（♠）が脱落しても味方が生存していれば対戦が続く', function () {
+  const g = startedN(4, { types: ['human', 'cpu', 'cpu', 'cpu'] });
   revealAll(g, 0, 0);
-  toAttack(g);
-  attack(g, 0, 0, 1); // 2Pが1Pを撃破 → 2P勝利
-  eq(g.phase, P.GAME_OVER);
-  eq(g.result.players.map(function (p) { return p.rank; }), [2, 1, 3]);
-  eq(g.result.players.map(function (p) { return p.stats.turnsPlayed; }), [1, 1, 0]);
-  eq(g.result.perfect, true);
+  g.phase = P.TURN_START;
+  forceNext(g); // ♥ の番にする
+  g.beginTurn(); skipMemory(g);
+  const r = attack(g, 0, 0, 1);
+  eq(r.eliminated, [0]);
+  eq(r.gameOver, false);
+  eq(g.phase, P.ATTACK_RESULT);
 });
-test('再戦: 新しいGameは脱落・順位・固定・統計を持たない', function () {
+test('タッグ戦：敵チーム全員の脱落で勝利（脱落した味方も勝利チームの一員）', function () {
   const g = startedN(4);
-  revealAll(g, 2, 0);
+  revealAll(g, 0, -1); g.players[0].eliminated = true; g.players[0].eliminatedTurn = 1;
+  g.eliminationOrder.push({ playerId: 0, turn: 1, cause: 'attack', by: 1 });
+  forceNext(g); forceNext(g); // ♥ → ♣
+  eq(g.currentPlayerIndex, 2);
+  revealAll(g, 1, 0); revealAll(g, 3, 0);
+  g.beginTurn(); skipMemory(g);
+  hitAndContinue(g, 1, 0);
+  const r = attack(g, 3, 0, 3);
+  eq(r.gameOver, true);
+  const res = g.result;
+  eq(res.battleType, 'tag');
+  eq(res.winnerTeamId, 'black');
+  eq(res.loserTeamId, 'red');
+  eq(res.winnerId, null, 'タッグ戦では1人の勝者を設定しない');
+  eq(res.winnerIds, [0, 2]);
+  eq(res.survivingWinnerIds, [2]);
+  eq(res.players.map(function (p) { return p.won; }), [true, false, true, false]);
+  eq(res.players.map(function (p) { return p.rank; }), [1, 2, 1, 2]);
+  eq(res.teams.map(function (t) { return t.id + ':' + t.won + ':' + t.remainingCards; }), ['black:true:4', 'red:false:0']);
+  eq(res.teamPerfectWin, false);
+  eq(res.perfect, false);
+});
+test('タッグ戦：自チーム全員の脱落で敗北（ペナルティによる自己脱落を含む）', function () {
+  const g = startedN(4);
+  revealAll(g, 2, -1); g.players[2].eliminated = true;
+  revealAll(g, 0, 3);
   toAttack(g);
-  attack(g, 2, 0, 1);
-  const g2 = gameN(4);
-  eq(g2.eliminationOrder.length, 0);
-  eq(g2.players.every(function (p) { return !p.eliminated && p.eliminatedTurn === null && p.stats.knockouts === 0 && p.hand.length === 0; }), true);
-  eq(g2.turn.turnTargetPlayerId, null);
-  eq(g2.result, null);
+  attack(g, 1, 0, 9);
+  g.proceedAfterAttack();
+  g.selectPenaltyCard(3);
+  const r = g.confirmPenalty();
+  eq(r.gameOver, true);
+  eq(r.winnerTeamId, 'red');
+  eq(g.result.winnerIds, [1, 3]);
+  eq(g.result.teamPerfectWin, true, 'REDの8枚がすべて裏向き');
+  eq(g.result.players[1].stats.knockouts, 0);
+});
+test('TEAM PERFECT WIN は勝利チームの8枚すべてが裏向きのときだけ', function () {
+  const g = startedN(4);
+  g.players[2].hand[0].revealed = true; // 味方が1枚公開
+  revealAll(g, 1, 0); revealAll(g, 3, 0);
+  toAttack(g);
+  hitAndContinue(g, 1, 0);
+  attack(g, 3, 0, 3);
+  eq(g.result.winnerTeamId, 'black');
+  eq(g.result.teams[0].remainingCards, 7);
+  eq(g.result.teamPerfectWin, false, '♠は4枚残っていても不可');
+});
+test('チームの統計：成功率は合計から・最大コンボは大きい方（足さない）', function () {
+  const players = [
+    { id: 0, teamId: 'black', remaining: 2, eliminated: false, stats: { attacks: 10, hits: 9, maxCombo: 3, pairs: 1, guardSuccesses: 1, knockouts: 1 } },
+    { id: 2, teamId: 'black', remaining: 1, eliminated: false, stats: { attacks: 2, hits: 0, maxCombo: 2, pairs: 2, guardSuccesses: 0, knockouts: 1 } },
+    { id: 1, teamId: 'red', remaining: 0, eliminated: true, stats: { attacks: 1, hits: 1, maxCombo: 1, pairs: 0, guardSuccesses: 0, knockouts: 0 } }
+  ];
+  const t = S4.teamResult('black', players, true);
+  eq(t.stats.attacks, 12);
+  eq(t.stats.hits, 9);
+  eq(t.stats.accuracy, 0.75, '9/12（単純平均の45%ではない）');
+  eq(t.stats.maxCombo, 3);
+  eq(t.stats.pairs, 3);
+  eq(t.stats.guardSuccesses, 1);
+  eq(t.stats.knockouts, 2);
+  eq(t.remainingCards, 3);
+  eq(t.aliveCount, 2);
 });
 
-/* ---- 19-8 公開情報 ---- */
-test('公開ビュー（4人）: 非公開の数字なし・生存者/脱落/固定/勝者を含む', function () {
-  const g = startedN(4);
-  revealAll(g, 2, 0);
-  toAttack(g);
-  attack(g, 2, 0, 1);
-  const v = g.getPublicView(1);
-  eq(v.alivePlayerIds, [0, 1, 3]);
-  eq(v.eliminationOrder[0].playerId, 2);
-  eq(v.turnTargetPlayerId, 2);
-  eq(v.turnOrder, [0, 1, 2, 3]);
-  eq(v.winnerId, null);
-  v.players.forEach(function (p) {
-    p.hand.forEach(function (h) { ok(h.revealed ? typeof h.value === 'number' : h.value === undefined, 'hidden value leak'); });
+/* ======================= 公開情報・共有情報 ======================= */
+
+test('getPublicView は非公開の数字を含まない（場札は所属のみ公開）', function () {
+  [2, 3, 4].forEach(function (n) {
+    const g = startedN(n);
+    const s = findLegal(g, false);
+    g.flipCenter(s[0]);
+    const v = g.getPublicView(0);
+    v.players.forEach(function (p) { p.hand.forEach(function (h) { ok(h.revealed ? typeof h.value === 'number' : h.value === undefined, 'hand leak'); }); });
+    v.center.forEach(function (c) {
+      ok(c.faceUp || c.card === null, 'field leak');
+      ok(typeof c.ownerId === 'number' && typeof c.suit === 'string' && typeof c.slotId === 'string', 'ownership public');
+    });
+    eq(v.center[s[0]].card.value, g.center[s[0]].card.value, 'face-up visible');
+    ok(!('turnTargetPlayerId' in v) && !('targetLocked' in v), 'no target lock');
+    eq(v.legalMemorySlots, g.getLegalMemorySlots());
   });
-  v.center.forEach(function (c) { ok(c.faceUp || c.card === null); });
+});
+test('公開ビュー（タッグ戦）：チームの生存人数・残り・現在のチーム・合法な攻撃対象', function () {
+  const g = startedN(4);
+  g.players[1].hand[0].revealed = true;
+  toAttack(g);
+  const v = g.getPublicView(0);
+  eq(v.battleType, 'tag');
+  eq(v.currentTeamId, 'black');
+  eq(v.teams.map(function (t) { return t.id + ':' + t.aliveCount + ':' + t.remaining; }), ['black:2:8', 'red:2:7']);
+  eq(v.players.map(function (p) { return p.teamId; }), ['black', 'red', 'black', 'red']);
+  eq(v.legalAttackTargets, [1, 3]);
+});
+test('作戦タイムの共有：タッグ戦のCPUどうしだけ・人間の手札はCPUへ共有しない・コピー', function () {
+  const g = startedN(4, { types: ['human', 'cpu', 'cpu', 'cpu'] });
+  eq(g.getSetupShare(0), [], '人間');
+  eq(g.getSetupShare(2), [], '♣の味方は人間 → 共有なし');
+  eq(g.getSetupShare(1), [{ playerId: 3, values: DEFAULT_HANDS[4][3] }]);
+  eq(g.getSetupShare(3), [{ playerId: 1, values: DEFAULT_HANDS[4][1] }]);
+  const sh = g.getSetupShare(1);
+  sh[0].values[0] = 99;
+  eq(g.getSetupShare(1)[0].values[0], 3, 'copy');
+  g.players[3].hand[0].revealed = true;
+  eq(JSON.stringify(g.getSetupShare(1)).indexOf('revealed'), -1, '公開状態は含まない');
+  eq(startedN(3, { types: ['human', 'cpu', 'cpu'] }).getSetupShare(1), [], '個人戦');
+});
+test('攻撃・脱落が公開ログに記録される', function () {
+  const g = startedN(3);
+  revealAll(g, 2, 0);
+  toAttack(g);
+  attack(g, 2, 0, 1);
   const types = g.publicLog.map(function (e) { return e.type; });
-  ok(types.indexOf('attack') >= 0 && types.indexOf('eliminated') >= 0, 'attack/eliminated logged');
+  ok(types.indexOf('attack') >= 0 && types.indexOf('eliminated') >= 0 && types.indexOf('center_flip') >= 0);
+  const flip = g.publicLog.find(function (e) { return e.type === 'center_flip'; });
+  eq(typeof flip.owner, 'number');
 });
 
-/* ---- 19-9 ランダム通しプレイ（全6設定 × 150局、乱数固定） ---- */
+/* ======================= ランダム通しプレイ（全6設定 × 500局、乱数固定） ======================= */
+
+function checkCards(g) {
+  g.players.forEach(function (p) {
+    const vals = p.hand.map(function (h) { return h.value; });
+    g.center.forEach(function (s) { if (s.ownerId === p.id && s.card) { eq(s.card.suit, p.suit); vals.push(s.card.value); } });
+    g.players.forEach(function (q) { q.capturedPairs.forEach(function (pr) { pr.forEach(function (c) { if (c.suit === p.suit) vals.push(c.value); }); }); });
+    eq(vals.sort(function (a, b) { return a - b; }), g.rule.numbers, 'card conservation ' + p.suit);
+  });
+}
+const stats = {};
 function randomPlay(n, diff, seed) {
   const rng = seededRng(seed);
   const g = new S4.Game({ playerCount: n, difficulty: diff, firstPlayer: 'random', rng: rng });
   for (let i = 0; i < n; i++) g.setHand(i, S4.Cards.randomHand(g.rule, rng));
   g.startBattle();
+  const slotIds = g.center.map(function (s) { return s.slotId + '/' + s.ownerId; }).join();
   const MAX_TURNS = 400;
+  const key = n + diff;
+  const st = stats[key] = stats[key] || { games: 0, skips: 0, turns: 0, maxCombo: 0 };
   let steps = 0;
+  let lastTeam = null;
+  let lastTurn = 0;
   while (g.phase !== P.GAME_OVER) {
-    if (++steps > 20000 || g.turnCount > MAX_TURNS) throw new Error('no termination seed=' + seed);
+    if (++steps > 30000 || g.turnCount > MAX_TURNS) throw new Error('no termination seed=' + seed);
     const cur = g.currentPlayerIndex;
     if (g.players[cur].eliminated && g.phase !== P.PENALTY_RESULT && g.phase !== P.TURN_END) throw new Error('eliminated player has turn seed=' + seed);
+    if (g.isTeamBattle() && g.turnCount !== lastTurn) {
+      if (lastTeam) ok(g.players[cur].teamId !== lastTeam, 'teams alternate seed=' + seed);
+      lastTeam = g.players[cur].teamId;
+      lastTurn = g.turnCount;
+    }
     switch (g.phase) {
-      case P.TURN_START: g.beginTurn(); break;
+      case P.TURN_START: {
+        const legal = g.hasLegalMemoryPair();
+        const r = g.beginTurn();
+        eq(r.memorySkipped, !legal, 'skip iff no legal pair');
+        if (r.memorySkipped) st.skips++;
+        break;
+      }
       case P.MEMORY_FIRST:
       case P.MEMORY_SECOND: {
-        const c = g.center.map(function (s, i) { return i; }).filter(function (i) { return g.canFlipCenter(i); });
-        g.flipCenter(c[Math.floor(rng() * c.length)]);
+        const c = g.getLegalMemorySlots();
+        ok(c.length > 0, 'legal slot exists seed=' + seed);
+        g.center.forEach(function (s) { eq(c.indexOf(s.index) >= 0, g.canFlipCenter(s.index)); });
+        const pick = c[Math.floor(rng() * c.length)];
+        if (g.phase === P.MEMORY_SECOND) ok(g.slotGroup(g.center[pick]) !== g.slotGroup(g.center[g.turn.firstSlot]), 'different group');
+        eq(g.flipCenter(pick).ok, true);
         break;
       }
       case P.MEMORY_RESULT: g.resolveMemory(); break;
@@ -1021,8 +1093,11 @@ function randomPlay(n, diff, seed) {
         const opts = [];
         g.players.forEach(function (p, pi) { p.hand.forEach(function (h, ci) { if (g.canTarget(pi, ci)) opts.push([pi, ci]); }); });
         ok(opts.length > 0, 'has target seed=' + seed);
-        const lock = g.turn.turnTargetPlayerId;
-        if (lock != null) opts.forEach(function (o) { ok(o[0] === lock, 'lock respected'); });
+        const legalT = g.getLegalAttackTargets(cur);
+        opts.forEach(function (o) {
+          ok(o[0] !== cur && !g.players[o[0]].eliminated && !g.isTeammate(cur, o[0]), 'target legal');
+          ok(legalT.indexOf(o[0]) >= 0, 'in legal targets');
+        });
         const o = opts[Math.floor(rng() * opts.length)];
         g.selectTarget(o[0], o[1]);
         break;
@@ -1030,13 +1105,15 @@ function randomPlay(n, diff, seed) {
       case P.ATTACK_NUMBER: {
         const t = g.turn.target;
         const truth = g.players[t.playerIndex].hand[t.cardIndex].value;
-        g.selectNumber(rng() < 0.4 ? truth : g.rule.numbers[Math.floor(rng() * g.rule.maxNumber)]);
+        g.selectNumber(rng() < 0.45 ? truth : g.rule.numbers[Math.floor(rng() * g.rule.maxNumber)]);
         const r = g.confirmAttack();
         ok(r.ok, 'attack ok');
+        if (r.combo > st.maxCombo) st.maxCombo = r.combo;
+        ok(r.combo <= g.rule.maxCombo, 'combo <= max');
         break;
       }
       case P.ATTACK_RESULT: g.proceedAfterAttack(); break;
-      case P.COMBO_CHOICE: if (rng() < 0.6) g.continueAttack(); else g.endTurn(); break;
+      case P.COMBO_CHOICE: if (rng() < 0.7) g.continueAttack(); else g.endTurn(); break;
       case P.PENALTY_SELECT: {
         const c = [0, 1, 2, 3].filter(function (i) { return g.canSelectPenaltyCard(i); });
         g.selectPenaltyCard(c[Math.floor(rng() * c.length)]);
@@ -1046,31 +1123,53 @@ function randomPlay(n, diff, seed) {
       case P.PENALTY_RESULT: g.proceedAfterPenalty(); break;
       case P.TURN_END: {
         g.nextTurn();
-        ok(!g.players[g.currentPlayerIndex].eliminated || g.phase === P.GAME_OVER, 'no turn for eliminated');
+        ok(!g.players[g.currentPlayerIndex].eliminated, 'no turn for eliminated');
         break;
       }
       default: throw new Error('unexpected phase ' + g.phase);
     }
     g.players.forEach(function (p) {
-      ok(p.eliminated === (S4.Player.faceDownCount(p) === 0) || g.phase === P.GAME_OVER, 'eliminated flag consistent');
+      ok(p.eliminated === (S4.Player.faceDownCount(p) === 0), 'eliminated flag consistent');
       if (p.guardActive) ok(p.id === g.currentPlayerIndex, 'guard only current');
     });
     ok(g.center.filter(function (s) { return s.faceUp; }).length <= 2, '<=2 face up');
+    checkCards(g);
   }
+  eq(g.center.map(function (s) { return s.slotId + '/' + s.ownerId; }).join(), slotIds, 'slots fixed');
+  // 決着後は操作できない
+  eq(g.nextTurn().ok, false);
+  eq(g.continueAttack().ok, false);
+  eq(g.beginTurn().ok, false);
   const res = g.result;
-  ok(res.winnerId != null, 'winner');
-  eq(res.players.filter(function (p) { return p.remaining > 0; }).length, 1, 'only winner has cards');
-  eq(res.players.map(function (p) { return p.rank; }).sort().join(), Array.from({ length: n }, function (_, i) { return i + 1; }).join(), 'ranks 1..n');
-  eq(res.eliminationOrder.length, n - 1);
+  st.games++;
+  st.turns += res.turns;
   const ko = res.players.reduce(function (a, p) { return a + p.stats.knockouts; }, 0);
   eq(ko, res.eliminationOrder.filter(function (e) { return e.cause === 'attack'; }).length, 'knockouts match');
+  if (g.isTeamBattle()) {
+    ok(res.winnerTeamId, 'winner team');
+    eq(res.winnerId, null);
+    res.players.forEach(function (p) {
+      if (p.teamId === res.loserTeamId) eq(p.remaining, 0, 'losers all revealed');
+    });
+    ok(res.players.some(function (p) { return p.won && p.remaining > 0; }), 'a winner survives');
+  } else {
+    ok(res.winnerId != null, 'winner');
+    eq(res.players.filter(function (p) { return p.remaining > 0; }).length, 1, 'only winner has cards');
+    eq(res.players.map(function (p) { return p.rank; }).sort().join(), Array.from({ length: n }, function (_, i) { return i + 1; }).join(), 'ranks 1..n');
+    eq(res.eliminationOrder.length, n - 1);
+  }
   return g;
 }
 [[2, 'beginner'], [2, 'basic'], [3, 'beginner'], [3, 'basic'], [4, 'beginner'], [4, 'basic']].forEach(function (c) {
-  test('ランダム通しプレイ ' + c[0] + '人・' + c[1] + ' × 150局（seed固定）', function () {
-    for (let i = 0; i < 150; i++) randomPlay(c[0], c[1], 1000 * c[0] + i + (c[1] === 'basic' ? 500 : 0));
+  test('ランダム通しプレイ ' + c[0] + '人・' + c[1] + ' × 500局（seed固定）', function () {
+    for (let i = 0; i < 500; i++) randomPlay(c[0], c[1], 1000 * c[0] + i + (c[1] === 'basic' ? 500 : 0));
   });
 });
 
+console.log('\n  ランダム通しプレイの集計（参考）');
+Object.keys(stats).forEach(function (k) {
+  const s = stats[k];
+  console.log('   ' + k + ': ' + s.games + '局・平均' + (s.turns / s.games).toFixed(1) + 'ターン・めくるフェーズ省略 ' + s.skips + '回・最大コンボ ' + s.maxCombo);
+});
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

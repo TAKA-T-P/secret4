@@ -23,6 +23,7 @@
       suit: o.suit.key,
       symbol: o.suit.symbol,
       color: o.suit.color,
+      teamId: o.teamId || null, // タッグ戦のチーム（black / red）。個人戦は null
       seat: o.seat.position,
       rotation: o.seat.rotation,
       hand: [], // [{ value, revealed }]（常に昇順）
@@ -39,7 +40,36 @@
     return player.hand.filter(function (h) { return !h.revealed; }).length;
   }
 
+  /**
+   * チームの成績（結果スナップショットの players から集計）。
+   * 成功率は合計の成功数÷合計の攻撃回数、最大コンボは2人のうち大きい方（足さない）。
+   */
+  function teamResult(teamId, players, won) {
+    const m = players.filter(function (p) { return p.teamId === teamId; });
+    const sum = function (k) { return m.reduce(function (n, p) { return n + (p.stats[k] || 0); }, 0); };
+    const attacks = sum('attacks');
+    const hits = sum('hits');
+    return {
+      id: teamId,
+      won: !!won,
+      memberIds: m.map(function (p) { return p.id; }),
+      remainingCards: m.reduce(function (n, p) { return n + (p.remaining != null ? p.remaining : faceDownCount(p)); }, 0),
+      aliveCount: m.filter(function (p) { return !p.eliminated; }).length,
+      stats: {
+        attacks: attacks,
+        hits: hits,
+        accuracy: attacks ? hits / attacks : null,
+        maxCombo: m.reduce(function (n, p) { return Math.max(n, p.stats.maxCombo || 0); }, 0),
+        pairs: sum('pairs'),
+        guardSuccesses: sum('guardSuccesses'),
+        knockouts: sum('knockouts')
+      }
+    };
+  }
+  S4.teamResult = teamResult;
+
   S4.Player = {
+    teamResult: teamResult,
     createPlayer: createPlayer,
     createStats: createStats,
     faceDownCount: faceDownCount

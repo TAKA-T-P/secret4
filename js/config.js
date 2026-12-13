@@ -10,7 +10,7 @@
     name: 'シークレット4（フォー）',
     nameEn: 'SECRET 4',
     catchCopy: '記憶×推理×駆け引き ― 相手の秘密を見破れ！',
-    version: '1.4.0'
+    version: '2.0.0'
   };
 
   /** 手札の枚数 */
@@ -32,27 +32,44 @@
   };
 
   /**
-   * 人数別ルール。maxNumber = 使用する数字の最大値（1～maxNumber）。
-   * 中央カード枚数 = 人数 × maxNumber − 人数 × 手札枚数 で自動計算する。
+   * 人数別ルール（Ver.2.0.0）。maxNumber = 使用する数字の最大値（1～maxNumber）。
+   * 場札はプレイヤーごと（マークごと）の列に分かれる。1列の枚数 = maxNumber − 手札枚数。
+   *   battleType  duel（1対1）／free（3人の個人戦）／tag（2対2のタッグ戦）
+   *   suits       使用するマーク（配列の順番 = プレイヤー番号）
    */
   S4.RULES_BY_PLAYER_COUNT = {
-    2: { beginner: { maxNumber: 9 }, basic: { maxNumber: 10 } },
-    3: { beginner: { maxNumber: 7 }, basic: { maxNumber: 8 } },
-    4: { beginner: { maxNumber: 6 }, basic: { maxNumber: 7 } }
+    2: { battleType: 'duel', suits: ['spade', 'heart'], beginner: { maxNumber: 8 }, basic: { maxNumber: 10 } },
+    3: { battleType: 'free', suits: ['spade', 'heart', 'diamond'], beginner: { maxNumber: 8 }, basic: { maxNumber: 9 } },
+    4: { battleType: 'tag', suits: ['spade', 'heart', 'club', 'diamond'], beginner: { maxNumber: 8 }, basic: { maxNumber: 9 } }
   };
+
+  /** 対戦形式の表示名 */
+  S4.BATTLE_TYPES = {
+    duel: { label: '1対1の推理バトル', short: '個人戦' },
+    free: { label: '三つ巴の推理バトル', short: '個人戦' },
+    tag: { label: '2対2のタッグバトル', short: 'タッグ戦' }
+  };
+
+  /**
+   * タッグ戦のチーム。members はプレイヤー番号（1P♠・3P♣ が BLACK、2P♥・4P♦ が RED。味方どうしが向かい合う）。
+   * color はチームカラー（プレイヤーのマーク別カラーとは別に管理する）。
+   */
+  S4.TEAMS = [
+    { id: 'black', label: 'BLACK TEAM', labelJa: '黒チーム', color: 'navy', hex: '#5b7cff', members: [0, 2] },
+    { id: 'red', label: 'RED TEAM', labelJa: '赤チーム', color: 'crimson', hex: '#ff4d6a', members: [1, 3] }
+  ];
+  S4.getTeam = function getTeam(id) {
+    return S4.TEAMS.find(function (t) { return t.id === id; }) || null;
+  };
+  S4.otherTeamId = function otherTeamId(id) {
+    return id === 'black' ? 'red' : 'black';
+  };
+
+  /** 終盤戦（FINAL PHASE）の条件。タッグ戦：どちらかのチームの裏向きの合計がこの枚数以下 */
+  S4.CLIMAX_RULES = { teamRemaining: 2 };
 
   /** 選択可能な人数 */
   S4.SUPPORTED_PLAYER_COUNTS = [2, 3, 4];
-
-  /**
-   * 中央カードの基本配置（人数 → 枚数 → 列×行）。
-   * 3～4人対戦では、対戦開始時の画面の縦横比に合わせて列と行を入れ替えることがある。
-   */
-  S4.CENTER_LAYOUTS = {
-    2: { 10: { cols: 5, rows: 2 }, 12: { cols: 4, rows: 3 } },
-    3: { 9: { cols: 3, rows: 3 }, 12: { cols: 4, rows: 3 } },
-    4: { 8: { cols: 4, rows: 2 }, 12: { cols: 4, rows: 3 } }
-  };
 
   /**
    * 座席。rotation はそのプレイヤーのエリア全体の表示角度（1Pから見た画面の通常方向が基準、時計回り）。
@@ -147,8 +164,11 @@
   ];
 
   /**
-   * 人数・難易度からルールを生成する。
-   * @returns {{playerCount:number,difficulty:string,maxNumber:number,numbers:number[],handSize:number,centerCount:number,centerLayout:{cols:number,rows:number}}}
+   * 人数・難易度からルールを生成する（ルールの値はすべてここから取得する）。
+   *   fieldCardsPerPlayer  1人分（1列）の場札の枚数
+   *   fieldCardCount       場札の総枚数（centerCount は旧名の別名）
+   *   memoryRule           神経衰弱の2枚目の条件：differentRow（異なる列）／differentTeam（異なるチーム）
+   *   maxCombo             理論上の最大コンボ数（相手の裏向きカードの合計）
    */
   S4.getRule = function getRule(playerCount, difficulty) {
     const byCount = S4.RULES_BY_PLAYER_COUNT[playerCount];
@@ -159,24 +179,42 @@
     const numbers = [];
     for (let n = 1; n <= maxNumber; n++) numbers.push(n);
     const handSize = S4.HAND_SIZE;
-    const centerCount = playerCount * maxNumber - playerCount * handSize;
-    let centerLayout = (S4.CENTER_LAYOUTS[playerCount] || {})[centerCount];
-    if (!centerLayout) {
-      const cols = Math.ceil(Math.sqrt(centerCount * 1.4));
-      centerLayout = { cols: cols, rows: Math.ceil(centerCount / cols) };
-    }
+    const perPlayer = maxNumber - handSize;
+    const battleType = byCount.battleType;
+    const tag = battleType === 'tag';
+    const teams = tag ? S4.TEAMS.map(function (t) { return { id: t.id, members: t.members.slice() }; }) : null;
+    const opponents = tag ? 2 : playerCount - 1;
     return {
       playerCount: playerCount,
+      battleType: battleType,
       difficulty: difficulty,
       maxNumber: maxNumber,
       numbers: numbers,
       handSize: handSize,
-      centerCount: centerCount,
-      centerLayout: { cols: centerLayout.cols, rows: centerLayout.rows }
+      fieldCardsPerPlayer: perPlayer,
+      fieldCardCount: perPlayer * playerCount,
+      centerCount: perPlayer * playerCount,
+      suits: byCount.suits.slice(),
+      teams: teams,
+      memoryRule: tag ? 'differentTeam' : 'differentRow',
+      maxCombo: opponents * handSize
     };
+  };
+
+  /** プレイヤー番号 → チームID（タッグ戦以外は null） */
+  S4.teamOf = function teamOf(rule, playerId) {
+    if (!rule || !rule.teams) return null;
+    const t = rule.teams.find(function (x) { return x.members.indexOf(playerId) >= 0; });
+    return t ? t.id : null;
   };
 
   S4.getSuit = function getSuit(key) {
     return S4.SUITS.find(function (s) { return s.key === key; }) || S4.SUITS[0];
+  };
+
+  /** 人数とプレイヤー番号からマーク（3人対戦の3Pは♦） */
+  S4.suitFor = function suitFor(playerCount, playerId) {
+    const byCount = S4.RULES_BY_PLAYER_COUNT[playerCount];
+    return S4.getSuit(byCount ? byCount.suits[playerId] : S4.SUITS[playerId].key);
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

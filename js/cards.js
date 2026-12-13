@@ -53,19 +53,31 @@
   }
 
   /**
-   * 中央カードを作成する。どのプレイヤーにも選ばれなかったカードをシャッフルして並べる。
-   * 位置は以後固定。取り除かれた位置は card=null になる。
+   * 場札を作成する（Ver.2.0.0）。プレイヤーごとに「使用数字 − 手札4枚」をそのプレイヤーの分だけシャッフルし、
+   * マークごとの独立した列にする（異なるプレイヤーのカードは混ぜない）。
+   * 配列はプレイヤー番号順・列内の位置順で、index は全体の通し番号（スロット番号）。
+   * 位置は以後固定。ペアで獲得された位置は card=null（空欄）になる。
    */
-  function buildCenter(rule, players, rng) {
-    const used = {};
+  function buildField(rule, players, rng) {
+    const slots = [];
     players.forEach(function (p) {
-      p.hand.forEach(function (h) { used[p.suit + '-' + h.value] = true; });
+      const inHand = {};
+      p.hand.forEach(function (h) { inHand[h.value] = true; });
+      const rest = rule.numbers.filter(function (n) { return !inHand[n]; }).map(function (n) { return createCard(p.suit, n); });
+      shuffle(rest, rng).forEach(function (card, col) {
+        slots.push({
+          index: slots.length,
+          slotId: 'p' + (p.id + 1) + '-slot' + (col + 1),
+          ownerId: p.id,
+          suit: p.suit,
+          teamId: p.teamId || null,
+          column: col,
+          card: card,
+          faceUp: false
+        });
+      });
     });
-    const rest = createFullDeck(rule, players.map(function (p) { return p.suit; }))
-      .filter(function (c) { return !used[c.id]; });
-    return shuffle(rest, rng).map(function (card, index) {
-      return { index: index, card: card, faceUp: false };
-    });
+    return slots;
   }
 
   S4.Cards = {
@@ -74,6 +86,7 @@
     createFullDeck: createFullDeck,
     validateHand: validateHand,
     randomHand: randomHand,
-    buildCenter: buildCenter
+    buildField: buildField,
+    buildCenter: buildField // 旧名（互換）
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
