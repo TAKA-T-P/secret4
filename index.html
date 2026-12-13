@@ -88,15 +88,21 @@
       <div class="page-wrap howto-wrap">
         <header class="page-head">
           <button id="howto-close" class="btn btn-text back-btn" type="button">‹ 閉じる</button>
-          <h2>あそびかた</h2>
-          <span id="howto-page" class="howto-page">1 / 10</span>
+          <h2 id="howto-heading">あそびかた</h2>
+          <span id="howto-page" class="howto-page"></span>
         </header>
-        <div id="howto-stage" class="howto-stage"></div>
-        <div id="howto-dots" class="howto-dots" aria-hidden="true"></div>
-        <div class="howto-nav">
-          <button id="howto-prev" class="btn btn-ghost" type="button">◀ 前へ</button>
-          <button id="howto-close2" class="btn btn-text" type="button">閉じる</button>
-          <button id="howto-next" class="btn btn-gold" type="button">次へ ▶</button>
+        <div id="howto-menu" class="howto-menu">
+          <p class="howto-menu-lead">知りたい項目を選んでください。</p>
+          <div id="howto-cats" class="howto-cats"></div>
+        </div>
+        <div id="howto-view" class="howto-view" hidden>
+          <div id="howto-stage" class="howto-stage"></div>
+          <div id="howto-dots" class="howto-dots" aria-hidden="true"></div>
+          <div class="howto-nav">
+            <button id="howto-prev" class="btn btn-ghost" type="button">◀ 前へ</button>
+            <button id="howto-close2" class="btn btn-text" type="button">項目一覧へ</button>
+            <button id="howto-next" class="btn btn-gold" type="button">次へ ▶</button>
+          </div>
         </div>
       </div>
     </section>

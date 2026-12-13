@@ -323,7 +323,8 @@
     if (state.queue.length) return openStory(state.queue.shift());
     const done = state.opts.onDone;
     stop();
-    if (done) done();
+    // how：最後のページまで読んで閉じたら 'read'、スキップで閉じたら 'skip'
+    if (done) done(how);
   }
 
   function openStory(id) {
@@ -347,7 +348,7 @@
   /**
    * ストーリーを順番に表示する。
    * @param {string[]} ids ストーリーID（STORY_DATA のキー）
-   * @param {object} opts { onStoryEnd(id, 'read'|'skip'), onDone(), onCelebration(id), doneLabel }
+   * @param {object} opts { onStoryEnd(id, 'read'|'skip'), onDone(how: 'read'|'skip'|undefined), onCelebration(id), doneLabel }
    */
   function play(ids, opts) {
     stop();

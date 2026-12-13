@@ -249,15 +249,42 @@ async function run() {
     await page.waitForSelector('#screen-howto.is-active');
     const howtoTotal = await page.evaluate(() => S4.HOWTO_SLIDES.length);
     check(howtoTotal === 28, 'howto has 28 slides (Ver.2.0.0 structure)');
-    check((await page.locator('#howto-page').textContent()) === '1 / ' + howtoTotal, 'howto page 1/N');
+    // 項目の一覧（基本ルール・推理アタック・3人対戦・4人対戦・CPU対戦・名探偵への道）
+    const cats = await page.evaluate(() => S4.HOWTO_CATEGORIES.map((c) => ({ id: c.id, n: c.pages.length })));
+    check(cats.map((c) => c.id).join() === 'basic,attack,three,tag,cpu,mission', 'howto categories ' + cats.map((c) => c.id).join());
+    const covered = await page.evaluate(() => { const u = new Set(); S4.HOWTO_CATEGORIES.forEach((c) => c.pages.forEach((p) => u.add(p))); return u.size; });
+    check(covered === howtoTotal, 'every howto slide belongs to a category ' + covered);
+    check(await page.locator('#howto-menu').isVisible() && !(await page.locator('#howto-view').isVisible()), 'howto opens with category menu');
+    check((await page.locator('.howto-cat').count()) === cats.length, 'howto category buttons');
+    await shot(page, vp, '02-howto-menu');
+    // 基本ルールを開く
+    await page.locator('.howto-cat[data-cat="basic"]').click();
+    check(await page.locator('#howto-view').isVisible(), 'howto category opened');
+    check((await page.locator('#howto-heading').textContent()) === '基本ルール', 'howto heading = category');
+    check((await page.locator('#howto-page').textContent()) === '1 / ' + cats[0].n, 'howto page 1/N in category');
     for (let i = 0; i < 4; i++) await page.locator('#howto-next').click();
-    check((await page.locator('#howto-page').textContent()) === '5 / ' + howtoTotal, 'howto next');
+    check((await page.locator('#howto-page').textContent()) === '5 / ' + cats[0].n, 'howto next');
     await shot(page, vp, '02-howto');
-    for (let i = 5; i < howtoTotal; i++) await page.locator("#howto-next").click();
-    check((await page.locator('#howto-page').textContent()) === howtoTotal + ' / ' + howtoTotal, 'howto last page');
-    await shot(page, vp, '02-howto-last');
-    check(await page.locator('#howto-next').isDisabled(), 'howto last page next disabled');
+    for (let i = 5; i < cats[0].n; i++) await page.locator('#howto-next').click();
+    check((await page.locator('#howto-page').textContent()) === cats[0].n + ' / ' + cats[0].n, 'howto last page of category');
+    check(/次の項目：推理アタック/.test(await page.locator('#howto-next').textContent()), 'howto last page shows next category');
+    await page.locator('#howto-next').click();
+    check((await page.locator('#howto-heading').textContent()) === '推理アタック' && (await page.locator('#howto-page').textContent()) === '1 / ' + cats[1].n, 'howto next category');
     await page.locator('#howto-close2').click();
+    check(await page.locator('#howto-menu').isVisible(), 'howto back to category menu');
+    // 4人対戦（タッグ戦）
+    await page.locator('.howto-cat[data-cat="tag"]').click();
+    check(/タッグ戦のチーム構成/.test(await page.locator('.howto-title').textContent()), 'tag category first page');
+    await shot(page, vp, '02-howto-tag');
+    await page.locator('#howto-close').click(); // ‹ 項目一覧
+    check(await page.locator('#howto-menu').isVisible(), 'howto header back → menu');
+    // 最後の項目の最後のページ →「項目一覧へ」
+    await page.locator('.howto-cat[data-cat="mission"]').click();
+    for (let i = 1; i < cats[5].n; i++) await page.locator('#howto-next').click();
+    check((await page.locator('#howto-next').textContent()) === '項目一覧へ', 'last category last page → menu button');
+    await page.locator('#howto-next').click();
+    check(await page.locator('#howto-menu').isVisible(), 'howto menu after last category');
+    await page.locator('#howto-close').click();
     await page.waitForSelector('#screen-title.is-active');
 
     // 設定（効果音OFFを保存）

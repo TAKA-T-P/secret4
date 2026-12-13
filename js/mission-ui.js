@@ -338,21 +338,42 @@
       };
     },
 
-    /** 新しく解放されたストーリーを読む（終了後はリザルトに戻り、次のステージへ進める） */
+    /**
+     * 新しく解放されたストーリーを読む。
+     * 最後のページまで読んだら「次のステージへ」（STAGE 18 は解放済みなら EX）で次のステージの詳細へ進む。
+     * 次のステージがない（EX）・スキップしたときはリザルトに戻る。
+     */
     readNewStories: function () {
       const self = this;
       const r = this.resultInfo;
       if (!r || !r.outcome) return;
       const ids = r.outcome.diff.newStories.slice();
+      const next = this.nextAfterClear(r.outcome);
       this.playStories(ids, {
-        doneLabel: 'リザルトに戻る',
-        onDone: function () {
+        doneLabel: next ? next.label : 'リザルトに戻る',
+        onDone: function (how) {
           r.storiesDone = true;
+          if (next && how === 'read') {
+            self.openDetail(next.id);
+            self.flushCelebrations();
+            return;
+          }
           renderResult(self.stage(), r.game, r.outcome, r.info, self.resultHandlers(), { noAnim: true, storiesDone: true });
           self.app.show('mission-result');
           self.flushCelebrations();
         }
       });
+    },
+
+    /** クリア後に進める次のステージ（リザルトの「次のステージへ」「EXステージへ」と同じ条件） */
+    nextAfterClear: function (outcome) {
+      const st = this.stage();
+      if (!st || !outcome || !outcome.ev || !outcome.ev.won) return null;
+      const after = outcome.after || store().progress();
+      const next = M().nextStage(st.id);
+      if (next && after.unlocked[next.id]) return { id: next.id, label: '次のステージへ ▶' };
+      if (st.id === 18 && after.exUnlocked) return { id: M().exStage().id, label: 'EXステージへ ▶' };
+      return null;
     },
 
     _timer: null,

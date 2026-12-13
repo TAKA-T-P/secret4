@@ -10,7 +10,7 @@
  *   - 初回はプロローグ（次へ・戻る・ページ番号・背景画像が歪まない・テキスト枠が画面内・スキップ）→ ステージ選択
  *   - ステージ選択（18＋EX、STAGE 01 だけ挑戦可・ロック中は開始できない（画面からも直接呼び出しでも））
  *   - ステージ詳細 → 手札選択 → 対戦（2人・3人・4人）、ミッション確認ボタンでCPUが止まり、閉じると再開する
- *   - 勝利 → STAGE CLEAR リザルト（★・次ステージ解放・記録の保存・ストーリーを読む→リザルトに戻る・次のステージへ）
+ *   - 勝利 → STAGE CLEAR リザルト（★・次ステージ解放・記録の保存・ストーリーを読む→スキップでリザルトに戻る・最後まで読むと「次のステージへ」）
  *   - 敗北 → CHALLENGE FAILED（★なし・敗北を1回だけ記録・もう一度挑戦で挑戦回数が増える）
  *   - MENU（ミッション確認・ステージ選択に戻る）の確認文
  *   - テストデータで全18ステージクリア → RANK UP・EX解放・完全制覇の演出、事件ファイル（手がかり・ストーリー再読）
@@ -390,9 +390,22 @@ async function runViewport(browser, vp) {
   const after = await G(page, () => ({ wins: S4.MissionStore.record(1).wins, att: S4.MissionStore.record(1).attempts, skipped: S4.MissionStore.state.skippedStoryIds }));
   check(after.wins === 1 && after.att === 1, L + 'story did not change records');
   check(after.skipped.indexOf('stage01') >= 0, L + 'skipped story recorded');
-  await page.locator('.mr-actions [data-action="next"]').click();
+  // ストーリーを最後のページまで読む → 最後のページのボタンは「次のステージへ」→ STAGE 02 の詳細
+  await G(page, () => S4.MissionMode.readNewStories());
+  await waitScreen(page, 'story');
+  let lastLabel = '';
+  for (let i = 0; i < 60; i++) {
+    if (!(await G(page, () => document.getElementById('screen-story').classList.contains('is-active')))) break;
+    const info = await G(page, () => { const p = document.querySelector('.st-page').textContent.split('/').map((x) => Number(x.trim())); return { last: p[0] === p[1], label: document.querySelector('.st-next').textContent }; });
+    if (info.last) lastLabel = info.label;
+    await page.locator('.st-next').click();
+    await page.waitForTimeout(30);
+  }
+  check(lastLabel === '次のステージへ ▶', L + 'story last page button = next stage ' + lastLabel);
+  check(lastLabel.indexOf('リザルトに戻る') < 0, L + 'no return-to-result button after reading');
   await waitScreen(page, 'mission-detail');
-  check(await G(page, () => /STAGE 02/.test(document.getElementById('mission-detail-inner').textContent)), L + 'next → STAGE 02 detail');
+  check(await G(page, () => /STAGE 02/.test(document.getElementById('mission-detail-inner').textContent)), L + 'story read → STAGE 02 detail');
+  check(await G(page, () => S4.MissionStore.state.readStoryIds.indexOf('stage01') >= 0), L + 'story read recorded');
 
   /* ---- STAGE 02（2人）：敗北 → もう一度挑戦 ---- */
   await page.locator('.md-start').click();

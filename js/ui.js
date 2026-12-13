@@ -365,15 +365,64 @@
 
   /* ---------------- あそびかた ---------------- */
 
-  const howto = { page: 0 };
+  const howto = { cat: null, page: 0 };
 
+  /**
+   * あそびかた：最初に項目の一覧（S4.HOWTO_CATEGORIES）を表示し、選んだ項目のページだけを順に読む。
+   * ページの中身は S4.HOWTO_SLIDES（項目は slides の番号を並べたもの）。
+   */
   function renderHowto(onClose) {
     const slides = S4.HOWTO_SLIDES;
+    const cats = S4.HOWTO_CATEGORIES;
     const stage = $('howto-stage');
-    const total = slides.length;
+
+    function pages() { return howto.cat ? howto.cat.pages : []; }
+
+    function showMenu() {
+      howto.cat = null;
+      howto.page = 0;
+      $('howto-heading').textContent = 'あそびかた';
+      $('howto-page').textContent = '';
+      $('howto-close').textContent = '‹ 閉じる';
+      $('howto-view').hidden = true;
+      $('howto-menu').hidden = false;
+      const list = $('howto-cats');
+      list.innerHTML = '';
+      cats.forEach(function (c) {
+        const b = h('button', { class: 'howto-cat', type: 'button', dataset: { cat: c.id } }, [
+          h('span', { class: 'howto-cat-icon', text: c.icon, 'aria-hidden': 'true' }),
+          h('span', { class: 'howto-cat-body' }, [
+            h('span', { class: 'howto-cat-title', text: c.title }),
+            h('span', { class: 'howto-cat-desc', text: c.desc })
+          ]),
+          h('span', { class: 'howto-cat-count', text: c.pages.length + 'ページ' })
+        ]);
+        b.addEventListener('click', tap(function () { openCat(c); }));
+        list.appendChild(b);
+      });
+      const scr = $('screen-howto');
+      if (scr) scr.scrollTop = 0;
+    }
+
+    function openCat(c) {
+      howto.cat = c;
+      howto.page = 0;
+      $('howto-heading').textContent = c.title;
+      $('howto-close').textContent = '‹ 項目一覧';
+      $('howto-menu').hidden = true;
+      $('howto-view').hidden = false;
+      draw();
+    }
+
+    function nextCat() {
+      const i = cats.indexOf(howto.cat);
+      return i >= 0 && i < cats.length - 1 ? cats[i + 1] : null;
+    }
 
     function draw() {
-      const s = slides[howto.page];
+      const list = pages();
+      const total = list.length;
+      const s = slides[list[howto.page]];
       stage.innerHTML = '';
       const text = h('div', { class: 'howto-text' });
       s.text.forEach(function (t) { text.appendChild(h('p', { html: t })); });
@@ -385,37 +434,48 @@
       ]));
       $('howto-page').textContent = (howto.page + 1) + ' / ' + total;
       $('howto-prev').disabled = howto.page === 0;
-      $('howto-next').disabled = howto.page === total - 1;
+      const last = howto.page === total - 1;
+      const nc = nextCat();
+      const next = $('howto-next');
+      next.disabled = false;
+      next.textContent = !last ? '次へ ▶' : (nc ? '次の項目：' + nc.title + ' ▶' : '項目一覧へ');
+      next.dataset.action = !last ? 'next' : (nc ? 'next-cat' : 'menu');
       const dots = $('howto-dots');
       dots.innerHTML = '';
       for (let i = 0; i < total; i++) dots.appendChild(h('span', { class: 'dot' + (i === howto.page ? ' on' : '') }));
     }
 
-    howto.page = 0;
     $('howto-prev').onclick = tap(function () {
-      if (howto.page > 0) { howto.page--; draw(); }
+      if (howto.cat && howto.page > 0) { howto.page--; draw(); }
     });
     $('howto-next').onclick = tap(function () {
-      if (howto.page < total - 1) { howto.page++; draw(); }
+      if (!howto.cat) return;
+      if (howto.page < pages().length - 1) { howto.page++; draw(); return; }
+      const nc = nextCat();
+      if (nc) openCat(nc);
+      else showMenu();
     });
-    $('howto-close').onclick = tap(onClose);
-    $('howto-close2').onclick = tap(onClose);
+    $('howto-close').onclick = tap(function () {
+      if (howto.cat) showMenu();
+      else onClose();
+    });
+    $('howto-close2').onclick = tap(showMenu);
 
-    // スワイプでページ送り
+    // スワイプでページ送り（項目の中だけ）
     let sx = null;
     stage.onpointerdown = function (e) { sx = e.clientX; };
     stage.onpointerup = function (e) {
-      if (sx == null) return;
+      if (sx == null || !howto.cat) return;
       const dx = e.clientX - sx;
       sx = null;
       if (Math.abs(dx) < 60) return;
-      if (dx < 0 && howto.page < total - 1) howto.page++;
+      if (dx < 0 && howto.page < pages().length - 1) howto.page++;
       else if (dx > 0 && howto.page > 0) howto.page--;
       else return;
       S4.Audio.play('tap');
       draw();
     };
-    draw();
+    showMenu();
   }
 
   /* ---------------- 設定 ---------------- */
