@@ -693,6 +693,89 @@ test('タッグ戦：1ターンで敵2人を撃破（DOUBLE KNOCKOUT 判定値�
   eq(r2.winnerId, null);
 });
 
+/* ======================= DOUBLE KNOCKOUT（Ver.2.0.1 §7・§20-3） ======================= */
+
+test('DOUBLE KNOCKOUT：同じターンの連続攻撃で相手を変えて2人撃破すると、2人目の撃破の攻撃でだけ成立', function () {
+  const g = startedN(3);
+  revealAll(g, 1, 0);
+  revealAll(g, 2, 3);
+  toAttack(g);
+  const r1 = hitAndContinue(g, 1, 0);
+  eq([r1.eliminated, r1.turnKnockouts, r1.doubleKnockout], [[1], 1, false], '1人目では不成立');
+  eq(g.turn.knockoutPlayerIds, [1]);
+  const r2 = attack(g, 2, 3, g.players[2].hand[3].value);
+  eq([r2.turnKnockouts, r2.doubleKnockout, r2.gameOver], [2, true, true]);
+  eq(g.result.players[0].stats.knockouts, 2, '対戦全体の撃破数');
+});
+test('DOUBLE KNOCKOUT：脱落させた相手の後に別の相手へ複数回攻撃してから2人目を撃破しても成立', function () {
+  const g = startedN(3);
+  revealAll(g, 1, 0);
+  toAttack(g);
+  hitAndContinue(g, 1, 0);
+  hitAndContinue(g, 2, 0);
+  hitAndContinue(g, 2, 1);
+  hitAndContinue(g, 2, 2);
+  const r = attack(g, 2, 3, g.players[2].hand[3].value);
+  eq([r.combo, r.turnKnockouts, r.doubleKnockout], [5, 2, true]);
+});
+test('DOUBLE KNOCKOUT：1ターンに1人の撃破・別々のターンの撃破では成立しない。ターン終了で初期化', function () {
+  const g = startedN(3);
+  revealAll(g, 1, 0);
+  revealAll(g, 2, 0);
+  toAttack(g);
+  const r1 = attack(g, 1, 0, g.players[1].hand[0].value);
+  eq([r1.turnKnockouts, r1.doubleKnockout], [1, false]);
+  g.proceedAfterAttack();
+  eq(g.endTurn().ok, true);
+  g.nextTurn();
+  eq(g.turn.knockoutPlayerIds, [], 'ターン終了で初期化');
+  eq(g.turn.knockouts, 0);
+  while (g.currentPlayerIndex !== 0) forceNext(g);
+  toAttack(g);
+  const r2 = attack(g, 2, 0, g.players[2].hand[0].value);
+  eq([r2.gameOver, r2.turnKnockouts, r2.doubleKnockout], [true, 1, false], '前のターンの撃破は数えない');
+  eq(g.result.players[0].stats.knockouts, 2);
+});
+test('DOUBLE KNOCKOUT：相手のペナルティでの脱落は数えない', function () {
+  const g = startedN(3);
+  revealAll(g, 1, -1);
+  g._checkEliminations('penalty', 1);
+  revealAll(g, 2, 0);
+  toAttack(g);
+  const r = attack(g, 2, 0, g.players[2].hand[0].value);
+  eq([r.gameOver, r.turnKnockouts, r.doubleKnockout], [true, 1, false]);
+  eq(g.result.players[0].stats.knockouts, 1);
+});
+test('DOUBLE KNOCKOUT：タッグ戦で自分と味方が1人ずつ撃破しても成立しない', function () {
+  const g = startedN(4);
+  revealAll(g, 1, 0);
+  revealAll(g, 3, 0);
+  toAttack(g);
+  const r1 = attack(g, 1, 0, g.players[1].hand[0].value);
+  eq(r1.doubleKnockout, false);
+  g.proceedAfterAttack();
+  g.endTurn();
+  g.nextTurn();
+  while (g.currentPlayerIndex !== 2) forceNext(g);
+  toAttack(g);
+  const r2 = attack(g, 3, 0, g.players[3].hand[0].value);
+  eq([r2.gameOver, r2.winnerTeamId, r2.turnKnockouts, r2.doubleKnockout], [true, 'black', 1, false]);
+});
+test('DOUBLE KNOCKOUT：2人対戦では成立しない／2人に攻撃成功しても脱落がなければ成立しない', function () {
+  const g = started();
+  revealAll(g, 1, 3);
+  toAttack(g);
+  const r = attack(g, 1, 3, 8);
+  eq([r.gameOver, r.turnKnockouts, r.doubleKnockout], [true, 1, false]);
+  const g3 = startedN(3);
+  toAttack(g3);
+  hitAndContinue(g3, 1, 0);
+  hitAndContinue(g3, 2, 0);
+  hitAndContinue(g3, 1, 1);
+  const r3 = hitAndContinue(g3, 2, 1);
+  eq([r3.combo, r3.turnKnockouts, r3.doubleKnockout, r3.complete], [4, 0, false, false], '4 COMBO でも撃破なし・COMPLETE なし');
+});
+
 /* ======================= ガード ======================= */
 
 function pairTurn(g) {

@@ -98,7 +98,8 @@
         memorySkipped: false,
         attackCount: 0,
         combo: 0,
-        knockouts: 0, // このターンに攻撃で脱落させた人数
+        knockouts: 0, // このターンに攻撃で脱落させた人数（＝ knockoutPlayerIds の人数）
+        knockoutPlayerIds: [], // このターンに攻撃で脱落させたプレイヤーID（重複なし。DOUBLE KNOCKOUT の判定用。stats.knockouts は対戦全体）
         target: null, // { playerIndex, cardIndex }（選択中の攻撃対象。ターン全体の固定には使わない）
         selectedNumber: null,
         lastAttack: null,
@@ -413,6 +414,7 @@
         complete: false,
         eliminated: [], // この攻撃で脱落したプレイヤーID
         turnKnockouts: 0, // このターンに攻撃で脱落させた人数（DOUBLE KNOCKOUT の判定用）
+        doubleKnockout: false, // この攻撃で、同じターンの攻撃による撃破が2人目に達した（1ターンに1回だけ true）
         turnEnds: false, // Ver.2.0.0 では常に false（相手を脱落させても連続攻撃できる）
         gameOver: false,
         winnerId: null,
@@ -445,8 +447,13 @@
       if (hit) {
         const ch = this._checkEliminations('attack', attacker.id);
         result.eliminated = ch.eliminated;
-        this.turn.knockouts += ch.eliminated.length;
-        result.turnKnockouts = this.turn.knockouts;
+        // 同じターンの連続攻撃で相手2人を脱落させたら DOUBLE KNOCKOUT（ペナルティでの脱落・味方の撃破・前のターンの撃破は含めない）
+        const ids = this.turn.knockoutPlayerIds;
+        const before = ids.length;
+        ch.eliminated.forEach(function (id) { if (id !== attacker.id && ids.indexOf(id) < 0) ids.push(id); });
+        this.turn.knockouts = ids.length;
+        result.turnKnockouts = ids.length;
+        result.doubleKnockout = before < 2 && ids.length >= 2;
         if (ch.over) {
           result.gameOver = true;
           result.winnerId = this.winnerId;

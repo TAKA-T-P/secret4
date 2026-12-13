@@ -148,6 +148,7 @@
 .md-opp-text { display: flex; flex-direction: column; gap: 2px; }
 .md-opp-text b { font-size: 17px; }
 .md-opp-text span { font-size: 12px; color: var(--silver); font-weight: 800; }
+.md-opp-text b .md-opp-suit { font-size: inherit; font-weight: 900; }
 .md-opp-text small { font-size: 12px; color: var(--text-dim); line-height: 1.5; }
 .md-msg { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); font-weight: 800; color: #fff1b8; }
 .md-msg-avatar { font-size: 20px; width: 34px; height: 34px; }

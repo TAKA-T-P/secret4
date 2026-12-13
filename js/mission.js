@@ -256,7 +256,7 @@
       key: 'defense',
       text: missionList(st)[1].text,
       state: out ? 'failed' : (defOk ? 'holding' : 'failed'),
-      note: out ? '脱落したため達成できません' : (defOk ? '条件達成中（勝利待ち）' : '残り手札が' + remaining + '枚のため、今回は達成できません')
+      note: out ? '脱落したため達成できません' : '現在：' + remaining + '枚 / 必要：' + S4.MISSION_DEFENSE_MIN + '枚' + (defOk ? '（勝利待ち）' : '（今回は達成できません）')
     });
     let state = 'pending';
     let note = '';
@@ -267,7 +267,7 @@
         break;
       case 'maxCombo':
         state = s.maxCombo >= sm.target ? 'met' : 'pending';
-        note = '今回の最大コンボ：' + s.maxCombo + '（目標 ' + sm.target + '）';
+        note = '現在の最大コンボ：' + s.maxCombo + ' / ' + sm.target;
         break;
       case 'pairs':
         state = s.pairs >= sm.target ? 'met' : 'pending';
@@ -291,7 +291,7 @@
         break;
     }
     if (out) { state = 'failed'; note = '脱落したため達成できません'; }
-    else if (state === 'met') note += '　条件達成済み・勝利待ち';
+    else if (state === 'met') note += '（勝利待ち）';
     items.push({ key: 'special', text: specialText(sm), state: state, note: note });
     return { eliminated: out, remaining: remaining, stats: s, items: items };
   }
@@ -327,7 +327,7 @@
       key: 'defense',
       text: missionList(st)[1].text,
       state: lost || !defOk ? 'failed' : 'holding',
-      note: lost ? 'チームが敗れたため達成できません' : (defOk ? 'チームの残り手札：' + teamRemaining + '枚（勝利待ち）' : 'チームの残り手札が' + teamRemaining + '枚のため、今回は達成できません')
+      note: lost ? 'チームが敗れたため達成できません' : '現在：' + teamRemaining + '枚 / 必要：' + S4.MISSION_TEAM_DEFENSE_MIN + '枚' + (defOk ? '（勝利待ち）' : '（今回は達成できません）')
     });
     let state = 'pending';
     let note = '';
@@ -338,7 +338,7 @@
         break;
       case 'teamMaxCombo':
         state = ts.maxCombo >= sm.target ? 'met' : 'pending';
-        note = 'チームの最大コンボ：' + ts.maxCombo + '（目標 ' + sm.target + '）';
+        note = '現在のチーム最大コンボ：' + ts.maxCombo + ' / ' + sm.target;
         break;
       case 'teamKnockouts':
         state = ts.knockouts >= sm.target ? 'met' : 'pending';
@@ -350,7 +350,7 @@
         break;
     }
     if (lost) { state = 'failed'; note = 'チームが敗れたため達成できません'; }
-    else if (state === 'met') note += '　条件達成済み・勝利待ち';
+    else if (state === 'met') note += '（勝利待ち）';
     items.push({ key: 'special', text: specialText(sm), state: state, note: note });
     return {
       tag: true,

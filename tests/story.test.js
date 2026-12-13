@@ -121,7 +121,13 @@ test('タッグ戦（§41）：STAGE 9/15/18 は味方CPUが登場し、EXの旧
   eq(D.stage18.pages.some(function (p) { return p.speaker === 'owl'; }), true, '18：アウルが味方');
   const all = JSON.stringify(D);
   ok(all.indexOf('×3人') < 0 && all.indexOf('4人対戦') < 0, '旧表現なし');
-  ok(all.indexOf('最強の探偵とタッグを組み、2人の最強探偵に挑め！') >= 0);
+  // Ver.2.0.1：EX はタッグ戦ではなく3人個人戦（Lv.MAX×2）
+  ok(all.indexOf('最強の探偵とタッグを組み') < 0, 'EX のタッグ戦の表現なし');
+  ok(all.indexOf('Lv.MAX ×2人との究極の3人対戦！') >= 0);
+  ok(all.indexOf('2人の最強探偵を相手に、究極の推理戦を制することができるかな？') >= 0);
+  eq(D.exclear.chapterLabel, 'EXTRA ENDING ― 究極の推理力');
+  ok(D.exclear.pages.some(function (p) { return /君は自分自身の力で、最後の試練を乗り越えた/.test(p.text || ''); }));
+  eq(S4.MISSION_ITEMS.find(function (i) { return i.id === 'extra_trophy'; }).text, '2人の最強探偵との推理戦を制した証。');
   // 紙切れの文章は変更しない
   ok(all.indexOf('手がかりを、論理でつなげ。') >= 0);
 });

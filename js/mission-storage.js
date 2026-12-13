@@ -6,6 +6,12 @@
  * Ver.2.0.0：ルール改定に伴い、新ルール専用のキー secret4.mission.v2（schemaVersion 2・ruleVersion '2.0.0'）で
  *   攻略記録を新しく始める。Ver.1.4.0 の記録（secret4.mission.v1）は読み取って存在を確認するだけで、
  *   削除・変換・上書きはしない（★・勝利数・自己ベストも移行しない）。旧記録があれば一度だけ案内を表示する。
+ * Ver.2.0.1：同じキー・schemaVersion 2・ruleVersion '2.0.0' のまま記録を引き継ぐ（ゲームの根本ルールは変わらないため）。
+ *   ミッション条件の改定は missionRevision（S4.MISSION_REVISION）で区別する。2.0.1 より前の記録を読み込んだときは：
+ *   - ★（ミッション達成フラグ）・挑戦／勝敗回数・解放・ストーリー・アイテムはそのまま維持する（取り消し・自動付与・再判定はしない）
+ *   - EXステージ（タッグ戦 → 3人個人戦に変更）の自己ベストは、旧形式の記録として legacyTagBest に分けて保持し、
+ *     新しい3人個人戦の自己ベスト（bestRecords）には使わない
+ *   - 攻略記録がある（いずれかのステージに挑戦した）場合だけ、アップデートの案内を一度表示する
  * 保存するもの：ステージごとの記録（挑戦・完了・勝敗の回数、ミッション達成フラグ、最高記録、日時）、
  *   プロローグ表示済み、ストーリーの既読・スキップ、特別演出の表示済み、処理済みの挑戦ID（重複防止）。
  * 解放状態・★数・ランク・アイテムは保存せず、達成フラグから導出する（S4.Mission.progress）。
@@ -25,14 +31,18 @@
   const LEGACY_KEY = 'secret4.mission.v1';
   const SCHEMA_VERSION = 2;
   const RULE_VERSION = '2.0.0';
+  /** ミッション条件の改定番号（mission-config.js。ruleVersion とは別） */
+  function missionRevision() { return S4.MISSION_REVISION || '2.0.1'; }
   const ATTEMPT_LOG_MAX = 40;
 
   function emptyState() {
     return {
       schemaVersion: SCHEMA_VERSION,
       ruleVersion: RULE_VERSION,
+      missionRevision: missionRevision(), // ミッション条件の改定番号（新しい記録は最新の条件で始まる）
       prologueSeen: false,
       legacyNoticeSeen: false, // 旧ルールの記録についての案内を表示した
+      updateNoticePending: false, // ミッション条件の改定についての案内が未表示（2.0.0 の記録を引き継いだ場合だけ true）
       stages: {},
       readStoryIds: [],
       skippedStoryIds: [],
@@ -58,6 +68,18 @@
     return out;
   }
 
+  /** 自己ベスト（bestRecords と同じ形）の検証 */
+  function sanitizeBest(b, maxRemaining) {
+    b = b || {};
+    const a = b.bestAccuracyOnWin;
+    return {
+      minTurnsOnWin: Number.isInteger(b.minTurnsOnWin) && b.minTurnsOnWin > 0 ? b.minTurnsOnWin : null,
+      maxRemainingOnWin: Number.isInteger(b.maxRemainingOnWin) && b.maxRemainingOnWin >= 1 && b.maxRemainingOnWin <= maxRemaining ? b.maxRemainingOnWin : null,
+      bestAccuracyOnWin: a && Number.isInteger(a.hits) && Number.isInteger(a.attacks) && a.attacks > 0 && a.hits >= 0 && a.hits <= a.attacks ? { hits: a.hits, attacks: a.attacks } : null,
+      maxCombo: nonNegInt(b.maxCombo, 0)
+    };
+  }
+
   function sanitizeRecord(r, maxRemaining) {
     const out = S4.Mission.emptyRecord();
     if (!r || typeof r !== 'object') return out;
@@ -70,15 +92,17 @@
     // 勝利していないのに他のミッションだけ達成している記録は不正（勝利が条件のため）
     out.missions.defense = out.missions.win && m.defense === true;
     out.missions.special = out.missions.win && m.special === true;
-    const b = r.bestRecords || {};
-    out.bestRecords.minTurnsOnWin = Number.isInteger(b.minTurnsOnWin) && b.minTurnsOnWin > 0 ? b.minTurnsOnWin : null;
-    out.bestRecords.maxRemainingOnWin = Number.isInteger(b.maxRemainingOnWin) && b.maxRemainingOnWin >= 1 && b.maxRemainingOnWin <= maxRemaining ? b.maxRemainingOnWin : null;
-    const a = b.bestAccuracyOnWin;
-    out.bestRecords.bestAccuracyOnWin = a && Number.isInteger(a.hits) && Number.isInteger(a.attacks) && a.attacks > 0 && a.hits >= 0 && a.hits <= a.attacks ? { hits: a.hits, attacks: a.attacks } : null;
-    out.bestRecords.maxCombo = nonNegInt(b.maxCombo, 0);
+    out.bestRecords = sanitizeBest(r.bestRecords, maxRemaining);
+    // EX の旧形式（Ver.2.0.0 のタッグ戦）の自己ベスト：表示・比較には使わず、保持だけする（チーム合計8枚まで）
+    if (r.legacyTagBest && typeof r.legacyTagBest === 'object') out.legacyTagBest = sanitizeBest(r.legacyTagBest, S4.HAND_SIZE * 2);
     out.firstClearedAt = out.missions.win ? dateOrNull(r.firstClearedAt) : null;
     out.lastPlayedAt = dateOrNull(r.lastPlayedAt);
     return out;
+  }
+
+  /** 最大残り手札：個人戦は自分の手札（4枚）、タッグ戦はチームの合計（8枚）まで */
+  function maxRemainingOf(stageId) {
+    return S4.HAND_SIZE * (S4.Mission.isTag(S4.Mission.stage(stageId)) ? 2 : 1);
   }
 
   /** 保存データを検証して正しい形にする（未定義のステージID・不正な値は無視） */
@@ -87,14 +111,27 @@
     if (!data || typeof data !== 'object') return out;
     out.prologueSeen = data.prologueSeen === true;
     out.legacyNoticeSeen = data.legacyNoticeSeen === true;
+    // 2.0.1 より前の記録（missionRevision がない）は、ミッション条件の改定前の記録として引き継ぐ
+    const before201 = typeof data.missionRevision !== 'string';
+    out.updateNoticePending = before201 ? false : data.updateNoticePending === true;
     const validIds = S4.MISSION_STAGES.map(function (s) { return String(s.id); });
     if (data.stages && typeof data.stages === 'object') {
       Object.keys(data.stages).forEach(function (k) {
         if (validIds.indexOf(k) < 0) return;
-        // 最大残り手札：個人戦は自分の手札（4枚）、タッグ戦はチームの合計（8枚）まで
-        const tag = S4.Mission.isTag(S4.Mission.stage(k));
-        out.stages[k] = sanitizeRecord(data.stages[k], S4.HAND_SIZE * (tag ? 2 : 1));
+        const src = data.stages[k];
+        if (before201 && k === String(S4.MISSION_EX_ID) && src && typeof src === 'object' && !src.legacyTagBest) {
+          // EX：旧タッグ戦の自己ベストを legacyTagBest に分け、新しい3人個人戦の自己ベストは空から始める
+          // （★・回数・初回クリア日時はそのまま）
+          const moved = Object.assign({}, src, { legacyTagBest: src.bestRecords || null, bestRecords: null });
+          out.stages[k] = sanitizeRecord(moved, maxRemainingOf(k));
+          return;
+        }
+        out.stages[k] = sanitizeRecord(src, maxRemainingOf(k));
       });
+    }
+    // 2.0.0 の攻略記録（いずれかのステージに挑戦した記録）があれば、改定の案内を一度表示する
+    if (before201) {
+      out.updateNoticePending = Object.keys(out.stages).some(function (k) { return out.stages[k].attempts > 0 || out.stages[k].completedBattles > 0; });
     }
     const storyIds = S4.STORY_ORDER || null;
     out.readStoryIds = stringList(data.readStoryIds, storyIds);
@@ -166,6 +203,17 @@
         const s = this.ensure();
         if (s.legacyNoticeSeen) return;
         s.legacyNoticeSeen = true;
+        this.save();
+      },
+
+      /** ミッション条件の改定（Ver.2.0.1）についての案内を表示するか（2.0.0 の攻略記録があり、まだ表示していない） */
+      needsUpdateNotice: function () {
+        return this.ensure().updateNoticePending === true;
+      },
+      markUpdateNoticeSeen: function () {
+        const s = this.ensure();
+        if (!s.updateNoticePending) return;
+        s.updateNoticePending = false;
         this.save();
       },
 
@@ -327,6 +375,7 @@
     LEGACY_KEY: LEGACY_KEY,
     SCHEMA_VERSION: SCHEMA_VERSION,
     RULE_VERSION: RULE_VERSION,
+    missionRevision: missionRevision,
     emptyState: emptyState,
     sanitize: sanitize,
     createStore: createStore,

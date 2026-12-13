@@ -386,7 +386,8 @@
       this.teamBar = teams.map(function (t) {
         const members = g.players.filter(function (p) { return p.teamId === t.id; });
         const el = h('div', { class: 'tb-team team-' + t.id + (t.id === me.teamId ? ' is-mine' : ''), dataset: { team: t.id }, title: t.label }, [
-          h('b', { class: 'tb-name', text: t.id === 'black' ? 'BLACK' : 'RED' }),
+          // 「BLACK TEAM ♠♣　残り5 / 8」（狭い画面では TEAM を省略）
+          h('b', { class: 'tb-name' }, [t.id === 'black' ? 'BLACK' : 'RED', h('span', { class: 'tb-word', text: ' TEAM' })]),
           h('span', { class: 'tb-suits', text: members.map(function (p) { return p.symbol; }).join('') }),
           h('span', { class: 'tb-rest' }),
           h('span', { class: 'tb-alive' })
@@ -607,7 +608,13 @@
     _sizeNotice(show) {
       if (!show || this._sizeNoticeShown || this.destroyed) return;
       this._sizeNoticeShown = true;
-      const el = h('div', { class: 'size-notice', role: 'status', text: '画面が小さいため、カードが小さく表示されています。横画面への変更や、タブレットでのプレイをおすすめします。' });
+      // 3～4人の対人戦（この関数を呼ぶのは _layoutMulti だけ）。縦画面なら横向きも案内する
+      const portrait = this.root.clientHeight > this.root.clientWidth;
+      const el = h('div', { class: 'size-notice', role: 'status' }, [
+        '3～4人対戦では、タブレットでのプレイをおすすめします。',
+        portrait ? h('br') : null,
+        portrait ? '端末を横向きにすると、操作しやすくなる場合があります。' : null
+      ]);
       this.fx.appendChild(el);
       this.sch.set(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 6000);
     }
@@ -967,7 +974,7 @@
         const t = el._team;
         const members = g.players.filter(function (p) { return p.teamId === t.id; });
         const alive = members.filter(function (p) { return !p.eliminated; }).length;
-        const rest = '残り' + g.teamRemaining(t.id) + '/' + members.length * 4;
+        const rest = '残り' + g.teamRemaining(t.id) + ' / ' + members.length * S4.HAND_SIZE;
         const al = '生存' + alive + '人';
         const r = el.querySelector('.tb-rest');
         const a = el.querySelector('.tb-alive');
@@ -1636,10 +1643,11 @@
         });
         this._hideDeclare();
         if (this.multi && r.eliminated.length) await this._eliminatedSequence(r.eliminated);
-        // 1ターンで相手2人を撃破（そのターンの実際の脱落結果から判定）
-        if (r.eliminated.length && r.turnKnockouts >= 2 && !this.doubleKoShown) {
+        // 同じターンの連続攻撃で相手2人を撃破（エンジンが2人目の撃破の攻撃でだけ doubleKnockout を立てる）。
+        // 勝敗はエンジンで確定済み。決着した場合は短く表示してから勝利演出へ進む
+        if (r.doubleKnockout && !this.doubleKoShown) {
           this.doubleKoShown = true;
-          await this._banner({ title: 'DOUBLE KNOCKOUT！', sub: '1ターンで2人を撃破！', kind: 'double-ko', ms: T.COMBO_BANNER_MS });
+          await this._banner({ title: 'DOUBLE KNOCKOUT！', sub: '2人の秘密を完全解読！', kind: 'double-ko', ms: T.COMBO_BANNER_MS });
         }
         if (r.gameOver) return this._finish();
         await this._checkClimax();

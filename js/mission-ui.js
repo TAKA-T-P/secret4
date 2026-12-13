@@ -151,6 +151,24 @@
         box.classList.add('mission-legacy-box');
         return;
       }
+      if (st.needsUpdateNotice()) {
+        // Ver.2.0.1：2.0.0 の攻略記録があるプレイヤーに、ミッション条件の改定を一度だけ案内する（★・記録はそのまま）
+        const ok2 = h('button', { class: 'btn btn-gold menu-item', type: 'button', text: 'OK', dataset: { action: 'update-ok' } });
+        ok2.addEventListener('click', tap(function () {
+          S4.UI.closeModal();
+          st.markUpdateNoticeSeen();
+          self.enter(app);
+        }));
+        const box2 = S4.UI.openModal([
+          h('h3', { class: 'modal-title', text: 'ミッションが遊びやすくなりました！' }),
+          h('p', { class: 'legacy-text', text: '一部のステージのミッションを調整しました。' }),
+          h('p', { class: 'legacy-text', text: 'これまでに獲得した★や攻略記録は、そのまま引き継がれます。' }),
+          h('p', { class: 'legacy-text', text: '新しいミッションにも挑戦してみよう！' }),
+          h('div', { class: 'menu-list' }, [ok2])
+        ], 0);
+        box2.classList.add('mission-legacy-box', 'mission-update-box');
+        return;
+      }
       if (!st.state.prologueSeen) {
         // 初回：プロローグへ（読み終えても・スキップしても表示済みにする）
         return this.playStories(['prologue'], {
@@ -256,7 +274,7 @@
     openCheck: function (game, rotation, onClose) {
       const st = this.stage();
       const live = M().liveStatus(st, game, 0);
-      const stateLabel = { pending: '挑戦中', holding: '条件達成中', met: '条件達成済み', failed: '今回は達成不可' };
+      const stateLabel = { pending: '挑戦中', holding: '条件達成中', met: '条件達成中', failed: '今回は達成不可' };
       const rec = store().record(st.id);
       const close = h('button', { class: 'btn btn-gold menu-item', type: 'button', text: 'ゲームに戻る', dataset: { action: 'mission-close' } });
       close.addEventListener('click', tap(function () { S4.UI.closeModal(); if (onClose) onClose(); }));
@@ -574,9 +592,10 @@
       h('div', { class: 'md-title' }, [h('span', { class: 'md-no', text: 'STAGE ' + M().stageLabel(st.id) }), h('h2', { text: st.name }), starsEl(rec.missions, { cls: 'is-large' })]),
       tag ? teamLineupEl(st) : h('div', { class: 'md-opponents n' + lu.length }, lu.map(function (p) {
         const ch = S4.cpuCharacter(p.level);
-        return h('div', { class: 'md-opp', style: { '--char': ch.themeColor } }, [
+        const suit = S4.suitFor(st.playerCount, p.seatId); // 3人対戦は ♥ ファントム① ／ ♦ ファントム② のようにマークも表示
+        return h('div', { class: 'md-opp', style: { '--char': ch.themeColor }, dataset: { player: p.seatId } }, [
           S4.charAvatar(ch, 'md-avatar'),
-          h('div', { class: 'md-opp-text' }, [h('b', { text: p.name }), h('span', { text: S4.cpuLevelLabel(p.level) + '　' + ch.title }), lu.length === 1 ? h('small', { text: ch.profile }) : null])
+          h('div', { class: 'md-opp-text' }, [h('b', {}, [suit ? h('span', { class: 'md-opp-suit', style: { color: suit.hex }, text: suit.symbol + ' ' }) : null, p.name]), h('span', { text: S4.cpuLevelLabel(p.level) + '　' + ch.title }), lu.length === 1 ? h('small', { text: ch.profile }) : null])
         ]);
       })),
       h('div', { class: 'md-msg' }, [S4.charAvatar(lead, 'md-msg-avatar'), h('span', { text: '「' + st.message + '」' })]),
@@ -831,7 +850,7 @@
       content = [
         h('div', { class: 'cel-title', text: 'EX STAGE UNLOCKED！' }),
         h('div', { class: 'cel-sub', text: '最強探偵決定戦' }),
-        h('p', { class: 'cel-text', text: '最強の探偵とタッグを組み、2人の最強探偵に挑め！' })
+        h('p', { class: 'cel-text', text: 'Lv.MAX ×2人との究極の3人対戦！' })
       ];
     } else if (c.kind === 'legend') {
       const pr = store().progress();
@@ -852,7 +871,7 @@
       const pr = store().progress();
       content = [
         h('div', { class: 'cel-title', text: 'EXTRA PERFECT CLEAR！' }),
-        h('p', { class: 'cel-text', text: '最強の探偵たちを相手に、すべての秘密を守り抜いた！' }),
+        h('p', { class: 'cel-text', text: '最強の探偵たちを相手に、すべてのミッションを達成した！' }),
         h('div', { class: 'cel-stars', text: 'EX ★' + pr.exStars + ' / 3' }),
         pr.legend ? h('p', { class: 'cel-text cel-all', text: '通常ステージとEXステージ、合計 ' + pr.allStars + '／57 の★を達成！' }) : null
       ];

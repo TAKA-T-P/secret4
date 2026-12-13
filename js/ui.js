@@ -1029,6 +1029,8 @@
         h('p', { class: 'modal-text', text: 'すべての人間プレイヤーが脱落しました。' }),
         // タッグ戦：味方CPUが生存していれば、チームの勝敗はまだ決まっていない
         tag ? h('p', { class: 'modal-text spec-tag', text: '残りのCPUが対戦を続けています。' }) : null,
+        // Ver.2.0.1：味方が勝てばチームの勝利になることを案内する（人間の脱落だけで DEFEAT にはしない）
+        tag ? h('p', { class: 'modal-text spec-cheer' }, [h('b', { text: 'まだ勝負は終わっていない！' }), h('br'), '味方の探偵を応援しよう！']) : null,
         h('p', { class: 'modal-text spec-q', text: tag ? 'チームの勝敗が決まるまでどうしますか？' : '残りのCPU同士の対戦をどうしますか？' }),
         h('div', { class: 'menu-list' }, [
           btn('btn-gold', '最後まで観戦する', 'watch'),

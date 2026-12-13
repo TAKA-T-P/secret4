@@ -160,6 +160,7 @@ async function snapshot(page) {
       values: g.players.map((p) => p.hand.map((c) => c.value)),
       centerData: g.center.map((s) => ({ owner: s.ownerId, suit: s.suit, col: s.column, team: s.teamId })),
       squareCards: document.querySelectorAll('.slot .card.square').length,
+      sizeNotice: (document.querySelector('.size-notice') || {}).textContent || null,
       cls: document.getElementById('battle').className
     };
   });
@@ -170,6 +171,11 @@ function layoutChecks(r, cfg, label) {
   const overlap = (a, b) => a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1;
   const inside = (c, a) => c.l >= a.l - 1 && c.r <= a.r + 1 && c.t >= a.t - 1 && c.b <= a.b + 1;
   check(r.areas.length === cfg.n, label + 'area count');
+  // Ver.2.0.1：小さい画面の案内（表示されている間だけ文言を確認。縦画面のときだけ横向きの案内を付ける）
+  if (r.sizeNotice != null) {
+    const want = '3～4人対戦では、タブレットでのプレイをおすすめします。' + (r.doc.h > r.doc.w ? '端末を横向きにすると、操作しやすくなる場合があります。' : '');
+    check(r.sizeNotice === want, label + 'small-screen notice text: ' + r.sizeNotice);
+  }
   // Ver.2.0.0：3～4人の対人戦は場札を各エリアの中に置く（旧 lay-wide/lay-tall はエリアごとの al-wide/al-tall に）
   check(/\bfield-in-areas\b/.test(r.cls) && !/\bsolo\b/.test(r.cls), label + 'battle.field-in-areas layout: ' + r.cls);
   check(!/\blay-(wide|tall)\b/.test(r.cls), label + 'no old lay-wide/lay-tall class on #battle');

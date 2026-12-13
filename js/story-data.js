@@ -235,21 +235,25 @@
       pages: [
         N('シークレットマスターとなった君のもとに、一通の招待状が届いた。\n差出人は、ファントム。'),
         N('「名探偵となった君へ。」\n「推理の世界に、終わりはない。」', { letter: true }),
-        N('「さらなる高みを目指す覚悟があるなら、究極の推理戦に挑むがいい。」', { letter: true }),
+        N('「これまで君は、自分の推理力と仲間の力を合わせ、数々の試練を乗り越えてきた。」\n「だが、最後の試練では、君自身の力が試される。」', { letter: true }),
+        N('「2人の最強探偵を相手に、究極の推理戦を制することができるかな？」', { letter: true }),
         N('君の物語は、まだ終わらない。'),
-        { kind: 'special', id: 'ex-unlock', celebration: 'ex-unlock', title: 'EX STAGE UNLOCKED！', sub: '最強探偵決定戦', lines: ['最強の探偵とタッグを組み、2人の最強探偵に挑め！'], icon: '🐉' }
+        { kind: 'special', id: 'ex-unlock', celebration: 'ex-unlock', title: 'EX STAGE UNLOCKED！', sub: '最強探偵決定戦', lines: ['Lv.MAX ×2人との究極の3人対戦！'], icon: '🐉' }
       ]
     },
 
     /* ---------- EXクリア ---------- */
     exclear: {
-      title: '究極の推理戦',
+      title: '究極の推理力',
       label: 'STAGE EX',
-      chapterLabel: 'EX STAGE　最強探偵決定戦',
+      chapterLabel: 'EXTRA ENDING ― 究極の推理力',
       background: 'story_chapter6.png',
       bgm: 'exclear',
       pages: [
-        S('phantom', 'もはや、君に教えることは何もない。'),
+        N('2人の最強探偵を相手に、君はついに勝利をつかんだ。'),
+        N('ファントムは静かに微笑んだ。'),
+        S('phantom', '見事だ。君は自分自身の力で、最後の試練を乗り越えた。'),
+        S('phantom', '記憶、勇気、推理、知恵。\n4つの力を使いこなした君は、まさに真の名探偵だ。'),
         S('phantom', 'だが忘れるな。どんな名探偵も、考えることをやめた瞬間に成長は止まる。'),
         S('phantom', 'これからも、新たな謎に挑み続けるのだ。'),
         N('君は、究極の推理戦を制した。\nしかし、推理の世界に終わりはない。'),

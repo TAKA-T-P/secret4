@@ -349,5 +349,115 @@ test('保存：存在しないステージIDの記録はしない（未解放の
   eq(a.recordEnd('x2', 'nope', {}), null);
 });
 
+
+/* =================== Ver.2.0.1：2.0.0 の攻略記録の引き継ぎ（§5・§20-2・追加修正 §10） =================== */
+
+/** Ver.2.0.0 の形式の保存データ（missionRevision なし）：全18ステージ勝利、一部の★、EX（旧タッグ戦）の記録 */
+function v200Data() {
+  const stages = {};
+  for (let i = 1; i <= 18; i++) {
+    stages[i] = { attempts: 2, completedBattles: 2, wins: 1, losses: 1, missions: { win: true, defense: i % 2 === 0, special: i % 3 === 0 && i !== 8 },
+      bestRecords: { minTurnsOnWin: 6, maxRemainingOnWin: i === 9 ? 6 : 2, bestAccuracyOnWin: { hits: 3, attacks: 4 }, maxCombo: 2 }, firstClearedAt: 5000, lastPlayedAt: 6000 };
+  }
+  // STAGE 8：旧条件（3 COMBO）の特別ミッションは未達成。新条件（2 COMBO）を満たす自己ベストがあっても自動付与しない
+  stages[8].bestRecords.maxCombo = 2;
+  // EX：旧条件（チーム6枚）の特別ミッションを達成済み。自己ベストはタッグ戦（チーム合計）
+  stages.EX = { attempts: 5, completedBattles: 5, wins: 2, losses: 3, missions: { win: true, defense: true, special: true },
+    bestRecords: { minTurnsOnWin: 9, maxRemainingOnWin: 7, bestAccuracyOnWin: { hits: 9, attacks: 10 }, maxCombo: 3 }, firstClearedAt: 7000, lastPlayedAt: 8000 };
+  return { schemaVersion: 2, ruleVersion: '2.0.0', prologueSeen: true, legacyNoticeSeen: true, stages: stages,
+    readStoryIds: ['prologue', 'stage01', 'stage09'], skippedStoryIds: ['stage02'], seenCelebrationIds: ['rank-2', 'ex-unlock'], attemptLog: [{ id: 'old1', stageId: 'EX', status: 'done' }] };
+}
+
+test('2.0.1 引き継ぎ：2.0.0 の記録を同じキーで読み込み、★・解放・ランク・アイテム・ストーリー・回数を維持する', function () {
+  const ls = fakeStorage();
+  const raw = JSON.stringify(v200Data());
+  ls.setItem(KEY, raw);
+  ls.setItem(S4.MissionStorage.LEGACY_KEY, '{"old":true}');
+  ls.setItem('secret4.settings.v1', '{"bgmVolume":0.3}');
+  const before = M.progress(S4.MissionStorage.sanitize(JSON.parse(raw)));
+  const a = newStore(ls);
+  a.load();
+  eq(KEY, 'secret4.mission.v2');
+  eq([a.state.schemaVersion, a.state.ruleVersion, a.state.missionRevision], [2, '2.0.0', '2.0.1']);
+  const pr = a.progress();
+  eq(pr.stars, before.stars, '★は減らない・増えない');
+  eq(pr.unlocked, before.unlocked);
+  eq(pr.rank, before.rank);
+  eq(pr.items, before.items);
+  ok(pr.unlocked.EX, 'EX の解放を維持');
+  eq(a.record('EX').missions, { win: true, defense: true, special: true }, 'EX の旧条件で獲得した★を維持');
+  eq(a.record(8).missions.special, false, '未獲得の★を自動付与しない（新条件を満たしそうな自己ベストがあっても）');
+  eq([a.record('EX').attempts, a.record('EX').wins, a.record('EX').losses, a.record(3).attempts], [5, 2, 3, 2], '回数は変化しない');
+  eq(a.state.readStoryIds, ['prologue', 'stage01', 'stage09']);
+  eq(a.state.skippedStoryIds, ['stage02']);
+  eq(a.state.seenCelebrationIds, ['rank-2', 'ex-unlock']);
+  eq(a.record(9).bestRecords.maxRemainingOnWin, 6, 'タッグ戦（9）の自己ベストは維持');
+  // 旧記録・通常設定は変更しない
+  eq(ls.getItem(S4.MissionStorage.LEGACY_KEY), '{"old":true}');
+  eq(ls.getItem('secret4.settings.v1'), '{"bgmVolume":0.3}');
+});
+
+test('2.0.1 引き継ぎ：EX の旧タッグ戦の自己ベストは legacyTagBest に分け、新しい3人個人戦の自己ベストに使わない', function () {
+  const ls = fakeStorage();
+  ls.setItem(KEY, JSON.stringify(v200Data()));
+  const a = newStore(ls);
+  a.load();
+  const ex = a.record('EX');
+  eq(ex.legacyTagBest, { minTurnsOnWin: 9, maxRemainingOnWin: 7, bestAccuracyOnWin: { hits: 9, attacks: 10 }, maxCombo: 3 }, '旧形式の記録として保持（チーム合計7枚もそのまま）');
+  eq(ex.bestRecords, { minTurnsOnWin: null, maxRemainingOnWin: null, bestAccuracyOnWin: null, maxCombo: 0 }, '新形式の自己ベストは空から');
+  eq(ex.firstClearedAt, 7000);
+  // 新しい EX（3人個人戦）で勝利 → 新しい自己ベストとして記録。旧形式の記録は変わらない
+  const out = play(a, 'EX', 0, 2, { attacks: 4, hits: 4, maxCombo: 4 }).out;
+  ok(out);
+  const ex2 = a.record('EX');
+  eq([ex2.bestRecords.maxRemainingOnWin, ex2.bestRecords.maxCombo, ex2.bestRecords.minTurnsOnWin], [2, 4, 9]);
+  eq(ex2.legacyTagBest.maxRemainingOnWin, 7);
+  eq(ex2.wins, 3);
+  // 保存・再読み込み後も分離が維持され、二重に移動しない
+  const b = newStore(ls);
+  b.load();
+  eq(b.record('EX').legacyTagBest.maxRemainingOnWin, 7);
+  eq(b.record('EX').bestRecords.maxRemainingOnWin, 2);
+});
+
+test('2.0.1 引き継ぎ：改定の案内は 2.0.0 の攻略記録があるときだけ一度表示する（新規プレイヤーには表示しない）', function () {
+  const ls = fakeStorage();
+  ls.setItem(KEY, JSON.stringify(v200Data()));
+  const a = newStore(ls);
+  a.load();
+  ok(a.needsUpdateNotice(), '2.0.0 の記録あり → 表示');
+  a.markUpdateNoticeSeen();
+  ok(!a.needsUpdateNotice());
+  const b = newStore(ls);
+  b.load();
+  ok(!b.needsUpdateNotice(), '再読み込み後も表示しない');
+  // 新規プレイヤー（記録なし）
+  const c = newStore(fakeStorage());
+  c.load();
+  ok(!c.needsUpdateNotice(), '新規プレイヤーには表示しない');
+  play(c, 1, 0, 2, {});
+  const d = newStore(c.storage());
+  d.load();
+  ok(!d.needsUpdateNotice(), '2.0.1 で始めた記録には表示しない');
+  // 2.0.0 の保存データでも挑戦記録がなければ（プロローグだけ見た等）表示しない
+  const ls2 = fakeStorage();
+  ls2.setItem(KEY, JSON.stringify({ schemaVersion: 2, ruleVersion: '2.0.0', prologueSeen: true, stages: {} }));
+  const e = newStore(ls2);
+  e.load();
+  ok(!e.needsUpdateNotice());
+});
+
+test('2.0.1 引き継ぎ：リセット後は改定の案内を表示しない。最大★数は通常54＋EX3のまま', function () {
+  const ls = fakeStorage();
+  ls.setItem(KEY, JSON.stringify(v200Data()));
+  const a = newStore(ls);
+  a.load();
+  a.reset();
+  ok(!a.needsUpdateNotice());
+  eq(a.state.missionRevision, '2.0.1');
+  eq(S4.MISSION_STAGES.filter(function (s) { return s.id !== S4.MISSION_EX_ID; }).length * 3, 54);
+  eq(S4.MISSION_STAGES.length * 3 - 54, 3);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

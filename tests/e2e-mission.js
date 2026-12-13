@@ -17,7 +17,8 @@
  *   - 画面サイズ変更、BGMの指定（画面ごと）、コンソールエラーがないこと
  * Ver.2.0.0：
  *   - 攻略記録は secret4.mission.v2。旧記録（secret4.mission.v1）があれば一度だけ案内し、旧記録は変更しない
- *   - 4人ステージ（9・15・18・EX）はタッグ戦：詳細のチーム構成、座席（1P YOU・3P 味方）、ミッション確認のチーム統計、
+ *   - Ver.2.0.1：2.0.0 の記録には改定の案内を一度だけ表示（★・記録はそのまま）。STAGE 8・14・EX の詳細（EXは3人個人戦）
+ *   - 4人ステージ（9・15・18）はタッグ戦：詳細のチーム構成、座席（1P YOU・3P 味方）、ミッション確認のチーム統計、
  *     人間が脱落しても味方が生存中は記録しない（その途中で終了したら中断扱い）
  * 正解の数字は window.S4.App.game から取得する（人間側の操作を決めるためだけのテスト専用の参照）。
  */
@@ -71,6 +72,8 @@ function stateWith(cleared, opts) {
   });
   return {
     schemaVersion: 2, ruleVersion: '2.0.0', prologueSeen: true, legacyNoticeSeen: true, stages,
+    // Ver.2.0.1 の記録には missionRevision がある。v200: true で Ver.2.0.0 の記録（改定の案内の対象）を作る
+    missionRevision: opts.v200 ? undefined : '2.0.1',
     readStoryIds: opts.read || [], skippedStoryIds: [], seenCelebrationIds: opts.seen || [], attemptLog: []
   };
 }
@@ -139,10 +142,10 @@ async function startStage(page, id, label, shot) {
     // 指示書 §40：BLACK TEAM ♠ YOU ／ ♣ 味方 VS RED TEAM ♥ ／ ♦
     check(md.teams.join() === 'black=0♠/2♣,red=1♥/3♦', label + 'detail team lineup ' + md.teams.join());
     check(/BLACK TEAM/.test(md.text) && /RED TEAM/.test(md.text) && /VS/.test(md.text) && /YOU/.test(md.text), label + 'detail team labels');
-    check(md.missions[0] === 'チームで勝利する' && /チームの手札を4枚以上/.test(md.missions[1]), label + 'detail team missions ' + md.missions.join('|'));
+    check(md.missions[0] === 'チームで勝利する' && /チームの手札を3枚以上/.test(md.missions[1]), label + 'detail team missions ' + md.missions.join('|'));
     check(/場札 20枚/.test(md.text) && !/中央カード/.test(md.text), label + 'detail rule uses 場札');
     check(await within(page, '.md-teams'), label + 'team lineup within viewport');
-    if (shot) await page.screenshot({ path: path.join(outDir, `${engineName}-${shot}-detail-tag.png`), fullPage: true });
+    if (shot) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(outDir, `${engineName}-${shot}-detail-tag.png`), fullPage: true }); }
   } else {
     check(md.teams.length === 0 && !/中央カード/.test(md.text), label + 'detail (individual) no team lineup');
   }
@@ -496,16 +499,28 @@ async function runViewport(browser, vp) {
   /* ---- テストデータ：全18ステージクリア → 演出・EX解放・事件ファイル ---- */
   const all = [];
   for (let i = 1; i <= 18; i++) all.push(i);
-  await page.evaluate((a) => { localStorage.setItem(a.k, JSON.stringify(a.s)); }, { k: KEY, s: stateWith(all, { read: ['prologue'] }) });
+  await page.evaluate((a) => { localStorage.setItem(a.k, JSON.stringify(a.s)); }, { k: KEY, s: stateWith(all, { read: ['prologue'], v200: true }) });
   await page.reload();
   await page.evaluate(fast);
   await page.locator('.title-btn[data-menu="mission"]').click();
+  // Ver.2.0.0 の記録：ミッション改定の案内を一度だけ表示（★・記録は変えない）
+  const starsBefore = await G(page, (k) => Object.values(JSON.parse(localStorage.getItem(k)).stages).map((s) => [s.missions.win, s.missions.defense, s.missions.special].filter(Boolean).length).reduce((a, b) => a + b, 0), KEY);
+  await page.waitForSelector('#modal:not([hidden]) .mission-update-box', { timeout: 5000 }).then(() => check(true, ''), () => check(false, L + 'update notice shown'));
+  const upd = await G(page, () => (document.querySelector('.mission-update-box') || {}).textContent || '');
+  check(/ミッションが遊びやすくなりました！/.test(upd) && /一部のステージのミッションを調整しました。/.test(upd) && /獲得した★や攻略記録は、そのまま引き継がれます。/.test(upd) && /新しいミッションにも挑戦してみよう！/.test(upd), L + 'update notice text');
+  check(await within(page, '#modal [data-action="update-ok"]'), L + 'update notice OK visible');
+  if (vp.shots) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-update-notice.png`) }); }
+  await page.locator('#modal [data-action="update-ok"]').click();
   await waitScreen(page, 'mission');
+  const starsAfter = await G(page, () => Object.values(S4.MissionStore.state.stages).map((s) => [s.missions.win, s.missions.defense, s.missions.special].filter(Boolean).length).reduce((a, b) => a + b, 0));
+  check(starsBefore === 54 && starsAfter === 54, L + 'stars kept through update notice ' + starsBefore + '/' + starsAfter);
+  check(await G(page, () => !S4.MissionStore.needsUpdateNotice()), L + 'update notice marked seen');
   const cels = [];
   for (let i = 0; i < 6; i++) {
     const c = await page.waitForSelector('#modal:not([hidden]) .celebration-box', { timeout: 4000 }).then(() => G(page, () => document.querySelector('.celebration-box').className), () => null);
     if (!c) break;
     cels.push(c.replace(/.*cel-([a-z-]+).*/, '$1'));
+    if (/cel-ex-unlock/.test(c)) check(/Lv\.MAX ×2人との究極の3人対戦！/.test(await G(page, () => document.querySelector('.celebration-box').textContent)), L + 'EX unlock text (3p)');
     if (vp.shots && i === 0) await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-rankup.png`) });
     if (vp.shots && /legend/.test(c)) await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-legend.png`) });
     // 枠の中をスクロールすればOKボタンに届く（枠自体は画面内）
@@ -527,7 +542,31 @@ async function runViewport(browser, vp) {
   await waitScreen(page, 'mission');
   await page.waitForTimeout(600);
   check(await page.locator('#modal:not([hidden]) .celebration-box').count() === 0, L + 'celebrations not repeated');
+  check(await page.locator('#modal:not([hidden]) .mission-update-box').count() === 0, L + 'update notice not repeated');
   if (vp.shots) await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-select-complete.png`), fullPage: true });
+
+  // Ver.2.0.1：STAGE 8・14・EX の詳細（新しい条件・EX は3人個人戦）
+  for (const id of ['8', '14', 'EX']) {
+    await page.locator('.ms-stage[data-stage="' + id + '"]').click();
+    await waitScreen(page, 'mission-detail');
+    const d = await G(page, () => ({
+      text: document.getElementById('mission-detail-inner').textContent,
+      missions: Array.from(document.querySelectorAll('.md-mission .md-mtext span')).map((e) => e.textContent),
+      opps: Array.from(document.querySelectorAll('.md-opp .md-opp-text b')).map((e) => e.textContent),
+      teams: document.querySelectorAll('.md-team').length
+    }));
+    if (id === '8') check(d.missions[2] === '2 COMBO以上を達成して勝利する', L + 'stage8 special ' + d.missions[2]);
+    if (id === '14') check(d.missions[2] === '攻撃を3回以上行い、成功率75％以上で勝利する', L + 'stage14 special ' + d.missions[2]);
+    if (id === 'EX') {
+      check(d.teams === 0 && d.opps.join('/') === '♥ ファントム①/♦ ファントム②', L + 'EX lineup (3p individual) ' + d.opps.join('/'));
+      check(/3人対戦/.test(d.text) && /基本ルール/.test(d.text) && /Lv\.MAX/.test(d.text) && /2人の最強探偵を相手に、究極の推理バトルに挑め！/.test(d.text), L + 'EX detail text');
+      check(d.missions.join('|') === '勝利する|手札を2枚以上残して勝利する|4 COMBO以上を達成して勝利する', L + 'EX missions ' + d.missions.join('|'));
+    }
+    check(await page.locator('.md-start').isVisible(), L + 'detail ' + id + ' start visible');
+    if (vp.shots) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-detail-stage${id}.png`), fullPage: true }); }
+    await page.locator('#screen-mission-detail .back-btn').click();
+    await waitScreen(page, 'mission');
+  }
 
   // 事件ファイル
   await page.locator('.ms-file-btn').first().click();

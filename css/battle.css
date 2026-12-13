@@ -503,7 +503,8 @@
   box-shadow: 0 0 0 1px rgba(242, 201, 76, 0.45), 0 0 16px rgba(242, 201, 76, 0.3);
 }
 .field-row.is-dim-row .fr-label { opacity: 0.45; }
-.slot.is-dim .card { filter: brightness(0.45) saturate(0.5); }
+/* めくれない場札は減光するが、裏面のマーク（所属）は読める明るさを残す */
+.slot.is-dim .card { filter: brightness(0.58) saturate(0.6); }
 .slot.is-dim { cursor: not-allowed; }
 /* めくれない場札をタップしたときの短い案内 */
 .field-hint {
@@ -1090,6 +1091,7 @@
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 .tb-team .tb-name { font-family: var(--font-display); letter-spacing: 0.06em; }
+@media (max-width: 520px) { .tb-team .tb-word { display: none; } }
 .tb-team.team-black .tb-name { color: #b9c8ff; }
 .tb-team.team-red .tb-name { color: #ffb3c0; }
 .tb-team .tb-suits { letter-spacing: 0.1em; }

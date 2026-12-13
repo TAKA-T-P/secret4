@@ -4,7 +4,9 @@
  *   章・ステージ（通常18＋EX）・特別ミッション・アイテム（手がかり）・探偵ランク
  *
  * ステージのCPUレベル・人数・ルール・先攻は固定。
- * Ver.2.0.0：4人ステージ（9・15・18・EX）は2対2のタッグ戦。人間は1P・♠（BLACK TEAM）で固定し、
+ * Ver.2.0.1：STAGE 8 の特別ミッションを 2 COMBO 以上、STAGE 14 を成功率75％以上に緩和。タッグ戦の防御ミッションを
+ * チームの手札3枚以上に統一。EXステージを3人個人戦（YOU 対 Lv.MAX×2、自分の 4 COMBO 以上）に変更。
+ * Ver.2.0.0：4人ステージ（9・15・18）は2対2のタッグ戦。人間は1P・♠（BLACK TEAM）で固定し、
  * 味方CPUは3P・♣、敵CPUは2P・♥と4P・♦に置く。座席（プレイヤー番号・チーム・役割・CPUレベル）は
  * seats で明示的に管理し、cpuLevels（2P以降のプレイヤー番号順）は seats から作る。対戦そのものは既存のCPU対戦
  * （S4.Game・S4.buildLineup・CPUの思考）をそのまま使い、CPUの強さは変更しない。
@@ -80,25 +82,34 @@
     st(5, 2, '記憶の勝負', 'basic', ['2'], { type: 'accuracy', target: 60 }, 'めくったカード、ちゃんと覚えてる？'),
     st(6, 2, '三つ巴の推理戦', 'basic', ['1', '2'], { type: 'hits', target: 4 }, '3人の勝負、だれが勝つかな？', { rewardItemId: 'clue_heart' }),
     st(7, 3, '知恵比べ', 'beginner', ['3'], { type: 'accuracy', target: 75 }, 'さて、君の推理力を見せてもらおうか。'),
-    st(8, 3, 'ベテランの実力', 'basic', ['3'], { type: 'maxCombo', target: 3 }, '面白い勝負になりそうだ。'),
+    st(8, 3, 'ベテランの実力', 'basic', ['3'], { type: 'maxCombo', target: 2 }, '面白い勝負になりそうだ。'),
     tagSt(9, 3, '探偵たちの集い', '1', ['2', '3'], { type: 'teamHits', target: 5 }, 'ぼくもいっしょに戦うよ！ 2人で力を合わせよう！', { rewardItemId: 'clue_club' }),
     st(10, 4, '鋭い観察眼', 'beginner', ['4'], { type: 'pairs', target: 1 }, 'わずかな手がかりも見逃すな。'),
     st(11, 4, '冷静なる判断', 'basic', ['4'], { type: 'accuracy', target: 75 }, '焦りは推理を曇らせる。冷静にいこう。'),
     st(12, 4, '敏腕探偵バトル', 'basic', ['3', '4'], { type: 'knockouts', target: 1 }, '油断はしない。全力で来い。', { rewardItemId: 'clue_diamond' }),
     st(13, 5, '完全記憶への挑戦', 'beginner', ['5'], { type: 'maxCombo', target: 3 }, '一度見たものは、忘れないよ。'),
-    st(14, 5, '名探偵との対決', 'basic', ['5'], { type: 'accuracy', target: 80 }, '君の推理、楽しみにしていたよ。'),
+    st(14, 5, '名探偵との対決', 'basic', ['5'], { type: 'accuracy', target: 75 }, '君の推理、楽しみにしていたよ。'),
     tagSt(15, 5, '強者たちの推理戦', '3', ['4', '5'], { type: 'teamKnockouts', target: 2 }, '今回は君の味方だ。2人の推理で強者たちを打ち破ろう。', { rewardItemId: 'secret_key' }),
     st(16, 6, '最強のライバル', 'beginner', ['MAX'], { type: 'accuracy', target: 80 }, 'ようこそ。君の力を確かめさせてもらおう。'),
     st(17, 6, '究極の一騎打ち', 'basic', ['MAX'], { type: 'maxCombo', target: 3 }, '手加減はしない。これが最後の一騎打ちだ。'),
     tagSt(18, 6, 'シークレットマスター', '5', ['MAX', 'MAX'], { type: 'teamMaxCombo', target: 3 }, '最後の推理バトルだね。一緒に真実へたどり着こう。', { rewardItemId: 'case_solved' }),
-    tagSt(EX_ID, 'EX', '最強探偵決定戦', 'MAX', ['MAX', 'MAX'], { type: 'teamRemainingCards', target: 6 }, '最強の探偵とタッグを組み、2人の最強探偵に挑め！', { rewardItemId: 'extra_trophy' })
+    // EX（Ver.2.0.1）：3人個人戦。1P ♠ YOU、2P ♥ ファントム Lv.MAX、3P ♦ ファントム Lv.MAX（CPUどうしも攻撃し合う）
+    st(EX_ID, 'EX', '最強探偵決定戦', 'basic', ['MAX', 'MAX'], { type: 'maxCombo', target: 4 }, '2人の最強探偵を相手に、究極の推理バトルに挑め！', { rewardItemId: 'extra_trophy' })
   ];
   S4.MISSION_EX_ID = EX_ID;
 
-  /** 共通ミッション（全ステージ同じ）。防御ミッションの残り枚数 */
-  S4.MISSION_DEFENSE_MIN = 2;
-  /** タッグ戦の防御ミッション：勝敗確定時のチームの裏向きカード合計 */
-  S4.MISSION_TEAM_DEFENSE_MIN = 4;
+  /**
+   * 共通の防御ミッションに必要な残り枚数（勝敗確定時の裏向きカード）。表示・判定・検証ツールはすべてこの値を使う。
+   *   individual：個人戦（自分の手札）／tag：タッグ戦（チームの合計。Ver.2.0.1 で4枚から3枚に変更）
+   */
+  S4.MISSION_DEFENSE_TARGETS = { individual: 2, tag: 3 };
+  S4.MISSION_DEFENSE_MIN = S4.MISSION_DEFENSE_TARGETS.individual;
+  S4.MISSION_TEAM_DEFENSE_MIN = S4.MISSION_DEFENSE_TARGETS.tag;
+  /**
+   * ミッション条件の改定番号（攻略記録の ruleVersion とは別。アップデート案内の表示判定に使う）。
+   * 2.0.1：STAGE 8・14・EX とタッグ戦の防御ミッションを変更。
+   */
+  S4.MISSION_REVISION = '2.0.1';
   /** 攻撃成功率ミッションに必要な最低攻撃回数 */
   S4.MISSION_ACCURACY_MIN_ATTACKS = 3;
 
@@ -113,7 +124,7 @@
     { id: 'clue_diamond', name: 'ダイヤの紙切れ', icon: '♦', suit: 'diamond', color: 'gold', clue: true, text: '進むべきか、退くべきかを見極めよ。', stageId: 12 },
     { id: 'secret_key', name: '秘密の部屋への鍵', icon: '🔑', clue: false, text: '真実への扉を開く鍵。', stageId: 15 },
     { id: 'case_solved', name: '事件解決の証', icon: '👑', clue: false, text: '4つの秘密を解き明かした名探偵の証。', stageId: 18 },
-    { id: 'extra_trophy', name: '究極の推理戦の証', icon: '🏆', clue: false, text: '最強の探偵たちとの戦いを制した証。', stageId: EX_ID }
+    { id: 'extra_trophy', name: '究極の推理戦の証', icon: '🏆', clue: false, text: '2人の最強探偵との推理戦を制した証。', stageId: EX_ID }
   ];
 
   /** 探偵ランク（ミッションモード内のランク。章の勝利クリアで昇格、全54★でレジェンドマスター） */

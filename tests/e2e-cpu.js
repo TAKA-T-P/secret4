@@ -310,7 +310,7 @@ function layoutChecks(r, cfg, label) {
       // チームバー：敵チームが先（上・左）、自分のチームに is-mine
       const tb = r.teamBar.map((t) => t.team + ':' + t.mine).join();
       check(tb === 'red:false,black:true', label + 'team bar (enemy first, own team marked) ' + tb);
-      check(r.teamBar.every((t) => /^残り\d+\/8$/.test(t.rest) && /^生存[012]人$/.test(t.alive)), label + 'team bar remaining/alive ' + JSON.stringify(r.teamBar));
+      check(r.teamBar.every((t) => /^残り\d+ \/ 8$/.test(t.rest) && /^生存[012]人$/.test(t.alive)), label + 'team bar remaining/alive ' + JSON.stringify(r.teamBar));
       // エリア：敵チームは中央より上、自分と味方は中央より下
       check(r.areas.every((a) => (TEAM_OF[a.p] === 'red' ? a.b <= r.center.t + 1 : a.t >= r.center.b - 1)), label + 'enemy areas above centre, own team below');
     } else {
@@ -480,6 +480,8 @@ async function playGame(page, cfg, label, vp, opts) {
       const sp = await G(page, () => ({
         tag: (document.querySelector('.spectate-box .spec-tag') || {}).textContent || null,
         q: (document.querySelector('.spectate-box .spec-q') || {}).textContent,
+        cheer: (document.querySelector('.spectate-box .spec-cheer') || {}).textContent || null,
+        boxText: (document.querySelector('.spectate-box') || {}).textContent || '',
         choices: Array.from(document.querySelectorAll('.spectate-box [data-choice]')).map((b) => b.dataset.choice).join(),
         docks: S4.App.game.players.filter((p) => p.type === 'human').map((p) => ({
           id: p.id, out: p.eliminated,
@@ -491,11 +493,13 @@ async function playGame(page, cfg, label, vp, opts) {
       check(sp.docks.every((d) => d.out), label + 'spectate only after all humans are out');
       if (isTag(cfg)) {
         check(sp.tag === '残りのCPUが対戦を続けています。' && sp.q === 'チームの勝敗が決まるまでどうしますか？', label + 'tag spectate message: ' + sp.tag + ' / ' + sp.q);
+        // Ver.2.0.1：人間の脱落だけでは DEFEAT にせず、味方の応援を案内する
+        check(sp.cheer === 'まだ勝負は終わっていない！味方の探偵を応援しよう！' && !/DEFEAT/.test(sp.boxText), label + 'tag spectate cheer text: ' + sp.cheer);
         const sup = sp.docks.filter((d) => d.mate);
         check(sup.length >= 1 && sup.every((d) => d.text.indexOf('SUPPORT MODE') >= 0 && d.text.indexOf('参謀として味方をサポートしよう！') >= 0), label + 'SUPPORT MODE for eliminated human with living teammate ' + JSON.stringify(sp.docks));
         specInfo.support = true;
       } else {
-        check(sp.tag === null && sp.q === '残りのCPU同士の対戦をどうしますか？', label + 'free spectate message: ' + sp.q);
+        check(sp.tag === null && sp.q === '残りのCPU同士の対戦をどうしますか？' && sp.cheer === null, label + 'free spectate message: ' + sp.q);
       }
       if (vp.shots) await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-${cfg.key}-spectate.png`) });
       specResult = opts.onSpectate || 'skip';
