@@ -17,13 +17,15 @@ const outDir = process.argv[3] || path.join(__dirname, 'screenshots');
 fs.mkdirSync(outDir, { recursive: true });
 const URL = 'file:///' + path.resolve(__dirname, '..', 'index.html').replace(/\\/g, '/');
 
-const VIEWPORTS = [
+const ONLY = process.env.E2E_ONLY ? process.env.E2E_ONLY.split(',') : null; // 確認用：対象の画面サイズを絞る
+const VIEWPORTS_ALL = [
   { name: 'ipad-portrait', width: 820, height: 1180, touch: true },
   { name: 'ipad-landscape', width: 1180, height: 820, touch: true },
   { name: 'phone-portrait', width: 390, height: 844, touch: true },
   { name: 'phone-landscape', width: 844, height: 390, touch: true },
   { name: 'pc', width: 1440, height: 900, touch: false }
 ];
+const VIEWPORTS = ONLY ? VIEWPORTS_ALL.filter((v) => ONLY.indexOf(v.name) >= 0) : VIEWPORTS_ALL;
 
 let failures = 0;
 let checks = 0;
@@ -75,7 +77,7 @@ async function chooseHand(page, values, vp, tag) {
   await page.locator('.hs-card').nth(values[0] - 1).click();
   await page.locator('.hs-card').nth(values[3] - 1).click();
   // 5枚目は選べない
-  const other = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((n) => values.indexOf(n) < 0);
+  const other = [1, 2, 3, 4, 5, 6, 7, 8].find((n) => values.indexOf(n) < 0);
   await page.locator('.hs-card').nth(other - 1).click();
   check((await page.locator('.hs-count').textContent()) === '4/4枚', 'cannot select 5th');
   const prev = await page.locator('.hs-preview .big').allTextContents();
@@ -91,7 +93,7 @@ async function chooseHand(page, values, vp, tag) {
   check((await page.locator('#hand-inner .hs-card').count()) === 0, 'hand cleared after confirm');
 }
 
-/** 中央カードを2枚めくる。pair=true ならペアを狙う */
+/** 場札を2枚めくる（Ver.2.0.0：2枚目は反対側の列から）。pair=true ならペアを狙う */
 async function memory(page, pair) {
   await waitUnlocked(page);
   if ((await phase(page)) !== 'memory_first') return false;
@@ -99,14 +101,36 @@ async function memory(page, pair) {
     const c = S4.App.game.center;
     for (let i = 0; i < c.length; i++)
       for (let j = i + 1; j < c.length; j++)
-        if (c[i].card && c[j].card && (c[i].card.value === c[j].card.value) === wantPair) return [i, j];
+        if (c[i].card && c[j].card && c[i].ownerId !== c[j].ownerId && (c[i].card.value === c[j].card.value) === wantPair) return [i, j];
     return null;
   }, pair);
   if (!slots) return false;
+  // 1枚目を選ぶ前：めくれる場札は減光しない
+  check(await page.evaluate((i) => !document.querySelector(`.slot[data-slot="${i}"]`).classList.contains('is-dim'), slots[0]), 'legal 1st slot not dimmed');
   await clickSel(page, `.slot[data-slot="${slots[0]}"]`);
   check((await phase(page)) === 'memory_second', 'after 1st flip -> memory_second');
   await page.locator(`.slot[data-slot="${slots[0]}"]`).click({ force: true }); // 同じカードは無効
   check((await phase(page)) === 'memory_second', 'same card twice ignored');
+  // 同じ列の場札は選べない（状態は変わらず、短い案内が出る）。反対側の列は枠線で強調
+  const same = await page.evaluate((s) => {
+    const c = S4.App.game.center;
+    return c.findIndex((x, i) => x.card && !x.faceUp && i !== s && x.ownerId === c[s].ownerId);
+  }, slots[0]);
+  if (same >= 0) {
+    check(await page.evaluate((i) => document.querySelector(`.slot[data-slot="${i}"]`).classList.contains('is-dim'), same), 'same-row slot dimmed');
+    await page.locator(`.slot[data-slot="${same}"]`).click({ force: true });
+    check((await phase(page)) === 'memory_second', 'same row ignored');
+    check(await page.evaluate(() => S4.App.game.center.filter((x) => x.faceUp).length === 1), 'same row: nothing flipped');
+    check((await page.locator('.field-hint').count()) === 1, 'hint shown for same row');
+    check((await page.locator('.field-hint').textContent()) === '同じ列の場札は選べません。', 'hint text');
+  }
+  check(await page.evaluate((s) => {
+    const c = S4.App.game.center;
+    const row = document.querySelector(`.field-row[data-owner="${c[s[1]].ownerId}"]`);
+    const own = document.querySelector(`.field-row[data-owner="${c[s[0]].ownerId}"]`);
+    return row.classList.contains('is-legal-row') && !own.classList.contains('is-legal-row');
+  }, slots), 'opposite row highlighted');
+  check((await page.locator('.pa.is-active .pa-dock .guide').first().textContent()) === '反対側の列から1枚選んでください。', '2nd flip guide');
   await clickSel(page, `.slot[data-slot="${slots[1]}"]`);
   // 3枚目（連打）は無効
   const third = await page.evaluate((s) => S4.App.game.center.findIndex((x, i) => x.card && i !== s[0] && i !== s[1]), slots);
@@ -148,8 +172,10 @@ async function layoutChecks(page, vp) {
   const r = await page.evaluate(() => {
     const rect = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
     const areas = Array.from(document.querySelectorAll('.pa')).map(rect);
-    const center = rect(document.querySelector('.center-grid'));
-    const slots = Array.from(document.querySelectorAll('.slot')).map(rect);
+    const center = rect(document.querySelector('.field-grid'));
+    const slots = Array.from(document.querySelectorAll('.slot')).map((el) => Object.assign(rect(el), { slot: +el.dataset.slot, owner: +el.dataset.owner, col: +el.dataset.column }));
+    const rows = Array.from(document.querySelectorAll('.field-row')).map((el) => Object.assign(rect(el), { owner: +el.dataset.owner, suit: el.querySelector('.fr-suit').textContent }));
+    const backs = Array.from(document.querySelectorAll('.slot .card-back')).map((el) => ({ suit: el.dataset.suit, marks: el.querySelectorAll('.back-suit').length }));
     const cards = Array.from(document.querySelectorAll('.hand-card')).map((el) => Object.assign(rect(el), { p: +el.dataset.player, c: +el.dataset.card }));
     const orient = getComputedStyle(document.querySelector('.slot .card-orient')).transform;
     const p2inner = getComputedStyle(document.querySelector('.pa[data-player="1"] .pa-inner')).transform;
@@ -157,8 +183,19 @@ async function layoutChecks(page, vp) {
     const doc = { w: window.innerWidth, h: window.innerHeight };
     const mode = document.getElementById('battle').className;
     const cw = getComputedStyle(document.getElementById('battle')).getPropertyValue('--cw');
-    return { areas, center, slots, cards, orient, p2inner, p1inner, doc, mode, cw };
+    return { areas, center, slots, rows, backs, cards, orient, p2inner, p1inner, doc, mode, cw };
   });
+  // 場札：マークごとの2列（上が2Pの♥、下が1Pの♠）。列内の順番は列番号どおり。裏面に所属マーク
+  check(r.rows.length === 2 && r.rows[0].owner === 1 && r.rows[1].owner === 0 && r.rows[0].b <= r.rows[1].t, 'field rows: 2P top, 1P bottom');
+  check(r.rows[0].suit === '♥' && r.rows[1].suit === '♠', 'row labels show suits');
+  const perRow = await page.evaluate(() => S4.App.game.rule.fieldCardsPerPlayer);
+  [0, 1].forEach((o) => {
+    const s = r.slots.filter((x) => x.owner === o).sort((a, b) => a.l - b.l);
+    check(s.length === perRow, 'row ' + o + ' has ' + perRow + ' cards');
+    check(s.every((x, i) => x.col === i), 'row ' + o + ' in column order');
+    check(s.every((x) => Math.abs(x.t - s[0].t) < 1), 'row ' + o + ' is one line');
+  });
+  check(r.backs.every((b) => (b.suit === 'spade' || b.suit === 'heart') && b.marks === 2), 'field backs show owner suit (both directions)');
   const within = (a) => a.l >= -1 && a.t >= -1 && a.r <= r.doc.w + 1 && a.b <= r.doc.h + 1;
   check(r.areas.every(within), 'player areas within viewport');
   check(r.slots.every(within), 'center slots within viewport');
@@ -211,7 +248,7 @@ async function run() {
     await page.locator('.title-btn[data-menu="howto"]').click();
     await page.waitForSelector('#screen-howto.is-active');
     const howtoTotal = await page.evaluate(() => S4.HOWTO_SLIDES.length);
-    check(howtoTotal === 24, 'howto has 24 slides (10 + 5 for 3-4 players + 5 for CPU + 4 for mission mode)');
+    check(howtoTotal === 28, 'howto has 28 slides (Ver.2.0.0 structure)');
     check((await page.locator('#howto-page').textContent()) === '1 / ' + howtoTotal, 'howto page 1/N');
     for (let i = 0; i < 4; i++) await page.locator('#howto-next').click();
     check((await page.locator('#howto-page').textContent()) === '5 / ' + howtoTotal, 'howto next');
@@ -366,12 +403,12 @@ async function run() {
     await page.locator('#setup-first .seg-btn').nth(2).click();
     await page.locator('#setup-start').click();
     await page.evaluate(fast);
-    await chooseHand(page, [1, 3, 5, 9], vp, '16-hand-beginner');
+    await chooseHand(page, [1, 3, 5, 7], vp, '16-hand-beginner');
     await chooseHand(page, [2, 4, 6, 8], vp, null);
     await waitUnlocked(page);
-    check(await page.evaluate(() => S4.App.game.center.length === 10 && S4.App.game.rule.maxNumber === 9), 'beginner 10 center / 1-9');
+    check(await page.evaluate(() => S4.App.game.center.length === 8 && S4.App.game.rule.maxNumber === 8), 'beginner 8 field cards / 1-8');
     check(await page.evaluate(() => S4.App.game.currentPlayerIndex === 1), '2P first');
-    check((await page.locator('.pa[data-player="1"] .num-btn').count()) === 9, 'beginner number buttons 1-9');
+    check((await page.locator('.pa[data-player="1"] .num-btn').count()) === 8, 'beginner number buttons 1-8');
     await layoutChecks(page, vp);
     // 2P は毎ターン攻撃ミス→自分のカードを公開。1P はペアが取れればガード付きでミス、取れなければ1枚当てて終了。
     let lossByPenalty = false;

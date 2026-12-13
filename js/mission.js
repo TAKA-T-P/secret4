@@ -7,8 +7,10 @@
  *   - 特別演出（ランク昇格・EX解放・完全制覇など）の成立条件
  *
  * 判定には勝敗確定時のスナップショット（game.result）だけを使う。ゲームエンジンの状態は変更しない。
- * 対戦中の途中経過（liveStatus）は、人間プレイヤー本人の統計と公開済みの手札の状態だけを使う
- * （CPUの手札・中央カードの内容は参照しない）。
+ * 対戦中の途中経過（liveStatus）は、人間プレイヤー本人（タッグ戦は自チーム）の統計と公開済みの手札の状態だけを使う
+ * （CPUの手札・場札の内容は参照しない）。
+ * タッグ戦（Ver.2.0.0）：勝敗は自チームの勝敗（result.winnerTeamId）で判定する。人間が脱落していても
+ * 味方が勝てば勝利。防御・特別ミッションはチームの合計（result.teams）で判定する。
  * 解放状態・★数・ランクなどは保存せず、ミッション達成フラグから毎回導出する（矛盾を防ぐため）。
  * ========================================================= */
 (function (root) {
@@ -50,6 +52,28 @@
   function chapterCharacter(chapter) {
     return S4.cpuCharacter ? S4.cpuCharacter(chapter.level) : null;
   }
+  /** タッグ戦のステージか */
+  function isTag(st) {
+    return !!st && st.battleType === 'tag';
+  }
+  /** プレイヤー番号順のCPUレベル（0 は人間なので null）。S4.buildLineup の levels に渡す */
+  function levelsOf(st) {
+    if (st.seats) return st.seats.map(function (s) { return s.type === 'cpu' ? s.level : null; });
+    return [null].concat(st.cpuLevels);
+  }
+  /** 人間のチーム・味方の座席（タッグ戦以外は null） */
+  function teamIdOf(st, humanId) {
+    if (!isTag(st)) return null;
+    const seat = st.seats.find(function (s) { return s.id === (humanId || 0); });
+    return seat ? seat.team : null;
+  }
+  function allySeat(st) {
+    return isTag(st) ? st.seats.find(function (s) { return s.role === 'ally'; }) || null : null;
+  }
+  /** 防御ミッションに必要な残り枚数（個人戦：自分の手札／タッグ戦：チームの合計） */
+  function defenseMin(st) {
+    return isTag(st) ? S4.MISSION_TEAM_DEFENSE_MIN : S4.MISSION_DEFENSE_MIN;
+  }
 
   /* ---------- ミッションの文言 ---------- */
 
@@ -61,11 +85,22 @@
       case 'accuracy': return '攻撃を' + S4.MISSION_ACCURACY_MIN_ATTACKS + '回以上行い、成功率' + sm.target + '％以上で勝利する';
       case 'knockouts': return '自分の攻撃でCPUを' + sm.target + '人以上撃破して勝利する';
       case 'perfectWin': return 'PERFECT WIN（手札を1枚も公開されずに勝利）';
+      case 'teamHits': return 'チームで攻撃に' + sm.target + '回以上成功して勝利する';
+      case 'teamMaxCombo': return 'チームで' + sm.target + ' COMBO以上を達成して勝利する';
+      case 'teamKnockouts': return 'チームで敵を' + sm.target + '人撃破して勝利する';
+      case 'teamRemainingCards': return 'チームの手札を' + sm.target + '枚以上残して勝利する';
     }
     return '';
   }
   /** 3つのミッション（表示順：勝利 → 防御 → 特別） */
   function missionList(st) {
+    if (isTag(st)) {
+      return [
+        { key: 'win', kind: '勝利ミッション', text: 'チームで勝利する' },
+        { key: 'defense', kind: '防御ミッション', text: 'チームの手札を' + S4.MISSION_TEAM_DEFENSE_MIN + '枚以上残して勝利する' },
+        { key: 'special', kind: '特別ミッション', text: specialText(st.specialMission) }
+      ];
+    }
     return [
       { key: 'win', kind: '勝利ミッション', text: '勝利する' },
       { key: 'defense', kind: '防御ミッション', text: '手札を' + S4.MISSION_DEFENSE_MIN + '枚以上残して勝利する' },
@@ -95,10 +130,17 @@
    * 特別ミッションの条件を満たしているか（勝敗は問わない。★には勝利が必要）
    * @param {object} sm specialMission
    * @param {{remaining:number, stats:object, pairs?:number}} p 勝敗確定時のプレイヤー（スナップショット）
+   * @param {{remainingCards:number, stats:object}} [team] タッグ戦：勝敗確定時の自チーム（S4.teamResult の形）
    */
-  function specialMet(sm, p) {
+  function specialMet(sm, p, team) {
     const s = statOf(p);
+    const ts = (team && team.stats) || {};
     switch (sm.type) {
+      case 'teamHits': return !!team && (ts.hits || 0) >= sm.target;
+      case 'teamMaxCombo': return !!team && (ts.maxCombo || 0) >= sm.target;
+      // 撃破数は攻撃による撃破だけを数える（ペナルティでの脱落は stats.knockouts に入らない：game.js）
+      case 'teamKnockouts': return !!team && (ts.knockouts || 0) >= sm.target;
+      case 'teamRemainingCards': return !!team && team.remainingCards >= sm.target;
       case 'hits': return s.hits >= sm.target;
       case 'maxCombo': return s.maxCombo >= sm.target;
       case 'pairs': return s.pairs >= sm.target;
@@ -118,6 +160,7 @@
    */
   function evaluate(st, result, humanId) {
     const p = result && result.players ? result.players[humanId] : null;
+    if (p && isTag(st)) return evaluateTag(st, result, humanId, p);
     if (!p) return { won: false, missions: { win: false, defense: false, special: false }, conditions: { defense: false, special: false }, stars: 0, remainingCards: 0, stats: statOf(null) };
     const won = result.winnerId === humanId;
     const remaining = p.remaining;
@@ -137,8 +180,43 @@
     };
   }
 
-  /** 人間が勝敗確定前に脱落した（敗北が確定した）ときの判定 */
+  /** タッグ戦の判定：自チームの勝敗・チームの残り手札合計・チームの統計 */
+  function evaluateTag(st, result, humanId, p) {
+    const teamId = p.teamId || teamIdOf(st, humanId);
+    const team = (result.teams || []).find(function (t) { return t.id === teamId; }) || null;
+    const won = !!team && result.winnerTeamId === teamId;
+    const remaining = team ? team.remainingCards : 0;
+    const cond = {
+      defense: remaining >= S4.MISSION_TEAM_DEFENSE_MIN,
+      special: specialMet(st.specialMission, p, team)
+    };
+    const missions = { win: won, defense: won && cond.defense, special: won && cond.special };
+    const ts = (team && team.stats) || {};
+    const allyIds = team ? team.memberIds.filter(function (id) { return id !== humanId; }) : [];
+    return {
+      won: won,
+      tag: true,
+      teamId: teamId,
+      missions: missions,
+      conditions: cond,
+      stars: countStars(missions),
+      remainingCards: remaining, // チームの残り手札合計（記録の「勝利時の最大残り手札」もチーム合計）
+      selfRemaining: p.remaining,
+      allyRemaining: allyIds.reduce(function (n, id) { return n + (result.players[id] ? result.players[id].remaining : 0); }, 0),
+      selfEliminated: !!p.eliminated,
+      turns: result.turns,
+      // 記録（成功率・最大コンボ）はチームの合計で扱う
+      stats: { attacks: ts.attacks || 0, hits: ts.hits || 0, maxCombo: ts.maxCombo || 0, pairs: ts.pairs || 0, knockouts: ts.knockouts || 0 },
+      selfStats: statOf(p)
+    };
+  }
+
+  /**
+   * 人間が勝敗確定前に脱落した（敗北が確定した）ときの判定。
+   * タッグ戦では味方が生存していれば敗北は確定しないため null を返す（チームの勝敗確定時に evaluate で判定）。
+   */
   function evaluateElimination(st, game, humanId) {
+    if (isTag(st)) return null;
     const p = game.players[humanId];
     const s = statOf({ stats: p.stats, pairs: p.capturedPairs ? p.capturedPairs.length : 0 });
     return {
@@ -163,6 +241,7 @@
    * @returns {{eliminated:boolean, remaining:number, stats:object, items:{key,text,state,note}[]}}
    */
   function liveStatus(st, game, humanId) {
+    if (isTag(st)) return liveStatusTag(st, game, humanId);
     const view = game.getPublicView(humanId);
     const me = view.players[humanId];
     const remaining = me.hand.filter(function (c) { return !c.revealed; }).length;
@@ -215,6 +294,75 @@
     else if (state === 'met') note += '　条件達成済み・勝利待ち';
     items.push({ key: 'special', text: specialText(sm), state: state, note: note });
     return { eliminated: out, remaining: remaining, stats: s, items: items };
+  }
+
+  /**
+   * タッグ戦の途中経過。公開情報（公開ビューの裏向き枚数・脱落・画面に出る統計）だけを使う。
+   * 人間が脱落していても、味方が生存していれば勝敗は未確定。
+   */
+  function liveStatusTag(st, game, humanId) {
+    const view = game.getPublicView(humanId);
+    const teamId = teamIdOf(st, humanId);
+    const team = S4.getTeam(teamId);
+    const down = function (vp) { return vp.hand.filter(function (c) { return !c.revealed; }).length; };
+    const me = view.players[humanId];
+    const allyIds = team.members.filter(function (id) { return id !== humanId; });
+    const remaining = down(me);
+    const allyRemaining = allyIds.reduce(function (n, id) { return n + down(view.players[id]); }, 0);
+    const teamRemaining = remaining + allyRemaining;
+    const sum = function (k) { return team.members.reduce(function (n, id) { return n + (game.players[id].stats[k] || 0); }, 0); };
+    const ts = {
+      attacks: sum('attacks'),
+      hits: sum('hits'),
+      maxCombo: team.members.reduce(function (n, id) { return Math.max(n, game.players[id].stats.maxCombo || 0); }, 0),
+      knockouts: sum('knockouts')
+    };
+    const lost = team.members.every(function (id) { return view.players[id].eliminated; });
+    const selfOut = me.eliminated;
+    const sm = st.specialMission;
+    const items = [];
+    items.push({ key: 'win', text: missionList(st)[0].text, state: lost ? 'failed' : 'pending', note: lost ? 'チームが敗れたため達成できません' : (selfOut ? 'あなたは脱落しましたが、味方が戦っています' : 'チームの勝利で達成') });
+    const defOk = teamRemaining >= S4.MISSION_TEAM_DEFENSE_MIN;
+    items.push({
+      key: 'defense',
+      text: missionList(st)[1].text,
+      state: lost || !defOk ? 'failed' : 'holding',
+      note: lost ? 'チームが敗れたため達成できません' : (defOk ? 'チームの残り手札：' + teamRemaining + '枚（勝利待ち）' : 'チームの残り手札が' + teamRemaining + '枚のため、今回は達成できません')
+    });
+    let state = 'pending';
+    let note = '';
+    switch (sm.type) {
+      case 'teamHits':
+        state = ts.hits >= sm.target ? 'met' : 'pending';
+        note = 'チームの攻撃成功：' + ts.hits + '／' + sm.target + '回';
+        break;
+      case 'teamMaxCombo':
+        state = ts.maxCombo >= sm.target ? 'met' : 'pending';
+        note = 'チームの最大コンボ：' + ts.maxCombo + '（目標 ' + sm.target + '）';
+        break;
+      case 'teamKnockouts':
+        state = ts.knockouts >= sm.target ? 'met' : 'pending';
+        note = 'チームの撃破：' + ts.knockouts + '／' + sm.target + '人';
+        break;
+      case 'teamRemainingCards':
+        state = teamRemaining >= sm.target ? 'holding' : 'failed';
+        note = teamRemaining >= sm.target ? 'チームの残り手札：' + teamRemaining + '枚（勝利待ち）' : 'チームの残り手札が' + teamRemaining + '枚のため、今回は達成できません';
+        break;
+    }
+    if (lost) { state = 'failed'; note = 'チームが敗れたため達成できません'; }
+    else if (state === 'met') note += '　条件達成済み・勝利待ち';
+    items.push({ key: 'special', text: specialText(sm), state: state, note: note });
+    return {
+      tag: true,
+      eliminated: selfOut,
+      teamLost: lost,
+      remaining: remaining,
+      allyRemaining: allyRemaining,
+      teamRemaining: teamRemaining,
+      stats: statOf({ stats: game.players[humanId].stats, pairs: me.capturedPairs.length }),
+      teamStats: ts,
+      items: items
+    };
   }
 
   /* ---------- 記録（ミッション累積型） ---------- */
@@ -428,6 +576,11 @@
     nextStage: nextStage,
     chapterOf: chapterOf,
     chapterCharacter: chapterCharacter,
+    isTag: isTag,
+    levelsOf: levelsOf,
+    teamIdOf: teamIdOf,
+    allySeat: allySeat,
+    defenseMin: defenseMin,
     specialText: specialText,
     missionList: missionList,
     specialMet: specialMet,

@@ -240,7 +240,7 @@
       return this.players.every(function (p) { return p.handLocked; });
     }
 
-    /** 両者の手札確定後に呼ぶ。中央カードをシャッフルして配置する。 */
+    /** 両者の手札確定後に呼ぶ。場札をマークごとにシャッフルして配置する。 */
     startBattle() {
       if (this.phase !== PHASE.HAND_SELECTION) return fail('phase');
       if (!this.allHandsSet()) return fail('hands');

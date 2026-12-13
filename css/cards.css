@@ -183,6 +183,76 @@
   box-shadow: 0 0 calc(var(--sq) * 0.08) rgba(242, 201, 76, 0.35);
 }
 
+/* ---------- 場札の裏面（Ver.2.0.0：所属プレイヤーのマークと色） ---------- */
+/* マークはマークの色で、明るい円の上に描く（上下が逆でも色でスペードとハートを区別できる） */
+.card-back.back-field { --mk: #1f4fc4; }
+.card-back.back-field.back-red { --mk: #d4284c; }
+.card-back.back-field.back-green { --mk: #128052; }
+.card-back.back-field.back-gold { --mk: #a8740a; }
+.card-back.back-field .back-suit {
+  font-family: inherit;
+  font-size: calc(var(--cw) * 0.3);
+  color: var(--mk);
+  background: rgba(255, 250, 238, 0.92);
+  text-shadow: none;
+}
+.card-back.back-square.back-field {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.16), transparent 40%),
+    repeating-radial-gradient(circle at 50% 50%, rgba(242, 201, 76, 0.1) 0 1.5px, transparent 1.5px 7px),
+    linear-gradient(135deg, var(--bk1), var(--bk2) 55%, var(--bk1));
+  box-shadow: inset 0 0 0 calc(var(--sq) * 0.045) var(--bk2), inset 0 0 0 calc(var(--sq) * 0.06) rgba(242, 201, 76, 0.5);
+}
+.back-field .bf-idx {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  line-height: 1;
+  font-size: calc(var(--sq) * 0.15);
+  color: rgba(255, 255, 255, 0.9);
+  transform: translate(-50%, -50%) rotate(var(--qr)) translateY(calc(var(--sq) * 0.33));
+}
+.back-field .bf-idx.q-0 { --qr: 0deg; }
+.back-field .bf-idx.q-90 { --qr: 90deg; }
+.back-field .bf-idx.q-180 { --qr: 180deg; }
+.back-field .bf-idx.q-270 { --qr: 270deg; }
+.back-field .bf-pip {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--sq) * 0.42);
+  height: calc(var(--sq) * 0.42);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  font-size: calc(var(--sq) * 0.3);
+  line-height: 1;
+  color: var(--mk);
+  background: rgba(255, 250, 238, 0.92);
+  border: calc(var(--sq) * 0.02) solid rgba(242, 201, 76, 0.85);
+}
+
+/* 横向きの場札（2人対人戦）：1P・2Pそれぞれに向いたマーク（カード自体は時計回りに90°回転） */
+.card-back.back-dual { flex-direction: column; justify-content: space-around; }
+.card-back.back-dual .bs-a,
+.card-back.back-dual .bs-b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--cw) * 0.36);
+  height: calc(var(--cw) * 0.36);
+  border-radius: 50%;
+  font-size: calc(var(--cw) * 0.26);
+  line-height: 1;
+  color: var(--mk);
+  background: rgba(255, 250, 238, 0.92);
+  border: calc(var(--cw) * 0.02) solid rgba(242, 201, 76, 0.85);
+}
+.card-back.back-dual .bs-a { transform: rotate(90deg); }
+.card-back.back-dual .bs-b { transform: rotate(-90deg); }
+
 /* ---------- 共通の状態 ---------- */
 .card .kept-badge { display: none; }
 

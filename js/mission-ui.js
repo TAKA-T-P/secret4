@@ -11,6 +11,8 @@
  *   対戦開始（手札選択が終わり対戦が始まった時点）：挑戦回数
  *   人間の脱落（敗北の確定）・決着（勝利演出の前）：勝敗・統計・ミッション達成
  *   どちらも挑戦ID（attemptId）ごとに1回だけ。途中でやめた対戦は勝敗に数えない。
+ *   タッグ戦：人間が脱落しても味方が生存していれば敗北は確定しない。チームの勝敗が決まった時点
+ *   （通常進行・観戦・結果スキップのいずれも GAME_OVER）で記録する。その前に再戦・終了したら中断扱い。
  * ========================================================= */
 (function (root) {
   'use strict';
@@ -47,11 +49,40 @@
     return d === 'beginner' ? '初心者ルール' : '基本ルール';
   }
   function lineupOf(st) {
-    return S4.buildLineup({ mode: 'cpu', playerCount: st.playerCount, names: [S4.MISSION_PLAYER_NAME], levels: [null].concat(st.cpuLevels) });
+    return S4.buildLineup({ mode: 'cpu', playerCount: st.playerCount, names: [S4.MISSION_PLAYER_NAME], levels: M().levelsOf(st) })
+      .map(function (p, i) { p.seatId = i; return p; }); // プレイヤー番号（1P=0）
   }
   function cpuLine(st) {
     const lu = lineupOf(st).filter(function (p) { return p.type === 'cpu'; });
     return lu.map(function (p) { return S4.cpuCharacter(p.level).icon + ' ' + p.name + ' ' + S4.cpuLevelLabel(p.level); }).join('・');
+  }
+  /** タッグ戦の座席（プレイヤー番号順）：{ seat, player, suit, team } */
+  function tagSeats(st) {
+    const lu = lineupOf(st);
+    return st.seats.map(function (s) {
+      return { seat: s, player: lu[s.id], suit: S4.suitFor(st.playerCount, s.id), team: s.team };
+    });
+  }
+  /** タッグ戦のチーム構成（BLACK TEAM ♠ YOU ／ ♣ 味方 VS RED TEAM ♥ ／ ♦） */
+  function teamLineupEl(st) {
+    const seats = tagSeats(st);
+    const block = function (teamId) {
+      const t = S4.getTeam(teamId);
+      return h('div', { class: 'md-team team-' + teamId, dataset: { team: teamId } }, [
+        h('div', { class: 'md-team-name', text: t.label }),
+        h('ul', { class: 'md-team-members' }, seats.filter(function (x) { return x.team === teamId; }).map(function (x) {
+          const cpu = x.player.type === 'cpu';
+          const ch = cpu ? S4.cpuCharacter(x.player.level) : null;
+          return h('li', { class: 'md-tm' + (cpu ? '' : ' is-you'), dataset: { player: x.seat.id, role: x.seat.role }, style: ch ? { '--char': ch.themeColor } : null }, [
+            h('span', { class: 'md-tm-suit', style: { color: x.suit.hex }, text: x.suit.symbol }),
+            cpu ? S4.charAvatar(ch, 'md-tm-avatar') : null,
+            h('span', { class: 'md-tm-name', text: cpu ? x.player.name + ' ' + S4.cpuLevelLabel(x.player.level) : S4.MISSION_PLAYER_NAME }),
+            x.seat.role === 'ally' ? h('small', { class: 'md-tm-role', text: '味方' }) : null
+          ]);
+        }))
+      ]);
+    };
+    return h('div', { class: 'md-teams' }, [block('black'), h('div', { class: 'md-team-vs', text: 'VS' }), block('red')]);
   }
   function rankEl(rank, cls) {
     const r = M().rankInfo(rank);
@@ -103,6 +134,23 @@
       st.load();
       if (st.recovered) toast('攻略記録のデータが壊れていたため、新しい記録で始めます（元のデータは別の場所に残しています）。', 'warn');
       const self = this;
+      if (st.needsLegacyNotice()) {
+        // Ver.1.4.0 の攻略記録がある：新ルールでは記録を新しく始めることを一度だけ案内する（旧記録は変更しない）
+        const ok = h('button', { class: 'btn btn-gold menu-item', type: 'button', text: 'OK', dataset: { action: 'legacy-ok' } });
+        ok.addEventListener('click', tap(function () {
+          S4.UI.closeModal();
+          st.markLegacyNoticeSeen();
+          self.enter(app);
+        }));
+        const box = S4.UI.openModal([
+          h('h3', { class: 'modal-title', text: 'シークレット4のルールが新しくなりました！' }),
+          h('p', { class: 'legacy-text', text: '新ルールでは、攻略記録を新しく開始します。' }),
+          h('p', { class: 'legacy-text', text: 'これまでの攻略記録は端末内に保持されています。' }),
+          h('div', { class: 'menu-list' }, [ok])
+        ], 0);
+        box.classList.add('mission-legacy-box');
+        return;
+      }
       if (!st.state.prologueSeen) {
         // 初回：プロローグへ（読み終えても・スキップしても表示済みにする）
         return this.playStories(['prologue'], {
@@ -224,12 +272,19 @@
             ])
           ]);
         })),
-        h('div', { class: 'mc-stats' }, [
+        live.tag ? h('div', { class: 'mc-stats is-team' }, [
+          h('span', { text: '自分の残り手札：' + live.remaining + '枚' + (live.eliminated ? '（脱落）' : '') }),
+          h('span', { text: '味方の残り手札：' + live.allyRemaining + '枚' }),
+          h('span', { text: 'チームの残り手札：' + live.teamRemaining + '枚' }),
+          h('span', { text: 'チームの攻撃成功：' + live.teamStats.hits + '回' }),
+          h('span', { text: 'チーム最大コンボ：' + live.teamStats.maxCombo }),
+          h('span', { text: 'チームの撃破：' + live.teamStats.knockouts + '人' })
+        ]) : h('div', { class: 'mc-stats' }, [
           h('span', { text: '現在の残り手札：' + live.remaining + '枚' }),
           h('span', { text: '今回の最大コンボ：' + live.stats.maxCombo }),
           h('span', { text: '攻撃：' + live.stats.hits + '／' + live.stats.attacks + '回成功' })
         ]),
-        h('p', { class: 'mc-foot', text: '★は勝利したときに獲得できます（★の欄は獲得済みの★）。' }),
+        h('p', { class: 'mc-foot', text: live.tag ? '★はチームが勝利したときに獲得できます（★の欄は獲得済みの★）。' : '★は勝利したときに獲得できます（★の欄は獲得済みの★）。' }),
         h('div', { class: 'menu-list' }, [close])
       ], rotation);
       box.classList.add('mission-check-box');
@@ -402,9 +457,10 @@
       h('div', { class: 'msc-name', text: st.name }),
       h('div', { class: 'msc-cpus' }, lu.map(function (p) {
         const ch = S4.cpuCharacter(p.level);
-        return h('span', { class: 'msc-cpu', style: { '--char': ch.themeColor } }, [S4.charAvatar(ch, 'msc-avatar'), h('span', { text: (lu.length === 1 ? ch.name + ' ' : '') + S4.cpuLevelLabel(p.level) })]);
+        const ally = M().isTag(st) && S4.getTeam(M().teamIdOf(st, 0)).members.indexOf(p.seatId) >= 0;
+        return h('span', { class: 'msc-cpu' + (ally ? ' is-ally' : ''), style: { '--char': ch.themeColor } }, [S4.charAvatar(ch, 'msc-avatar'), h('span', { text: (ally ? '味方 ' : '') + (lu.length === 1 ? ch.name + ' ' : '') + S4.cpuLevelLabel(p.level) })]);
       })),
-      h('div', { class: 'msc-rule', text: st.playerCount + '人対戦・' + (st.difficulty === 'beginner' ? '初心者' : '基本') + 'ルール' }),
+      h('div', { class: 'msc-rule', text: (M().isTag(st) ? 'タッグ戦' : st.playerCount + '人対戦') + '・' + (st.difficulty === 'beginner' ? '初心者' : '基本') + 'ルール' }),
       starsEl(rec ? rec.missions : null)
     ]);
     if (!locked) b.addEventListener('click', tap(function () { onStage(st.id); }));
@@ -495,7 +551,10 @@
     const rule = S4.getRule(st.playerCount, st.difficulty);
     const chapter = M().chapterOf(id);
     const lu = lineupOf(st).filter(function (p) { return p.type === 'cpu'; });
-    const lead = S4.cpuCharacter(lu[0].level);
+    const tag = M().isTag(st);
+    // 挑戦メッセージの話者：個人戦は先頭のCPU、タッグ戦は味方CPU
+    const ally = tag ? M().allySeat(st) : null;
+    const lead = S4.cpuCharacter(ally ? ally.level : lu[0].level);
     const back = h('button', { class: 'btn btn-text back-btn', type: 'button', text: '‹ ステージ選択' });
     back.addEventListener('click', tap(handlers.onBack));
     const start = h('button', { class: 'btn btn-gold btn-lg md-start', type: 'button', text: 'チャレンジ開始！', dataset: { action: 'start' } });
@@ -513,7 +572,7 @@
     wrap.appendChild(h('div', { class: 'md-wrap', style: { '--char': lead.themeColor }, dataset: { stage: st.id } }, [
       h('header', { class: 'md-head' }, [back, h('span', { class: 'md-chapter', text: chapter ? '第' + chapter.id + '章　' + chapter.title : 'EXTRA STAGE' }), h('span', { class: 'head-spacer' })]),
       h('div', { class: 'md-title' }, [h('span', { class: 'md-no', text: 'STAGE ' + M().stageLabel(st.id) }), h('h2', { text: st.name }), starsEl(rec.missions, { cls: 'is-large' })]),
-      h('div', { class: 'md-opponents n' + lu.length }, lu.map(function (p) {
+      tag ? teamLineupEl(st) : h('div', { class: 'md-opponents n' + lu.length }, lu.map(function (p) {
         const ch = S4.cpuCharacter(p.level);
         return h('div', { class: 'md-opp', style: { '--char': ch.themeColor } }, [
           S4.charAvatar(ch, 'md-avatar'),
@@ -522,9 +581,9 @@
       })),
       h('div', { class: 'md-msg' }, [S4.charAvatar(lead, 'md-msg-avatar'), h('span', { text: '「' + st.message + '」' })]),
       h('dl', { class: 'md-info' }, [
-        h('div', {}, [h('dt', { text: '対戦人数' }), h('dd', { text: st.playerCount + '人（あなた＋CPU ' + lu.length + '人）' })]),
+        h('div', {}, [h('dt', { text: '対戦形式' }), h('dd', { text: tag ? '2対2のタッグ戦' : st.playerCount + '人対戦（あなた＋CPU ' + lu.length + '人）' })]),
         h('div', {}, [h('dt', { text: '使用する数字' }), h('dd', { text: '1～' + rule.maxNumber })]),
-        h('div', {}, [h('dt', { text: 'ルール' }), h('dd', { text: ruleLabel(st.difficulty) + '（中央カード ' + rule.centerCount + '枚）' })]),
+        h('div', {}, [h('dt', { text: 'ルール' }), h('dd', { text: ruleLabel(st.difficulty) + '（場札 ' + rule.fieldCardCount + '枚）' })]),
         h('div', {}, [h('dt', { text: '先攻' }), h('dd', { text: st.firstPlayer === 0 ? 'あなた' : 'ランダム' })])
       ]),
       h('div', { class: 'md-missions-box' }, [h('div', { class: 'md-sub', text: 'クリアミッション' }), h('ul', { class: 'md-missions' }, missions)]),
@@ -534,9 +593,9 @@
           h('span', { text: '挑戦 ' + rec.attempts + '回' }),
           h('span', { text: '勝利 ' + rec.wins + '回・敗北 ' + rec.losses + '回' }),
           h('span', { text: '勝利時の最少ターン：' + (b.minTurnsOnWin != null ? b.minTurnsOnWin + 'ターン' : '－') }),
-          h('span', { text: '勝利時の最大残り手札：' + (b.maxRemainingOnWin != null ? b.maxRemainingOnWin + '枚' : '－') }),
-          h('span', { text: '勝利時の最高成功率：' + (b.bestAccuracyOnWin ? pct(b.bestAccuracyOnWin.hits, b.bestAccuracyOnWin.attacks) + '（' + b.bestAccuracyOnWin.hits + '／' + b.bestAccuracyOnWin.attacks + '）' : '－') }),
-          h('span', { text: '最大コンボ：' + (b.maxCombo || 0) }),
+          h('span', { text: '勝利時の最大残り手札' + (tag ? '（チーム）' : '') + '：' + (b.maxRemainingOnWin != null ? b.maxRemainingOnWin + '枚' : '－') }),
+          h('span', { text: '勝利時の最高成功率' + (tag ? '（チーム）' : '') + '：' + (b.bestAccuracyOnWin ? pct(b.bestAccuracyOnWin.hits, b.bestAccuracyOnWin.attacks) + '（' + b.bestAccuracyOnWin.hits + '／' + b.bestAccuracyOnWin.attacks + '）' : '－') }),
+          h('span', { text: '最大コンボ' + (tag ? '（チーム）' : '') + '：' + (b.maxCombo || 0) }),
           h('span', { text: '初回クリア：' + dateText(rec.firstClearedAt) })
         ]) : h('p', { class: 'md-norec', text: 'まだ挑戦していません。' })
       ]),
@@ -561,7 +620,8 @@
 
     const head = h('div', { class: 'mr-head ' + (won ? 'is-win' : 'is-lose') }, won ? [
       h('div', { class: 'mr-kicker', text: 'STAGE ' + M().stageLabel(st.id) + '　' + st.name }),
-      h('div', { class: 'mr-title', text: 'STAGE CLEAR！' })
+      h('div', { class: 'mr-title', text: 'STAGE CLEAR！' }),
+      ev && ev.tag ? h('p', { class: 'mr-team-msg', text: S4.getTeam(ev.teamId).label + ' の勝利！' + (ev.selfEliminated ? ' 味方の推理がチームを勝利に導いた！' : '') }) : null
     ] : [
       h('div', { class: 'mr-kicker', text: 'STAGE ' + M().stageLabel(st.id) + '　' + st.name }),
       h('div', { class: 'mr-title', text: 'CHALLENGE FAILED...' }),
@@ -622,7 +682,19 @@
     // 対戦統計（勝敗確定時のスナップショット）
     const s = me ? me.stats : (ev ? ev.stats : {});
     const multi = res && res.players.length > 2;
-    const stats = h('dl', { class: 'mr-statlist' }, [
+    const tagEv = ev && ev.tag;
+    const rows = tagEv ? [
+      ['自分の攻撃', (s.hits || 0) + '／' + (s.attacks || 0) + '回成功'],
+      ['自分の残り手札', (me ? me.remaining : 0) + '枚' + (me && me.eliminated ? '（脱落）' : '')],
+      ['味方の残り手札', ev.allyRemaining + '枚'],
+      ['チームの残り手札', ev.remainingCards + '枚'],
+      ['チームの攻撃成功数', ev.stats.hits + '回'],
+      ['チーム最大コンボ', ev.stats.maxCombo + ' COMBO'],
+      ['チームの撃破数', ev.stats.knockouts + '人'],
+      ['ターン数', (res ? res.turns : ev.turns) + 'ターン'],
+      res ? ['対戦時間', S4.UI.formatDuration(res.durationMs) + (info.skipped ? '（スキップを含む）' : '')] : null
+    ] : null;
+    const stats = h('dl', { class: 'mr-statlist' }, (rows || [
       ['攻撃回数', (s.attacks || 0) + '回'],
       ['攻撃成功数', (s.hits || 0) + '回'],
       ['攻撃成功率', pct(s.hits || 0, s.attacks || 0)],
@@ -632,7 +704,7 @@
       multi ? ['撃破人数', (s.knockouts || 0) + '人'] : null,
       ['ターン数', (res ? res.turns : (ev ? ev.turns : 0)) + 'ターン'],
       res ? ['対戦時間', S4.UI.formatDuration(res.durationMs) + (info.skipped ? '（スキップを含む）' : '')] : null
-    ].filter(Boolean).map(function (r) { return h('div', {}, [h('dt', { text: r[0] }), h('dd', { text: r[1] })]); }));
+    ]).filter(Boolean).map(function (r) { return h('div', {}, [h('dt', { text: r[0] }), h('dd', { text: r[1] })]); }));
 
     const rankBox = h('div', { class: 'mr-rank' }, [h('span', { class: 'mr-lbl', text: '探偵ランク' }), rankEl(after.rank)]);
 
@@ -759,7 +831,7 @@
       content = [
         h('div', { class: 'cel-title', text: 'EX STAGE UNLOCKED！' }),
         h('div', { class: 'cel-sub', text: '最強探偵決定戦' }),
-        h('p', { class: 'cel-text', text: 'Lv.MAX ×3人との究極の4人対戦！' })
+        h('p', { class: 'cel-text', text: '最強の探偵とタッグを組み、2人の最強探偵に挑め！' })
       ];
     } else if (c.kind === 'legend') {
       const pr = store().progress();

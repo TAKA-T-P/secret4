@@ -8,8 +8,13 @@
  *       .card-flip   … フリップアニメーションを担当
  *         .card-back / .card-front
  *
- * 3～4人対戦の中央カードは .square（正方形）。表面は同じ数字とマークを
+ * 3～4人対戦の場札は .square（正方形）。表面は同じ数字とマークを
  * 4方向（0°/90°/180°/270°）から読めるように配置し、裏面は回転対称の模様にする。
+ *
+ * Ver.2.0.0：場札（backSuit を指定）は、裏向きでも所属プレイヤーのマークと色が分かる裏面にする。
+ *   通常・横向きのカード：プレイヤーの色の裏面＋中央にマーク
+ *   正方形カード：プレイヤーの色の裏面＋中央のマーク＋4辺に外向きのマーク（4方向から読める）
+ * 数字は表示しない。
  * ========================================================= */
 (function (root) {
   'use strict';
@@ -39,16 +44,40 @@
   }
 
   /**
-   * @param {{suit?:string, value?:number, faceUp?:boolean, landscape?:boolean, backColor?:string, extraClass?:string, tag?:string}} o
+   * @param {{suit?:string, value?:number, faceUp?:boolean, landscape?:boolean, square?:boolean, backColor?:string, backSuit?:string, extraClass?:string, tag?:string}} o
    */
+  function fieldBack(suitKey, square, landscape) {
+    const suit = S4.getSuit(suitKey);
+    if (square) {
+      const kids = [0, 90, 180, 270].map(function (deg) {
+        return h('span', { class: 'bf-idx q-' + deg, text: suit.symbol });
+      });
+      kids.push(h('span', { class: 'bf-pip', text: suit.symbol }));
+      return h('div', { class: 'card-face card-back back-square back-field back-' + suit.color, dataset: { suit: suit.key } }, kids);
+    }
+    if (landscape) {
+      // 2人対人戦（横向き）：向かい合う2人のそれぞれから正しい向きに見えるマークを2つ置く
+      // （上下が逆のスペードはハートに見えやすいため）
+      return h('div', { class: 'card-face card-back back-field back-dual back-' + suit.color, dataset: { suit: suit.key } }, [
+        h('span', { class: 'back-suit bs-a', text: suit.symbol }),
+        h('span', { class: 'back-suit bs-b', text: suit.symbol })
+      ]);
+    }
+    return h('div', { class: 'card-face card-back back-field back-' + suit.color, dataset: { suit: suit.key } }, [
+      h('span', { class: 'back-emblem back-suit', text: suit.symbol })
+    ]);
+  }
+
   function create(o) {
     o = o || {};
     const front = h('div', { class: 'card-face card-front' });
-    const back = o.square
-      ? h('div', { class: 'card-face card-back back-square' }, [h('span', { class: 'back-emblem-sq' })])
-      : h('div', { class: 'card-face card-back' + (o.backColor ? ' back-' + o.backColor : '') }, [
-        h('span', { class: 'back-emblem', text: '4' })
-      ]);
+    const back = o.backSuit
+      ? fieldBack(o.backSuit, o.square, o.landscape)
+      : o.square
+        ? h('div', { class: 'card-face card-back back-square' }, [h('span', { class: 'back-emblem-sq' })])
+        : h('div', { class: 'card-face card-back' + (o.backColor ? ' back-' + o.backColor : '') }, [
+          h('span', { class: 'back-emblem', text: '4' })
+        ]);
     const flip = h('div', { class: 'card-flip' }, [back, front]);
     const orient = h('div', { class: 'card-orient' }, flip);
     const el = h(o.tag || 'div', {

@@ -98,18 +98,32 @@ test('背景：使用する7枚の画像が assets/images/story/ に配置され
   files.forEach(function (f) { ok(fs.existsSync(path.join(__dirname, '..', S4.STORY_IMAGE_DIR, f)), f); });
 });
 
-test('話者：すべての話者IDが既存のCPUキャラクターに対応し、章の担当キャラクターと一致', function () {
+test('話者：すべての話者IDが既存のCPUキャラクターに対応し、章の担当キャラクター（タッグ戦は味方CPUも）と一致', function () {
   const byChapter = { 1: 'pico', 2: 'mimi', 3: 'fox', 4: 'wolf', 5: 'owl', 6: 'phantom' };
   S4.STORY_ORDER.forEach(function (id) {
+    // タッグ戦のステージ（9・15・18）では味方CPUのキャラクターも話す（指示書 §41）
+    const st = D[id].stageId ? S4.Mission.stage(D[id].stageId) : null;
+    const ally = st && S4.Mission.allySeat(st) ? S4.cpuCharacter(S4.Mission.allySeat(st).level).id : null;
     D[id].pages.forEach(function (p) {
       if (!p.speaker) return;
       ok(S4.storySpeaker(p.speaker), id + ' speaker ' + p.speaker);
-      if (D[id].chapter && p.speaker !== 'phantom') eq(p.speaker, byChapter[D[id].chapter], id);
+      if (D[id].chapter && p.speaker !== 'phantom' && p.speaker !== ally) eq(p.speaker, byChapter[D[id].chapter], id);
     });
   });
   eq(S4.storySpeaker('fox').name, 'フォックス');
   eq(S4.storySpeaker('phantom').icon, '🐉');
   eq(S4.storySpeaker(null), null);
+});
+
+test('タッグ戦（§41）：STAGE 9/15/18 は味方CPUが登場し、EXの旧表現（Lv.MAX×3人の4人対戦）を使わない', function () {
+  eq(D.stage09.pages.some(function (p) { return p.speaker === 'pico'; }), true, '9：ピコが味方');
+  eq(D.stage15.pages.some(function (p) { return p.speaker === 'fox'; }), true, '15：フォックスが味方');
+  eq(D.stage18.pages.some(function (p) { return p.speaker === 'owl'; }), true, '18：アウルが味方');
+  const all = JSON.stringify(D);
+  ok(all.indexOf('×3人') < 0 && all.indexOf('4人対戦') < 0, '旧表現なし');
+  ok(all.indexOf('最強の探偵とタッグを組み、2人の最強探偵に挑め！') >= 0);
+  // 紙切れの文章は変更しない
+  ok(all.indexOf('手がかりを、論理でつなげ。') >= 0);
 });
 
 test('アイテム獲得の演出：STAGE 3/6/9/12/15・エンディング・EXクリアのストーリーの最後に対応するアイテム', function () {

@@ -2,7 +2,10 @@
  * SECRET 4 - mission-storage.js
  * ミッションモードの攻略記録の保存（localStorage）。DOMに依存しない。
  *
- * 通常の設定（secret4.settings.v1）とは別のキー（secret4.mission.v1）に保存する。
+ * 通常の設定（secret4.settings.v1）とは別のキー（secret4.mission.v2）に保存する。
+ * Ver.2.0.0：ルール改定に伴い、新ルール専用のキー secret4.mission.v2（schemaVersion 2・ruleVersion '2.0.0'）で
+ *   攻略記録を新しく始める。Ver.1.4.0 の記録（secret4.mission.v1）は読み取って存在を確認するだけで、
+ *   削除・変換・上書きはしない（★・勝利数・自己ベストも移行しない）。旧記録があれば一度だけ案内を表示する。
  * 保存するもの：ステージごとの記録（挑戦・完了・勝敗の回数、ミッション達成フラグ、最高記録、日時）、
  *   プロローグ表示済み、ストーリーの既読・スキップ、特別演出の表示済み、処理済みの挑戦ID（重複防止）。
  * 解放状態・★数・ランク・アイテムは保存せず、達成フラグから導出する（S4.Mission.progress）。
@@ -16,15 +19,20 @@
 (function (root) {
   'use strict';
   const S4 = (root.S4 = root.S4 || {});
-  const KEY = 'secret4.mission.v1';
-  const BACKUP_KEY = 'secret4.mission.v1.corrupt-backup';
-  const SCHEMA_VERSION = 1;
+  const KEY = 'secret4.mission.v2';
+  const BACKUP_KEY = 'secret4.mission.v2.corrupt-backup';
+  /** Ver.1.4.0 の攻略記録（存在の確認だけに使う。書き込み・削除はしない） */
+  const LEGACY_KEY = 'secret4.mission.v1';
+  const SCHEMA_VERSION = 2;
+  const RULE_VERSION = '2.0.0';
   const ATTEMPT_LOG_MAX = 40;
 
   function emptyState() {
     return {
       schemaVersion: SCHEMA_VERSION,
+      ruleVersion: RULE_VERSION,
       prologueSeen: false,
+      legacyNoticeSeen: false, // 旧ルールの記録についての案内を表示した
       stages: {},
       readStoryIds: [],
       skippedStoryIds: [],
@@ -50,7 +58,7 @@
     return out;
   }
 
-  function sanitizeRecord(r) {
+  function sanitizeRecord(r, maxRemaining) {
     const out = S4.Mission.emptyRecord();
     if (!r || typeof r !== 'object') return out;
     out.attempts = nonNegInt(r.attempts, 0);
@@ -64,7 +72,7 @@
     out.missions.special = out.missions.win && m.special === true;
     const b = r.bestRecords || {};
     out.bestRecords.minTurnsOnWin = Number.isInteger(b.minTurnsOnWin) && b.minTurnsOnWin > 0 ? b.minTurnsOnWin : null;
-    out.bestRecords.maxRemainingOnWin = Number.isInteger(b.maxRemainingOnWin) && b.maxRemainingOnWin >= 1 && b.maxRemainingOnWin <= S4.HAND_SIZE ? b.maxRemainingOnWin : null;
+    out.bestRecords.maxRemainingOnWin = Number.isInteger(b.maxRemainingOnWin) && b.maxRemainingOnWin >= 1 && b.maxRemainingOnWin <= maxRemaining ? b.maxRemainingOnWin : null;
     const a = b.bestAccuracyOnWin;
     out.bestRecords.bestAccuracyOnWin = a && Number.isInteger(a.hits) && Number.isInteger(a.attacks) && a.attacks > 0 && a.hits >= 0 && a.hits <= a.attacks ? { hits: a.hits, attacks: a.attacks } : null;
     out.bestRecords.maxCombo = nonNegInt(b.maxCombo, 0);
@@ -78,11 +86,14 @@
     const out = emptyState();
     if (!data || typeof data !== 'object') return out;
     out.prologueSeen = data.prologueSeen === true;
+    out.legacyNoticeSeen = data.legacyNoticeSeen === true;
     const validIds = S4.MISSION_STAGES.map(function (s) { return String(s.id); });
     if (data.stages && typeof data.stages === 'object') {
       Object.keys(data.stages).forEach(function (k) {
         if (validIds.indexOf(k) < 0) return;
-        out.stages[k] = sanitizeRecord(data.stages[k]);
+        // 最大残り手札：個人戦は自分の手札（4枚）、タッグ戦はチームの合計（8枚）まで
+        const tag = S4.Mission.isTag(S4.Mission.stage(k));
+        out.stages[k] = sanitizeRecord(data.stages[k], S4.HAND_SIZE * (tag ? 2 : 1));
       });
     }
     const storyIds = S4.STORY_ORDER || null;
@@ -112,6 +123,7 @@
       loaded: false,
       lastError: null, // 'unavailable' | 'write' | null
       recovered: false, // 壊れたデータを退避して初期状態から始めた
+      legacyExists: false, // Ver.1.4.0 の攻略記録（secret4.mission.v1）が端末内にある
 
       storage: function () {
         try { return getStorage ? getStorage() : null; } catch (e) { return null; }
@@ -137,7 +149,24 @@
         }
         this.state = sanitize(data);
         this.loaded = true;
+        this.legacyExists = false;
+        if (ls) {
+          // 旧記録は存在の確認だけ（読み込んだ内容は使わず、削除・変換もしない）
+          try { this.legacyExists = ls.getItem(LEGACY_KEY) != null; } catch (e) { this.legacyExists = false; }
+        }
         return this.state;
+      },
+
+      /** 旧ルールの記録についての案内を表示するか（旧記録があり、まだ表示していない） */
+      needsLegacyNotice: function () {
+        this.ensure();
+        return this.legacyExists && !this.state.legacyNoticeSeen;
+      },
+      markLegacyNoticeSeen: function () {
+        const s = this.ensure();
+        if (s.legacyNoticeSeen) return;
+        s.legacyNoticeSeen = true;
+        this.save();
       },
 
       ensure: function () {
@@ -265,7 +294,10 @@
 
       /** ミッションモードの攻略記録だけを削除する（通常の設定は変更しない） */
       reset: function () {
+        // 旧記録（secret4.mission.v1）には触れない。旧記録の案内を表示済みであることは引き継ぐ
+        const noticeSeen = this.state.legacyNoticeSeen;
         this.state = emptyState();
+        this.state.legacyNoticeSeen = noticeSeen;
         this.loaded = true;
         const ls = this.storage();
         if (!ls) { this.lastError = 'unavailable'; return false; }
@@ -292,7 +324,9 @@
   S4.MissionStorage = {
     KEY: KEY,
     BACKUP_KEY: BACKUP_KEY,
+    LEGACY_KEY: LEGACY_KEY,
     SCHEMA_VERSION: SCHEMA_VERSION,
+    RULE_VERSION: RULE_VERSION,
     emptyState: emptyState,
     sanitize: sanitize,
     createStore: createStore,

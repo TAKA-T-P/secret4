@@ -1,6 +1,6 @@
 /* =========================================================
  * SECRET 4 - howto.js
- * 「あそびかた」スライドの内容。
+ * 「あそびかた」スライドの内容（Ver.2.0.0 の新ルール・全28ページ）。
  * ========================================================= */
 (function (root) {
   'use strict';
@@ -15,6 +15,7 @@
       faceUp: value != null && !o.down,
       landscape: !!o.landscape,
       backColor: o.back,
+      backSuit: o.backSuit,
       extraClass: 'illus-card' + (o.cls ? ' ' + o.cls : '')
     });
   }
@@ -28,27 +29,142 @@
     return card('spade', null, { back: back, cls: cls });
   }
 
-  /** 座席の図（タブレットを囲む配置）。n人分のマークを座席の位置に置く */
+  /** マーク記号（マークの色つき） */
+  function suitMark(key) {
+    const s = S4.getSuit(key);
+    return h('span', { class: 'illus-suit color-' + s.color, text: s.symbol });
+  }
+
+  /** タッグ戦のチームID（♠♣ = BLACK、♥♦ = RED） */
+  function teamOfSuit(key) {
+    return key === 'spade' || key === 'club' ? 'black' : 'red';
+  }
+
+  /** 場札（裏面に所属マーク）。value を指定すると表向き */
+  function field(suitKey, value, cls) {
+    return card(suitKey, value, { backSuit: suitKey, cls: cls });
+  }
+
+  /** ペアで取られたあとの空欄 */
+  function emptySlot() {
+    return h('div', { class: 'illus-slot-empty' });
+  }
+
+  /**
+   * 場札の1列。o.count 枚、o.up = { 列内の位置: 数字 } で表向きのカード、
+   * o.pick = 1枚目にめくったカードの位置、o.empty = 空欄の位置、o.state = 'legal' | 'dim'
+   */
+  function fieldRow(suitKey, o) {
+    o = o || {};
+    const n = o.count || 5;
+    const cards = [];
+    for (let i = 0; i < n; i++) {
+      if (o.empty && o.empty.indexOf(i) >= 0) cards.push(emptySlot());
+      else if (o.up && o.up[i] != null) cards.push(field(suitKey, o.up[i], o.pick === i ? 'glow-gold' : ''));
+      else cards.push(field(suitKey, null));
+    }
+    return h('div', { class: 'illus-frow' + (o.state ? ' is-' + o.state : '') }, [
+      h('div', { class: 'illus-frow-label' }, [suitMark(suitKey)]),
+      h('div', { class: 'illus-frow-cards' }, cards)
+    ]);
+  }
+
+  function fieldBox(children, cls) {
+    return h('div', { class: 'illus-field' + (cls ? ' ' + cls : '') }, children);
+  }
+
+  /** タッグ戦のチームのまとまり */
+  function teamBox(teamId, children) {
+    const t = S4.getTeam(teamId);
+    return h('div', { class: 'illus-team team-' + teamId }, [h('div', { class: 'illus-team-name', text: t.label })].concat(children));
+  }
+
+  /** ターン順の帯。keys = マークの並び、o.out = 脱落したマーク */
+  function turnStrip(keys, o) {
+    o = o || {};
+    const kids = [];
+    keys.forEach(function (k, i) {
+      if (i > 0) kids.push(h('span', { class: 'illus-turn-arrow', text: '→' }));
+      const s = S4.getSuit(k);
+      kids.push(h('span', { class: 'illus-turn color-' + s.color + ' team-' + teamOfSuit(k), text: s.symbol }));
+    });
+    if (o.more) kids.push(h('span', { class: 'illus-turn-arrow', text: '→ …' }));
+    return h('div', { class: 'illus-turns' }, [
+      o.label ? h('div', { class: 'illus-turns-label', text: o.label }) : null,
+      h('div', { class: 'illus-turns-row' }, kids)
+    ]);
+  }
+
+  /**
+   * 座席の図（タブレットを囲む配置）。マークは人数ごとのルール（S4.suitFor）から取得する。
+   * 4人（タッグ戦）は、各座席にチームの色の輪をつける（o.legend でチームの凡例も表示）。
+   */
   function seatMap(n, opts) {
     const o = opts || {};
     const seats = S4.SEATS[n];
+    const rule = S4.getRule(n, 'basic');
+    const tagBattle = rule.battleType === 'tag';
     const order = S4.getTurnOrder(n);
     const table = h('div', { class: 'illus-table' }, [h('div', { class: 'illus-tablet' }, [h('span', { text: 'TABLET' })])]);
     seats.forEach(function (st, i) {
-      const suit = S4.SUITS[i];
-      const cls = 'illus-seat at-' + st.position + ' color-' + suit.color +
+      const suit = S4.suitFor(n, i);
+      const team = tagBattle ? S4.teamOf(rule, i) : null;
+      const cls = 'illus-seat at-' + st.position + ' color-' + suit.color + (team ? ' team-' + team : '') +
         (o.out === i ? ' is-out' : '') + (o.target === i ? ' is-target' : '') + (o.attacker === i ? ' is-attacker' : '');
       table.appendChild(h('div', { class: cls }, [
         h('b', { text: suit.symbol }),
         h('span', { text: (i + 1) + 'P' + (o.showOrder ? '・' + (order.indexOf(i) + 1) + '番' : '') })
       ]));
     });
-    return h('div', { class: 'illus-seatmap' }, [table, o.label ? h('div', { class: 'illus-seat-label', text: o.label }) : null]);
+    let legend = null;
+    if (tagBattle && o.legend) {
+      legend = h('div', { class: 'illus-team-legend' }, S4.TEAMS.map(function (t) {
+        return h('div', { class: 'illus-team-chip team-' + t.id }, [h('b', { text: t.label.replace(' TEAM', '') })].concat(
+          t.members.map(function (m) { return h('span', {}, [suitMark(S4.suitFor(n, m).key), String(m + 1) + 'P']); })
+        ));
+      }));
+    }
+    return h('div', { class: 'illus-seatmap' }, [table, o.label ? h('div', { class: 'illus-seat-label', text: o.label }) : null, legend]);
+  }
+
+  /** 人数別の対戦形式・マーク・使用数字の表（ルール設定から生成） */
+  function rulesTable() {
+    const kids = [];
+    S4.SUPPORTED_PLAYER_COUNTS.forEach(function (n) {
+      const byCount = S4.RULES_BY_PLAYER_COUNT[n];
+      const bt = S4.BATTLE_TYPES[byCount.battleType];
+      const beg = S4.getRule(n, 'beginner');
+      const bas = S4.getRule(n, 'basic');
+      kids.push(h('div', { class: 'ir-who' }, [h('b', { text: n + '人' }), h('small', { text: bt.label })]));
+      kids.push(h('div', { class: 'ir-suits' }, byCount.suits.map(suitMark)));
+      kids.push(h('div', { class: 'ir-nums' }, [
+        h('span', { text: '初心者 1～' + beg.maxNumber }),
+        h('span', { text: '基本 1～' + bas.maxNumber })
+      ]));
+    });
+    return h('div', { class: 'illus-rules' }, kids);
+  }
+
+  function numberPad(max, on) {
+    const pad = h('div', { class: 'illus-pad' });
+    for (let n = 1; n <= max; n++) pad.appendChild(h('span', { class: 'illus-num' + (n === on ? ' on' : ''), text: String(n) }));
+    return pad;
+  }
+
+  /** CPUの名札（あそびかた用） */
+  function cpuChip(suitKey, name) {
+    const s = S4.getSuit(suitKey);
+    return h('div', { class: 'illus-cpu color-' + s.color }, [h('b', { text: s.symbol }), h('span', { text: name })]);
+  }
+
+  function perRow(n) {
+    return S4.getRule(n, 'basic').fieldCardsPerPlayer;
   }
 
   S4.HOWTO_SLIDES = [
+    /* ---------- 1～6ページ：基本 ---------- */
     {
-      title: 'どんなゲーム？',
+      title: 'シークレット4とは？',
       illus: function () {
         return h('div', { class: 'illus' }, [
           row([hidden('red'), hidden('red'), hidden('red', 'glow-gold'), hidden('red')]),
@@ -57,11 +173,37 @@
       },
       text: [
         '<b>相手の秘密の数字をすべて見破ったら勝ち！</b>',
-        '記憶力・推理力・駆け引きで戦う、2～4人用のカードバトルです。'
+        '記憶力・推理力・駆け引きで戦う、2～4人用のカードバトルです。',
+        '2人は<b>1対1</b>、3人は<b>三つ巴</b>、4人は<b>2対2のタッグバトル</b>で戦います。'
       ]
     },
     {
-      title: '秘密の数字を選ぼう',
+      title: '対戦形式と使用カード',
+      illus: function () {
+        return h('div', { class: 'illus' }, [rulesTable()]);
+      },
+      text: [
+        '人数によって、対戦形式・使うマーク・使う数字が変わります。',
+        '<b>初心者ルール</b>はどの人数でも<b>1～8</b>。3人対戦は ♠♥♦ の3つのマークを使います。',
+        'どの人数でも、秘密の数字（手札）は1人<b>4枚</b>です。'
+      ]
+    },
+    {
+      title: '作戦タイム',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          tag('作戦タイム', 'gold big'),
+          row([seatMap(2, { label: '2人' }), seatMap(3, { label: '3人' })], 'seatmaps')
+        ]);
+      },
+      text: [
+        '対戦の前に<b>作戦タイム</b>で、秘密の数字を決めます。',
+        '人間どうしで遊ぶときは、交代画面でタブレットを順番に渡します。ほかの人は画面を見ないようにしよう！',
+        '時間制限はありません。じっくり作戦を考えよう。'
+      ]
+    },
+    {
+      title: '手札4枚の選択',
       illus: function () {
         return h('div', { class: 'illus' }, [
           row([card('spade', 2), card('spade', 4), card('spade', 7), card('spade', 9)]),
@@ -69,75 +211,167 @@
         ]);
       },
       text: [
-        '自分のマーク（1P ♠ / 2P ♥ / 3P ♣ / 4P ♦）のカードから、好きな数字を<b>4つ</b>選びます。',
+        '自分のマークのカードから、好きな数字を<b>4つ</b>選びます（ランダムに選ぶこともできます）。',
         '選んだカードは小さい順に並べられ、裏向きになります。',
         '対戦中は<b>自分のカードも見られません</b>。選んだ数字を覚えておこう！'
       ]
     },
     {
-      title: '中央のカードをめくろう',
+      title: 'マークごとの場札',
       illus: function () {
         return h('div', { class: 'illus' }, [
-          h('div', { class: 'illus-grid' }, [
-            card('spade', null, { landscape: true }), card('heart', 8, { landscape: true }), card('spade', null, { landscape: true }),
-            card('spade', 5, { landscape: true }), card('spade', null, { landscape: true }), card('spade', null, { landscape: true })
+          row([hidden('blue'), hidden('blue'), hidden('blue'), hidden('blue')], 'small'),
+          tag('選ばなかった ♠ の残り → ♠ の場札', 'gold'),
+          fieldBox([fieldRow('spade', { count: perRow(2) })])
+        ]);
+      },
+      text: [
+        '選ばなかった残りのカードは、シャッフルされて<b>自分の列の場札</b>になります。',
+        '場札は<b>プレイヤーごと・マークごとの列</b>。裏面のマークで、誰の列かが分かります。',
+        '1列の枚数は、初心者ルールで4枚、基本ルールで2人は6枚・3人と4人は5枚。<b>カードの位置は最後まで変わりません</b>。'
+      ]
+    },
+    {
+      title: '1ターンの流れ',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          h('div', { class: 'illus-choice' }, [
+            tag('① 場札を1枚ずつ、2枚めくる', 'gold'),
+            tag('② 推理アタック（相手の数字を当てる）', 'gold'),
+            tag('③ 正解なら 連続攻撃 か ターン終了', '')
           ])
         ]);
       },
       text: [
-        '自分のターンでは、まず中央のカードから<b>2枚</b>めくります。',
-        '数字がそろわなかったカードは、少しすると裏向きに戻ります。',
-        'どこに何があったか、<b>しっかり覚えよう！</b>'
+        'ターンの最初に、場札を<b>1枚ずつ合計2枚</b>めくります（神経衰弱）。1枚目の数字を見てから2枚目を選べます。',
+        '2枚目は<b>めくれる列に決まりがあります</b>（次のページから説明します）。',
+        'めくれる組み合わせが残っていないときは、めくらずに推理アタックから始まります。'
       ]
     },
+    /* ---------- 7～11：場札の選び方・ペア ---------- */
     {
-      title: 'ペアをそろえよう',
+      title: '2人対戦の場札選択',
       illus: function () {
+        const n = perRow(2);
         return h('div', { class: 'illus' }, [
-          row([card('spade', 3, { landscape: true, cls: 'glow-gold' }), card('heart', 3, { landscape: true, cls: 'glow-gold' })]),
-          tag('PAIR GET！', 'gold big')
+          fieldBox([
+            fieldRow('heart', { count: n, state: 'legal' }),
+            fieldRow('spade', { count: n, up: { 2: 6 }, pick: 2, state: 'dim' })
+          ]),
+          tag('2枚目は 反対側の列から！', 'gold')
         ]);
       },
       text: [
-        '同じ数字の2枚がそろったら<b>ペア獲得</b>！',
-        'ペアを取ったターンは<b>「ガード」</b>がつきます（→9ページ）。',
-        'めくれるのは1ターンに2枚だけ。続けてめくることはできません。'
+        '<b>自分の列から1枚</b>・<b>相手の列から1枚</b>めくります。どちらを先にめくってもOK。',
+        '1枚目と<b>同じ列から2枚目は選べません</b>。選べる列は光って表示されます。'
       ]
     },
     {
-      title: '相手の秘密を推理しよう',
+      title: '3人対戦の場札選択',
+      illus: function () {
+        const n = perRow(3);
+        return h('div', { class: 'illus' }, [
+          fieldBox([
+            fieldRow('heart', { count: n, up: { 1: 3 }, pick: 1, state: 'dim' }),
+            fieldRow('diamond', { count: n, state: 'legal' }),
+            fieldRow('spade', { count: n, state: 'legal' })
+          ]),
+          tag('2枚目は ちがうマークの列から！', 'gold')
+        ]);
+      },
+      text: [
+        '<b>ちがうマークの列</b>から1枚ずつめくります。同じ列から2枚は選べません。',
+        '自分の列を使わなくてもOK。たとえば ♠ の人が <b>♥＋♦</b> をめくることもできます。'
+      ]
+    },
+    {
+      title: 'タッグ戦の場札選択',
+      illus: function () {
+        const n = perRow(4);
+        return h('div', { class: 'illus' }, [
+          h('div', { class: 'illus-teams' }, [
+            teamBox('black', [fieldBox([
+              fieldRow('club', { count: n, up: { 0: 5 }, pick: 0, state: 'dim' }),
+              fieldRow('spade', { count: n, state: 'dim' })
+            ])]),
+            teamBox('red', [fieldBox([
+              fieldRow('heart', { count: n, state: 'legal' }),
+              fieldRow('diamond', { count: n, state: 'legal' })
+            ])])
+          ]),
+          tag('2枚目は 反対のチームの場札から！', 'gold')
+        ]);
+      },
+      text: [
+        '<b>BLACK TEAM（♠♣）の場札から1枚</b>・<b>RED TEAM（♥♦）の場札から1枚</b>めくります。',
+        'チームの中ならどちらの列でもOK。味方の列を先にめくってもかまいません。',
+        '<b>♠＋♣</b> や <b>♥＋♦</b> のように、同じチームどうしの組み合わせはめくれません。'
+      ]
+    },
+    {
+      title: 'ペア成立とガード',
       illus: function () {
         return h('div', { class: 'illus' }, [
-          row([card('heart', 5, { landscape: true }), tag('中央に ♥5 がある！', 'red')]),
+          row([field('spade', 3, 'glow-gold'), field('heart', 3, 'glow-gold'),
+            h('div', { class: 'illus-shield illus-shield-sm', html: S4.Effects.ICONS.shield })]),
+          tag('PAIR GET！ ＋ GUARD', 'gold big')
+        ]);
+      },
+      text: [
+        '2枚が同じ数字なら<b>ペア獲得</b>！ そのターンは<b>「ガード」</b>がつきます（→17ページ）。',
+        '取られたカードの場所は<b>空欄のまま</b>。ほかのカードが動いたり、詰められたりはしません。',
+        'ペアを取っても、続けてめくることはできません。'
+      ]
+    },
+    {
+      title: 'ペア不成立',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          fieldBox([
+            fieldRow('heart', { count: 4, up: { 1: 8 }, empty: [3] }),
+            fieldRow('spade', { count: 4, up: { 2: 5 }, empty: [0] })
+          ]),
+          tag('約2秒後に、その場所で裏向きに戻る', '')
+        ]);
+      },
+      text: [
+        '数字がそろわなかった2枚は、少しのあいだ表示されたあと、<b>元の場所で裏向き</b>に戻ります。',
+        '場札の位置は変わらないので、どこに何があったか<b>しっかり覚えよう！</b>'
+      ]
+    },
+    /* ---------- 12～18：推理アタック ---------- */
+    {
+      title: '推理アタック',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          row([hidden('red'), hidden('red', 'glow-gold'), hidden('red'), hidden('red')], 'small'),
+          numberPad(S4.getRule(2, 'basic').maxNumber, 7),
+          h('div', { class: 'illus-btn', text: '攻撃する' })
+        ]);
+      },
+      text: [
+        '相手の<b>裏向きの手札を1枚タップ</b>して、数字を予想します。',
+        '数字を選んで<b>「攻撃する」</b>を押したら決定！押す前なら変更・キャンセルできます。',
+        '自分や味方のカード、脱落した人のカードは攻撃できません。'
+      ]
+    },
+    {
+      title: '推理のコツ',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          fieldBox([fieldRow('heart', { count: perRow(2), up: { 3: 5 }, pick: 3 })]),
+          tag('♥5 は場札にある ＝ 手札にはない！', 'red'),
           row([hidden('red'), card('heart', 4), hidden('red'), hidden('red')], 'small'),
           tag('♥4 の右側は 5 より大きい…？', 'gold')
         ]);
       },
       text: [
-        '中央に出た<b>相手のマークの数字</b>は、相手の手札には<b>存在しません</b>。',
-        '相手の手札も小さい順に並んでいます。公開されたカードの左右もヒントになるよ！'
+        '場札は手札に選ばれなかったカード。<b>相手の列でめくられた数字</b>は、相手の手札には<b>ありません</b>。',
+        '手札は小さい順に並んでいます。公開されたカードの左右もヒントになるよ！'
       ]
     },
     {
-      title: '攻撃しよう',
-      illus: function () {
-        const pad = h('div', { class: 'illus-pad' });
-        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(function (n) {
-          pad.appendChild(h('span', { class: 'illus-num' + (n === 7 ? ' on' : ''), text: String(n) }));
-        });
-        return h('div', { class: 'illus' }, [
-          row([hidden('red'), hidden('red', 'glow-gold'), hidden('red'), hidden('red')], 'small'),
-          pad,
-          h('div', { class: 'illus-btn', text: '攻撃する' })
-        ]);
-      },
-      text: [
-        '相手の裏向きカードを<b>1枚タップ</b>して、数字を予想します。',
-        '数字を選んで<b>「攻撃する」</b>を押したら決定！押す前なら変更・キャンセルできます。'
-      ]
-    },
-    {
-      title: '正解したら連続攻撃！',
+      title: '攻撃成功・連続攻撃',
       illus: function () {
         return h('div', { class: 'illus' }, [
           row([card('heart', 1), card('heart', 7, { cls: 'glow-gold' }), hidden('red'), hidden('red')], 'small'),
@@ -146,13 +380,27 @@
         ]);
       },
       text: [
-        '正解するとそのカードが表になります。',
-        'そのあと<b>「連続攻撃する」</b>か<b>「ターン終了」</b>を選べます。',
-        '連続攻撃は何回でもOK。でも、ミスするとペナルティ！'
+        '正解するとそのカードが表になり、<b>「連続攻撃する」</b>か<b>「ターン終了」</b>を選べます。',
+        '連続攻撃は何回でもOK。最大で<b>2人対戦は4 COMBO</b>、<b>3人対戦・タッグ戦は8 COMBO</b>まで！',
+        'ただし、ミスするとペナルティ。引きぎわも大切です。'
       ]
     },
     {
-      title: '間違えるとピンチ！',
+      title: '攻撃相手の変更',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          row([seatMap(3, { attacker: 0, target: 1 }), seatMap(3, { attacker: 0, target: 2 })], 'seatmaps'),
+          tag('♥ に HIT → 次は ♦ を攻撃してもOK！', 'gold')
+        ]);
+      },
+      text: [
+        '連続攻撃のたびに、<b>攻撃する相手を自由に選び直せます</b>。コンボ数はそのまま続きます。',
+        '相手を<b>脱落させても</b>、まだ勝負がついていなければ<b>連続攻撃を続けられます</b>。',
+        'タッグ戦では、敵チームの2人を自由に切り替えて攻撃できます。'
+      ]
+    },
+    {
+      title: '攻撃失敗・ペナルティ',
       illus: function () {
         return h('div', { class: 'illus' }, [
           tag('MISS... 推理失敗', 'red big'),
@@ -161,13 +409,13 @@
         ]);
       },
       text: [
-        '攻撃に失敗すると、<b>自分のカードを1枚</b>選んで表向きにします。',
+        '攻撃に失敗すると、<b>自分のカードを1枚</b>選んで表向きにします。そしてターン終了です。',
         'どのカードを公開するかは自分で決められます。',
         '正解の数字は教えてもらえません。'
       ]
     },
     {
-      title: 'ガードでピンチを回避！',
+      title: 'ガードの消滅',
       illus: function () {
         return h('div', { class: 'illus' }, [
           h('div', { class: 'illus-shield', html: S4.Effects.ICONS.shield }),
@@ -175,109 +423,118 @@
         ]);
       },
       text: [
-        'ペアを獲得したターンの<b>最初の攻撃</b>は、間違えても自分のカードを公開しなくてOK。',
-        'ただし、<b>ターンは終了</b>します。',
-        'ガードは次のターンに持ち越せません。2回目以降の連続攻撃にも効きません。'
+        'ガードが効くのは、ペアを獲得したターンの<b>最初の攻撃だけ</b>。間違えても自分のカードを公開しなくてOK（ターンは終了します）。',
+        '最初の攻撃に<b>成功しても、ガードは消えます</b>。2回目以降の連続攻撃には効きません。',
+        'ガードは次のターンに持ち越せません。タッグ戦でも、ガードがつくのはペアを取った本人だけです。'
       ]
     },
     {
-      title: '勝利を目指そう！',
+      title: '個人戦の脱落・勝利',
       illus: function () {
         return h('div', { class: 'illus' }, [
-          h('div', { class: 'illus-crown', html: S4.Effects.ICONS.crown }),
-          row([card('heart', 1), card('heart', 3), card('heart', 5), card('heart', 8)], 'small'),
+          row([seatMap(3, { out: 2, label: '♦3P 脱落' }),
+            h('div', { class: 'illus-crown illus-crown-sm', html: S4.Effects.ICONS.crown })], 'seatmaps'),
           tag('WINNER！', 'gold big')
         ]);
       },
       text: [
-        '相手の4枚をすべて公開させたら<b>勝利</b>！',
-        '自分の4枚を1枚も公開せずに勝つと<b>PERFECT WIN</b>！',
-        '2人対戦の初心者ルールは数字1～9、基本ルールは数字1～10で遊びます。'
+        '手札4枚がすべて公開されたプレイヤーは<b>脱落</b>。最後まで残った1人が<b>勝利</b>！（3人対戦は先に脱落した人ほど下の順位）',
+        '自分の4枚を1枚も公開せずに勝つと<b>PERFECT WIN</b>、残り1枚で勝つと<b>MIRACLE WIN</b>！',
+        '脱落した人の場札の列もそのまま残り、めくることができます。'
+      ]
+    },
+    /* ---------- 19～23：タッグ戦 ---------- */
+    {
+      title: 'タッグ戦のチーム構成',
+      illus: function () {
+        return h('div', { class: 'illus' }, [seatMap(4, { legend: true })]);
+      },
+      text: [
+        '4人対戦は<b>2対2のタッグバトル</b>！',
+        '<b>BLACK TEAM</b>は 1P ♠ と 3P ♣、<b>RED TEAM</b>は 2P ♥ と 4P ♦。味方どうしは<b>向かい合って</b>座ります。',
+        '攻撃できるのは敵チームの手札だけ。味方と力を合わせて戦おう！'
       ]
     },
     {
-      title: 'みんなで対戦！',
+      title: 'チームでの作戦タイム',
       illus: function () {
         return h('div', { class: 'illus' }, [
-          row([seatMap(2, { label: '2人' }), seatMap(3, { label: '3人' }), seatMap(4, { label: '4人' })], 'seatmaps')
+          h('div', { class: 'illus-choice' }, [
+            tag('① BLACK TEAM の作戦タイム', 'gold'),
+            tag('② 交代して RED TEAM の作戦タイム', 'gold')
+          ]),
+          h('div', { class: 'hs-ally color-green' }, [
+            h('div', { class: 'hs-ally-name', text: '味方CPU：ピコ' }),
+            h('div', { class: 'hs-ally-cards' }, [h('b', { text: '♣' }), ' 1・3・6・8'])
+          ])
         ]);
       },
       text: [
-        '<b>2～4人</b>で遊べます。1台のタブレットをみんなで囲んで対戦！',
-        '3人：初心者ルール 1～7／基本ルール 1～8　4人：初心者ルール 1～6／基本ルール 1～7',
-        'どの人数でも、手札は1人<b>4枚</b>です。'
+        '作戦タイムは<b>チームごと</b>。味方どうしは相談したり、数字を教え合ったりしてOK！敵チームには見せないでね。',
+        '味方がCPUのときは、<b>味方CPUの4枚</b>が作戦情報として表示されます。',
+        '対戦が始まったら、味方の手札も裏向き。もう一度見ることはできません。'
       ]
     },
     {
-      title: '攻撃する相手を選ぼう！',
+      title: 'タッグ戦のターン順',
       illus: function () {
         return h('div', { class: 'illus' }, [
-          seatMap(4, { attacker: 0, target: 2, label: '♠1P が ♣3P を攻撃' })
+          turnStrip(['spade', 'heart', 'club', 'diamond', 'spade'], { label: '全員が残っているとき', more: true }),
+          turnStrip(['spade', 'heart', 'club', 'heart', 'spade'], { label: '♦ が脱落したとき', more: true })
         ]);
       },
       text: [
-        '3人以上のときは、まだ残っている<b>好きな相手</b>を攻撃できます。',
-        '攻撃したい相手の<b>裏向きのカードをタップ</b>しよう。',
-        '「攻撃する」を押す前なら、別のカードに選び直せます。'
+        'BLACK TEAM と RED TEAM が<b>交互に</b>行動します。チームの中の2人も交互に番が来ます。',
+        '1人が脱落したチームは、<b>残ったメンバーがチームの番を毎回</b>担当します。',
+        'だから、人数が減ってもチームの攻撃チャンスは同じ！'
       ]
     },
     {
-      title: '連続攻撃のルール',
+      title: '脱落後の参謀',
       illus: function () {
         return h('div', { class: 'illus' }, [
-          row([hidden('green'), hidden('green', 'glow-gold'), card('club', 5), hidden('green')], 'small'),
-          tag('連続攻撃できるのは同じ相手だけ！', 'gold')
+          tag('SUPPORT MODE', 'gold big'),
+          tag('参謀として味方をサポートしよう！', '')
         ]);
       },
       text: [
-        '1回目の攻撃を決定すると、そのターンの<b>攻撃相手が決まります</b>。',
-        '正解して連続攻撃するときは、<b>同じ相手</b>のカードしか選べません。',
-        '相手を変えたいときは、ターン終了して次のチャンスを待とう。'
+        '自分が脱落しても、味方が残っていれば<b>チームの負けではありません</b>。',
+        '<b>参謀</b>として味方をサポートしよう！人間どうしなら、相談やアドバイスも自由です。',
+        '味方がCPUのときは、CPUの戦いを見守ろう。'
       ]
     },
     {
-      title: '最後まで生き残れ！',
+      title: 'タッグ戦の勝利',
       illus: function () {
         return h('div', { class: 'illus' }, [
-          row([seatMap(4, { out: 3, label: '♦4P 脱落' }), tag('ELIMINATED！', 'red big')], 'seatmaps')
+          h('div', { class: 'illus-crown illus-crown-sm', html: S4.Effects.ICONS.crown }),
+          tag('BLACK TEAM WIN！', 'gold big'),
+          h('div', { class: 'illus-choice illus-choice-row' }, [tag('TEAM PERFECT WIN', 'gold'), tag('TEAM MIRACLE WIN', 'gold'), tag('TEAM COMEBACK', 'gold')])
         ]);
       },
       text: [
-        '4枚すべてが公開されたプレイヤーは<b>脱落</b>。最後まで残った1人が<b>勝利</b>！',
-        '先に脱落した人ほど順位が下になります。',
-        '脱落した人のマークのカードも、中央に残っていればペアに使えます。'
+        '<b>敵チーム2人の手札をすべて公開</b>させたらチームの勝利！途中で脱落した味方も一緒に勝利です。',
+        'チーム8枚をすべて守って勝つと<b>TEAM PERFECT WIN</b>、チームの残りが1枚で勝つと<b>TEAM MIRACLE WIN</b>！',
+        '味方が脱落したあとに勝つと<b>TEAM COMEBACK</b>。タッグ戦は個人の順位ではなく、チームの勝敗で決まります。'
       ]
     },
+    /* ---------- 24～25：CPU ---------- */
     {
-      title: 'タブレットを囲んで遊ぼう！',
+      title: 'CPU対戦・混合対戦',
       illus: function () {
         return h('div', { class: 'illus' }, [
-          row([seatMap(3, { showOrder: true, label: '3人' }), seatMap(4, { showOrder: true, label: '4人' })], 'seatmaps')
+          h('div', { class: 'illus-cpu-row' }, [cpuChip('heart', '敵CPU'), cpuChip('diamond', '敵CPU')]),
+          h('div', { class: 'illus-cpu-row' }, [cpuChip('spade', 'YOU'), cpuChip('club', '味方CPU')])
         ]);
       },
       text: [
-        '画面の<b>下・上・左・右</b>に座ります。各プレイヤーの手札は、その人から見て正しい向きで表示されます。',
-        'ターンは<b>時計回り</b>に進みます（先攻のプレイヤーから）。',
-        '手札を選ぶときは、ほかの人は画面を見ないようにしよう。'
+        '<b>「CPU対戦」</b>なら1人でCPUと対戦！4人のときは<b>味方CPU1人と組んで、敵CPU2人</b>と戦います。',
+        '<b>「みんなで対戦」</b>では、2P～4Pを人間にするかCPUにするかを選べます（1Pは人間）。',
+        'CPUが使うのは、あなたと同じように見えている情報だけ。人間が全員脱落してもCPUの対戦が続くときは、観戦か結果までスキップを選べます。'
       ]
     },
     {
-      title: 'CPUに挑戦！',
-      illus: function () {
-        return h('div', { class: 'illus' }, [
-          h('div', { class: 'illus-cpu-row' }, [cpuChip('heart', 'CPU 1'), cpuChip('club', 'CPU 2'), cpuChip('diamond', 'CPU 3')]),
-          row([hidden('blue'), hidden('blue'), hidden('blue'), hidden('blue')], 'small'),
-          tag('YOU', 'gold')
-        ]);
-      },
-      text: [
-        'タイトルの<b>「CPU対戦」</b>なら、1人でCPUと対戦できます（CPUは1～3人）。',
-        'CPUの手札は自動で決まります。あなたの手札は画面の下、CPUは上側に表示されます。',
-        'CPUのターン中は操作できません。CPUの動きをよく見て、情報を集めよう！'
-      ]
-    },
-    {
-      title: 'CPUの強さを選ぼう！',
+      title: 'CPUの強さ・設定',
       illus: function () {
         return h('div', { class: 'illus illus-levels' }, S4.CPU_LEVELS.map(function (lv) {
           return h('div', { class: 'illus-level' }, [
@@ -288,112 +545,51 @@
       },
       text: [
         'CPUの強さは<b>Lv.1～Lv.5とMAX</b>の6段階。CPUごとに選べます（最初はLv.3）。',
-        '強いCPUほど中央のカードや攻撃の結果をたくさん覚えていて、推理も上手です。',
-        'まずはLv.1やLv.2から挑戦してみよう！'
+        '強いCPUほど場札や攻撃の結果をたくさん覚えていて、推理も上手です。',
+        'CPUの速さやセリフは<b>「設定」</b>で変えられます。まずはLv.1やLv.2から挑戦してみよう！'
       ]
     },
-    {
-      title: 'みんなでCPUと対戦！',
-      illus: function () {
-        return h('div', { class: 'illus' }, [
-          row([seatMap(4, { label: '人間2人＋CPU2人' })], 'seatmaps'),
-          tag('2P～4Pは「人間」「CPU」を選べる', 'gold')
-        ]);
-      },
-      text: [
-        '<b>「みんなで対戦」</b>では、2P～4Pを人間にするかCPUにするかを選べます（1Pは人間）。',
-        '人間が2人以上いるときは、いつものようにタブレットを囲んで遊びます。',
-        'CPUの手札選択や交代画面はありません。CPUのターンは自動で進みます。'
-      ]
-    },
-    {
-      title: 'CPUも情報を集めて推理する！',
-      illus: function () {
-        return h('div', { class: 'illus' }, [
-          row([card('heart', 3), card('club', 3), hidden('red', 'glow-gold')], 'small'),
-          tag('CPU THINKING...', 'gold')
-        ]);
-      },
-      text: [
-        'CPUが使うのは、<b>あなたと同じように見えている情報だけ</b>です。',
-        'めくられた中央のカード、公開されたカード、攻撃の結果などを覚えて推理します。',
-        '裏向きの手札や、まだ誰も見ていない中央のカードをCPUがのぞき見することはありません。'
-      ]
-    },
-    {
-      title: '観戦・結果スキップ',
-      illus: function () {
-        return h('div', { class: 'illus' }, [
-          tag('ELIMINATED...', 'red big'),
-          h('div', { class: 'illus-choice' }, [tag('最後まで観戦する', 'gold'), tag('結果までスキップ', ''), tag('もう一度対戦する', '')])
-        ]);
-      },
-      text: [
-        '人間が全員脱落しても、CPUが2人以上残っていれば対戦は続きます。',
-        '<b>最後まで観戦</b>するか、<b>結果までスキップ</b>するかを選べます（観戦中もMENUからスキップできます）。',
-        'スキップしても、勝敗は同じルールで最後まで対戦して決まります。'
-      ]
-    },
-    /* ---------- 第5段階：名探偵への道（ミッションモード） ---------- */
+    /* ---------- 26～28：名探偵への道（ミッションモード） ---------- */
     {
       title: '名探偵への道',
       illus: function () {
         return h('div', { class: 'illus' }, [
           tag('MISSION MODE', 'gold big'),
-          h('div', { class: 'illus-choice' }, [tag('STAGE 01 ✓', 'gold'), tag('STAGE 02 ✓', 'gold'), tag('STAGE 03', ''), tag('🔒 STAGE 04', '')])
+          h('div', { class: 'illus-choice' }, [tag('STAGE 08 ✓', 'gold'), tag('STAGE 09　タッグ戦', 'gold'), tag('🔒 STAGE 10', '')])
         ]);
       },
       text: [
         '6人の探偵（CPU）との推理バトルに勝利して、<b>消えた4つの秘宝</b>の事件の真相に迫ろう！',
         'ステージに<b>勝利すると次のステージが解放</b>されます。負けても何度でも挑戦できます。',
-        'CPUの強さ・人数・ルールはステージごとに決まっています。秘密の数字4枚は自由に選べます。'
+        '<b>STAGE 9・15・18・EX</b>はタッグ戦。あなた（♠）は味方の探偵（♣）と組んで戦います。'
       ]
     },
     {
       title: '3つのミッション',
       illus: function () {
         return h('div', { class: 'illus' }, [
-          h('div', { class: 'illus-choice' }, [tag('★ 勝利する', 'gold'), tag('★ 手札を2枚以上残して勝利', 'gold'), tag('★ ステージごとの特別ミッション', 'gold')])
+          h('div', { class: 'illus-choice' }, [tag('★ 勝利する', 'gold'), tag('★ 手札を残して勝利する', 'gold'), tag('★ ステージごとの特別ミッション', 'gold')])
         ]);
       },
       text: [
-        'どのステージにも<b>3つのミッション</b>があり、1つ達成するごとに★が1個もらえます。',
-        '<b>勝利</b>・<b>手札を2枚以上残して勝利</b>・<b>ステージごとの特別ミッション</b>（攻撃の成功回数やコンボなど）。',
-        '★は<b>勝利したときだけ</b>もらえます。対戦中は、MENUや★ボタンでミッションを確認できます。'
+        'どのステージにも<b>3つのミッション</b>があり、1つ達成するごとに★が1個もらえます（★は勝利したときだけ）。',
+        '個人戦：<b>勝利</b>・<b>手札を2枚以上残して勝利</b>・<b>特別ミッション</b>（攻撃の成功回数やコンボなど）。',
+        'タッグ戦：<b>チームで勝利</b>・<b>チームの手札を合計4枚以上残して勝利</b>・<b>チームの特別ミッション</b>。自分が脱落しても、味方が勝てばチームの勝利です。'
       ]
     },
     {
-      title: '★の集め方',
+      title: '★・事件ファイル・探偵ランク',
       illus: function () {
         return h('div', { class: 'illus' }, [
-          h('div', { class: 'illus-choice' }, [tag('1回目　★★☆', ''), tag('2回目　★☆★', ''), tag('合計　★★★', 'gold')])
+          h('div', { class: 'illus-choice illus-choice-row' }, [tag('1回目　★★☆', ''), tag('2回目　★☆★', ''), tag('合計　★★★', 'gold')]),
+          h('div', { class: 'illus-choice illus-choice-row' }, [tag('📁 事件ファイル', 'gold'), tag('🔍 探偵ランク', 'gold')])
         ]);
       },
       text: [
-        '別々の対戦で達成したミッションも<b>合計されます</b>。1回の対戦で3つ全部を達成しなくても大丈夫！',
-        'いちど獲得した★は、負けても<b>なくなりません</b>。',
-        'クリアしたステージにも何度でも挑戦して、すべての★を集めよう！'
-      ]
-    },
-    {
-      title: '事件ファイルと探偵ランク',
-      illus: function () {
-        return h('div', { class: 'illus' }, [
-          tag('📁 事件ファイル', 'gold big'),
-          h('div', { class: 'illus-choice' }, [tag('🔰 探偵見習い', ''), tag('→', ''), tag('🔍 新人探偵', 'gold')])
-        ]);
-      },
-      text: [
-        '<b>事件ファイル</b>では、見つけた手がかりや、読んだストーリーをいつでも読み返せます。',
-        '章をクリアすると<b>探偵ランク</b>が上がります。手がかりを集めて名探偵を目指そう！',
-        'ストーリーはスキップしても、あとから事件ファイルで読めます。'
+        '別々の対戦で達成したミッションも<b>合計されます</b>。いちど獲得した★は、負けても<b>なくなりません</b>。',
+        '<b>事件ファイル</b>では、見つけた手がかりや読んだストーリーをいつでも読み返せます。',
+        '章をクリアすると<b>探偵ランク</b>が上がります。すべての★を集めて名探偵を目指そう！'
       ]
     }
   ];
-
-  /** CPUの名札（あそびかた用） */
-  function cpuChip(suitKey, name) {
-    const s = S4.getSuit(suitKey);
-    return h('div', { class: 'illus-cpu color-' + s.color }, [h('b', { text: s.symbol }), h('span', { text: name })]);
-  }
 })(typeof globalThis !== 'undefined' ? globalThis : window);

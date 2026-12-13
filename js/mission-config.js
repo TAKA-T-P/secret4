@@ -3,7 +3,10 @@
  * ミッションモード「名探偵への道 ～消えた4つの秘宝～」の定義データ。DOMに依存しない。
  *   章・ステージ（通常18＋EX）・特別ミッション・アイテム（手がかり）・探偵ランク
  *
- * ステージのCPUレベル・人数・ルール・先攻は固定。対戦そのものは既存のCPU対戦
+ * ステージのCPUレベル・人数・ルール・先攻は固定。
+ * Ver.2.0.0：4人ステージ（9・15・18・EX）は2対2のタッグ戦。人間は1P・♠（BLACK TEAM）で固定し、
+ * 味方CPUは3P・♣、敵CPUは2P・♥と4P・♦に置く。座席（プレイヤー番号・チーム・役割・CPUレベル）は
+ * seats で明示的に管理し、cpuLevels（2P以降のプレイヤー番号順）は seats から作る。対戦そのものは既存のCPU対戦
  * （S4.Game・S4.buildLineup・CPUの思考）をそのまま使い、CPUの強さは変更しない。
  * 難易度は既存の値（'beginner'／'basic'）、CPUレベルは既存の文字列（'1'～'5'・'MAX'）を使う。
  * ========================================================= */
@@ -33,17 +36,41 @@
       difficulty: difficulty, // 'beginner'（初心者）／'basic'（基本）
       cpuLevels: cpuLevels, // 2P以降のCPUのレベル（プレイヤー番号順）
       firstPlayer: id === 1 ? 0 : 'random', // STAGE 1 のみ人間（1P）が先攻
+      battleType: S4.RULES_BY_PLAYER_COUNT[cpuLevels.length + 1].battleType, // duel／free／tag
+      seats: null, // タッグ戦のみ：座席の明示（tagSt を参照）
       specialMission: special,
-      message: message, // ステージ詳細に表示する挑戦メッセージ（話者は先頭のCPU）
+      message: message, // ステージ詳細に表示する挑戦メッセージ（話者は先頭のCPU。タッグ戦は味方CPU）
       storyId: typeof id === 'number' ? 'stage' + String(id).padStart(2, '0') : 'exclear',
       rewardItemId: null
     }, extra || {});
   }
 
   /**
+   * タッグ戦のステージ。ally：味方CPU（3P・♣）のレベル、enemies：敵CPU（2P・♥、4P・♦）のレベル。
+   * seats はプレイヤー番号順（0：1P ♠ 人間／1：2P ♥ 敵／2：3P ♣ 味方／3：4P ♦ 敵）。
+   */
+  function tagSt(id, chapter, name, ally, enemies, special, message, extra) {
+    const seats = [
+      { id: 0, type: 'human', level: null, team: 'black', role: 'self' },
+      { id: 1, type: 'cpu', level: enemies[0], team: 'red', role: 'enemy' },
+      { id: 2, type: 'cpu', level: ally, team: 'black', role: 'ally' },
+      { id: 3, type: 'cpu', level: enemies[1], team: 'red', role: 'enemy' }
+    ];
+    // 座席とチーム定義（config.js の S4.TEAMS）の対応を確認する
+    seats.forEach(function (s) {
+      const t = S4.getTeam(s.team);
+      if (!t || t.members.indexOf(s.id) < 0) throw new Error('mission seat/team mismatch: ' + id);
+    });
+    const levels = seats.slice(1).map(function (s) { return s.level; });
+    return Object.assign(st(id, chapter, name, 'basic', levels, special, message, extra), { seats: seats });
+  }
+
+  /**
    * 特別ミッションの種類
    *   hits：攻撃成功数／maxCombo：最大コンボ数／pairs：獲得ペア数／
    *   accuracy：攻撃成功率（％。攻撃3回以上が必要）／knockouts：撃破人数／perfectWin：PERFECT WIN
+   *   タッグ戦（チーム合計）：teamHits：攻撃成功数の合計／teamMaxCombo：メンバーの最大コンボの最大値／
+   *   teamKnockouts：攻撃で撃破した人数の合計（ペナルティでの脱落は含まない）／teamRemainingCards：勝敗確定時の裏向きカード合計
    */
   S4.MISSION_STAGES = [
     st(1, 1, 'はじめての推理', 'beginner', ['1'], { type: 'hits', target: 2 }, 'よろしくね！ ぼく、がんばって推理するよ！'),
@@ -54,22 +81,24 @@
     st(6, 2, '三つ巴の推理戦', 'basic', ['1', '2'], { type: 'hits', target: 4 }, '3人の勝負、だれが勝つかな？', { rewardItemId: 'clue_heart' }),
     st(7, 3, '知恵比べ', 'beginner', ['3'], { type: 'accuracy', target: 75 }, 'さて、君の推理力を見せてもらおうか。'),
     st(8, 3, 'ベテランの実力', 'basic', ['3'], { type: 'maxCombo', target: 3 }, '面白い勝負になりそうだ。'),
-    st(9, 3, '探偵たちの集い', 'basic', ['1', '2', '3'], { type: 'hits', target: 5 }, '4人の探偵がそろったね。始めようか。', { rewardItemId: 'clue_club' }),
+    tagSt(9, 3, '探偵たちの集い', '1', ['2', '3'], { type: 'teamHits', target: 5 }, 'ぼくもいっしょに戦うよ！ 2人で力を合わせよう！', { rewardItemId: 'clue_club' }),
     st(10, 4, '鋭い観察眼', 'beginner', ['4'], { type: 'pairs', target: 1 }, 'わずかな手がかりも見逃すな。'),
     st(11, 4, '冷静なる判断', 'basic', ['4'], { type: 'accuracy', target: 75 }, '焦りは推理を曇らせる。冷静にいこう。'),
     st(12, 4, '敏腕探偵バトル', 'basic', ['3', '4'], { type: 'knockouts', target: 1 }, '油断はしない。全力で来い。', { rewardItemId: 'clue_diamond' }),
     st(13, 5, '完全記憶への挑戦', 'beginner', ['5'], { type: 'maxCombo', target: 3 }, '一度見たものは、忘れないよ。'),
     st(14, 5, '名探偵との対決', 'basic', ['5'], { type: 'accuracy', target: 80 }, '君の推理、楽しみにしていたよ。'),
-    st(15, 5, '強者たちの推理戦', 'basic', ['3', '4', '5'], { type: 'knockouts', target: 2 }, '強者ぞろいの推理戦だ。君はどう戦う？', { rewardItemId: 'secret_key' }),
+    tagSt(15, 5, '強者たちの推理戦', '3', ['4', '5'], { type: 'teamKnockouts', target: 2 }, '今回は君の味方だ。2人の推理で強者たちを打ち破ろう。', { rewardItemId: 'secret_key' }),
     st(16, 6, '最強のライバル', 'beginner', ['MAX'], { type: 'accuracy', target: 80 }, 'ようこそ。君の力を確かめさせてもらおう。'),
     st(17, 6, '究極の一騎打ち', 'basic', ['MAX'], { type: 'maxCombo', target: 3 }, '手加減はしない。これが最後の一騎打ちだ。'),
-    st(18, 6, 'シークレットマスター', 'basic', ['5', 'MAX', 'MAX'], { type: 'perfectWin', target: 1 }, 'すべての秘密を守り抜けるかな？', { rewardItemId: 'case_solved' }),
-    st(EX_ID, 'EX', '最強探偵決定戦', 'basic', ['MAX', 'MAX', 'MAX'], { type: 'perfectWin', target: 1 }, '最強の探偵たちが君を待っている。', { rewardItemId: 'extra_trophy' })
+    tagSt(18, 6, 'シークレットマスター', '5', ['MAX', 'MAX'], { type: 'teamMaxCombo', target: 3 }, '最後の推理バトルだね。一緒に真実へたどり着こう。', { rewardItemId: 'case_solved' }),
+    tagSt(EX_ID, 'EX', '最強探偵決定戦', 'MAX', ['MAX', 'MAX'], { type: 'teamRemainingCards', target: 6 }, '最強の探偵とタッグを組み、2人の最強探偵に挑め！', { rewardItemId: 'extra_trophy' })
   ];
   S4.MISSION_EX_ID = EX_ID;
 
   /** 共通ミッション（全ステージ同じ）。防御ミッションの残り枚数 */
   S4.MISSION_DEFENSE_MIN = 2;
+  /** タッグ戦の防御ミッション：勝敗確定時のチームの裏向きカード合計 */
+  S4.MISSION_TEAM_DEFENSE_MIN = 4;
   /** 攻撃成功率ミッションに必要な最低攻撃回数 */
   S4.MISSION_ACCURACY_MIN_ATTACKS = 3;
 

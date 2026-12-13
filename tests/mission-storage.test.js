@@ -96,7 +96,48 @@ test('保存：ミッションごとの達成フラグを保存する（★の�
   play(a, 8, 0, 1, { maxCombo: 3 }); // ★☆★
   const saved = JSON.parse(ls.getItem(KEY));
   eq(saved.stages['8'].missions, { win: true, defense: false, special: true });
-  eq(saved.schemaVersion, 1);
+  eq(saved.schemaVersion, 2);
+  eq(saved.ruleVersion, '2.0.0');
+});
+
+/* ---------- Ver.2.0.0：新ルール専用の保存キーと旧記録（§42） ---------- */
+
+const V1_DATA = JSON.stringify({ schemaVersion: 1, prologueSeen: true, stages: { 1: { attempts: 3, wins: 2, losses: 1, completedBattles: 3, missions: { win: true, defense: true, special: true } } } });
+
+test('保存（v2）：新ルールの記録は secret4.mission.v2 に保存し、旧記録 secret4.mission.v1 を変更・削除しない', function () {
+  eq(KEY, 'secret4.mission.v2');
+  eq(S4.MissionStorage.LEGACY_KEY, 'secret4.mission.v1');
+  const ls = fakeStorage();
+  ls.setItem('secret4.mission.v1', V1_DATA);
+  const a = newStore(ls);
+  a.load();
+  // 旧ルールの★・勝利数・プロローグ既読を自動移行しない
+  eq(a.progress().starTotal, 0);
+  eq(a.record(1).wins, 0);
+  eq(a.state.prologueSeen, false);
+  play(a, 1, 0, 3, {});
+  a.markPrologueSeen();
+  ok(ls.getItem(KEY), 'v2 に保存');
+  eq(ls.getItem('secret4.mission.v1'), V1_DATA, '旧記録はそのまま');
+  ok(a.reset());
+  eq(ls.getItem('secret4.mission.v1'), V1_DATA, 'リセットしても旧記録は削除しない');
+});
+
+test('保存（v2）：旧記録があれば一度だけ案内を表示する（旧記録がなければ表示しない）', function () {
+  const ls = fakeStorage();
+  ls.setItem('secret4.mission.v1', V1_DATA);
+  const a = newStore(ls);
+  a.load();
+  eq(a.needsLegacyNotice(), true);
+  a.markLegacyNoticeSeen();
+  eq(a.needsLegacyNotice(), false);
+  const b = newStore(ls);
+  b.load();
+  eq(b.needsLegacyNotice(), false, '表示済みは保存される');
+  eq(ls.getItem('secret4.mission.v1'), V1_DATA);
+  const c = newStore(fakeStorage());
+  c.load();
+  eq(c.needsLegacyNotice(), false, '旧記録なし');
 });
 
 test('保存：挑戦回数・勝利回数・敗北回数・完了回数が正しい', function () {

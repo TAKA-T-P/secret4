@@ -9,7 +9,13 @@
  * 古い処理が実行されないようにする。MENUを開いている間はCPUの次の操作を一時停止する。
  *
  * 人間が1人の対戦（solo）は専用レイアウト：全員の表示を0°（回転しない）にし、
- * CPUを画面上側（または左右）、人間を画面下側に配置する。中央カードは通常のトランプ形式。
+ * CPUを画面上側（または左右）、人間を画面下側に配置する。場札は通常のトランプ形式。
+ *
+ * Ver.2.0.0：場札はプレイヤーのマークごとの列（field-row）で表示する。
+ *   2人対人戦：中央に2列（上が2P、下が1P）。横向き（90°）のカード。
+ *   人間1人のCPU対戦：中央に全員の列（CPUの列が上、自分の列が下）。タッグ戦は敵チームを上側にまとめる。
+ *   3～4人の対人戦：各プレイヤーのエリアの中（手札のすぐ内側）に、その人の列を正方形カードで置く。
+ * めくれない場札は減光し、2枚目としてめくれる列は枠線で強調する（合法性だけで判断し、正解は示さない）。
  * ========================================================= */
 (function (root) {
   'use strict';
@@ -21,8 +27,8 @@
 
   const GUIDE = {};
   GUIDE[P.TURN_START] = '';
-  GUIDE[P.MEMORY_FIRST] = '中央のカードを1枚めくろう！';
-  GUIDE[P.MEMORY_SECOND] = 'もう1枚めくろう！';
+  GUIDE[P.MEMORY_FIRST] = '1枚目の場札を選んでください。';
+  GUIDE[P.MEMORY_SECOND] = '反対側の列から1枚選んでください。';
   GUIDE[P.MEMORY_RESULT] = 'カードをよく覚えよう！';
   GUIDE[P.ATTACK_TARGET] = '相手のカードを選ぼう！';
   GUIDE[P.ATTACK_NUMBER] = '数字を予想しよう！';
@@ -40,6 +46,29 @@
   CPU_GUIDE[P.ATTACK_NUMBER] = '数字を推理中';
   CPU_GUIDE[P.COMBO_CHOICE] = '連続攻撃するか考え中';
   CPU_GUIDE[P.PENALTY_SELECT] = '公開するカードを選んでいます';
+
+  /** 2枚目の案内（対戦形式ごと） */
+  const SECOND_GUIDE = {
+    duel: '反対側の列から1枚選んでください。',
+    free: '異なるマークの列から1枚選んでください。',
+    tag: '反対のチームの場札から1枚選んでください。'
+  };
+  /** めくれない場札をタップしたときの短い案内 */
+  const SAME_GROUP_HINT = {
+    duel: '同じ列の場札は選べません。',
+    free: '同じマークの場札は選べません。',
+    tag: '同じチームの場札は選べません。'
+  };
+
+  /** 場札の列の枠（余白＋枠線、上下・左右それぞれの合計）とラベルの幅（battle.css と対応） */
+  const FIELD_ROW_PAD = 10;
+  const FIELD_LABEL_W = 22;
+  const FIELD_LABEL_W_NAMED = 44;
+  const TEAM_BAR_H = 24;
+
+  function teamInfo(teamId) {
+    return S4.TEAMS.filter(function (t) { return t.id === teamId; })[0] || null;
+  }
 
   class Battle {
     /**
@@ -71,9 +100,13 @@
       this.blocker = document.getElementById('battle-blocker');
       this.areas = [];
       this.centerEls = [];
+      this.fieldRows = [];
       // 3～4人対戦は専用レイアウト（2人対戦の表示・操作は従来どおり）
       this.multi = game.players.length > 2 || this.solo;
-      this.centerOrient = null; // 多人数戦の中央配置（対戦開始時に決定し以後固定）
+      // 3～4人の対人戦：場札の列は各プレイヤーのエリアの中に置く
+      this.fieldInAreas = this.multi && !this.solo;
+      this.tag = game.rule.battleType === 'tag';
+      this.fieldCols = null; // 人間1人の対戦の場札の列の並べ方（1列／2列。対戦開始時に決定し以後固定）
       this.overlay = null;
       this.climax = false; // 終盤戦（一度切り替えたら対戦終了まで維持。再戦では新しい Battle になるため初期化される）
       this._onClick = this._onClick.bind(this);
@@ -89,7 +122,12 @@
       this.root.classList.remove('is-over', 'is-climax');
       this.root.classList.toggle('multi', this.multi);
       this.root.classList.toggle('solo', this.solo);
+      this.root.classList.toggle('tag', this.tag);
+      this.root.classList.toggle('field-in-areas', this.fieldInAreas);
       this.root.dataset.players = g.players.length;
+      this.root.dataset.battleType = g.rule.battleType;
+      this.centerEls = [];
+      this.fieldRows = [];
       this.root.classList.remove('lay-wide', 'lay-tall', 'mode-row', 'mode-stack');
       this.board.removeAttribute('style');
 
@@ -136,8 +174,9 @@
       this.blocker.hidden = true;
       if (this.skipping && S4.Audio.setSuppressed) S4.Audio.setSuppressed(false);
       this.skipping = false;
-      this.root.classList.remove('multi', 'solo', 'lay-wide', 'lay-tall', 'is-spectating', 'is-climax', 'is-over');
+      this.root.classList.remove('multi', 'solo', 'tag', 'field-in-areas', 'lay-wide', 'lay-tall', 'is-spectating', 'is-climax', 'is-over');
       delete this.root.dataset.arr;
+      delete this.root.dataset.battleType;
     }
 
     _buildArea(p) {
@@ -177,6 +216,9 @@
       const cpu = p.type === 'cpu';
       const ch = cpu && S4.cpuCharacter ? S4.cpuCharacter(p.level) : null;
       area.char = ch;
+      // タッグ戦：所属チームと、チームの残り手札（○/8）・生存人数
+      const team = this.tag ? teamInfo(p.teamId) : null;
+      area.teamChip = team ? h('span', { class: 'pa-team team-' + team.id, title: team.label }) : null;
       const info = h('div', { class: 'pa-info' }, [
         h('div', { class: 'pa-name' }, [
           h('span', { class: 'pa-suit', text: p.symbol }),
@@ -185,6 +227,7 @@
           cpu ? h('span', { class: 'pa-lv', text: S4.cpuLevelLabel(p.level), title: (ch ? ch.title : S4.CPU.levelName(p.level)) }) : null
         ]),
         area.lives,
+        area.teamChip,
         area.guard,
         area.pairs,
         // 名探偵への道：ミッション確認（人間のエリアのMENUの隣）
@@ -202,17 +245,20 @@
       area.dock = h('div', { class: 'pa-dock' });
       area.dockKey = null;
       area.elimTag = h('div', { class: 'elim-tag', hidden: true, text: 'ELIMINATED' });
-      area.lockTag = h('div', { class: 'lock-tag', hidden: true, text: '連続攻撃の相手' });
 
       let inner;
-      if (this.multi) {
+      if (this.fieldInAreas) {
+        // 3～4人の対人戦：手札のすぐ内側（中央側）に、その人の場札の列を置く
+        area.field = this._buildFieldRow(p, { square: true });
+        inner = h('div', { class: 'pa-inner rot-' + this._rot(p) }, [area.field, hand, info, area.dock, area.elimTag]);
+      } else if (this.multi) {
         // 多人数戦：数字選択パネル等は中央のオーバーレイに表示する
-        inner = h('div', { class: 'pa-inner rot-' + this._rot(p) }, [hand, info, area.dock, area.elimTag, area.lockTag]);
+        inner = h('div', { class: 'pa-inner rot-' + this._rot(p) }, [hand, info, area.dock, area.elimTag]);
       } else {
         area.panel = this._buildPanel(p);
         inner = h('div', { class: 'pa-inner' + (p.rotation === 180 ? ' rot-180' : '') }, [hand, info, area.dock, area.panel.root]);
       }
-      area.root = h('div', { class: 'pa seat-' + p.seat + ' color-' + p.color + (cpu ? ' is-cpu' : ''), dataset: { player: p.id, seat: p.seat, type: p.type } }, inner);
+      area.root = h('div', { class: 'pa seat-' + p.seat + ' color-' + p.color + (cpu ? ' is-cpu' : '') + (team ? ' team-' + team.id : ''), dataset: { player: p.id, seat: p.seat, type: p.type, team: p.teamId || '' } }, inner);
       area.inner = inner;
       this.areas[p.id] = area;
       return area.root;
@@ -260,31 +306,95 @@
       return panel;
     }
 
+    /**
+     * 1人分の場札の列（ラベル＋カード）。列内の順番は場札の列番号（column）のまま変えない。
+     * 2人対人戦：90°回転した横長カード／3～4人の対人戦：4方向から読める正方形カード／
+     * 人間1人の対戦：全員が同じ向きなので通常のトランプ形式。
+     * 裏面には所属プレイヤーのマークと色を表示する（数字は表示しない）。
+     */
+    _buildFieldRow(p, o) {
+      const g = this.game;
+      const self = this;
+      const slots = g.center.filter(function (s) { return s.ownerId === p.id; })
+        .sort(function (a, b) { return a.column - b.column; });
+      const cards = h('div', { class: 'fr-cards' });
+      slots.forEach(function (slot) {
+        const card = S4.CardView.create({
+          square: !!o.square,
+          landscape: !!o.landscape,
+          backSuit: slot.suit,
+          extraClass: 'center-card'
+        });
+        const el = h('div', {
+          class: 'slot',
+          role: 'button',
+          'aria-label': p.symbol + ' ' + p.name + ' の場札 ' + (slot.column + 1) + '枚目',
+          dataset: { action: 'center', slot: slot.index, owner: p.id, column: slot.column }
+        }, card);
+        el._card = card;
+        cards.appendChild(el);
+        self.centerEls[slot.index] = el;
+      });
+      const team = this.tag ? teamInfo(p.teamId) : null;
+      const label = h('div', { class: 'fr-label', 'aria-hidden': 'true' }, [
+        h('span', { class: 'fr-suit', text: p.symbol }),
+        o.named ? h('span', { class: 'fr-name', text: p.type === 'human' && this.solo ? 'YOU' : p.name }) : null
+      ]);
+      const row = h('div', {
+        class: 'field-row color-' + p.color + (team ? ' team-' + team.id : ''),
+        dataset: { owner: p.id, suit: p.suit, team: p.teamId || '' }
+      }, [label, cards]);
+      this.fieldRows[p.id] = row;
+      return row;
+    }
+
     _buildCenter() {
       const g = this.game;
-      const multi = this.multi;
-      const solo = this.solo;
-      const grid = h('div', { class: 'center-grid' });
-      grid.style.setProperty('--cols', g.rule.centerLayout.cols);
-      grid.style.setProperty('--rows', g.rule.centerLayout.rows);
-      this.centerGrid = grid;
-      this.centerEls = g.center.map(function (slot, i) {
-        // 2人戦：90°回転した横長カード／多人数戦：4方向から読める正方形カード
-        // 1人でCPUと対戦：全員が同じ向きなので通常のトランプ形式
-        const card = solo
-          ? S4.CardView.create({ extraClass: 'center-card' })
-          : multi
-            ? S4.CardView.create({ square: true, extraClass: 'center-card' })
-            : S4.CardView.create({ landscape: true, extraClass: 'center-card' });
-        const el = h('div', { class: 'slot', role: 'button', dataset: { action: 'center', slot: i } }, card);
-        el._card = card;
-        grid.appendChild(el);
+      const area = h('div', { class: 'center-area' });
+      this.centerArea = area;
+      this.centerGrid = null;
+      if (!this.fieldInAreas) {
+        const grid = h('div', { class: 'field-grid' });
+        this.centerGrid = grid;
+        let order;
+        if (this.solo) {
+          // 人間1人：CPUの列を上、自分の列を下（並び順は _layoutSolo() が CSS の order で決める）
+          order = g.players.map(function (p) { return p.id; });
+        } else {
+          // 2人対人戦：上の座席（2P）の列を上、下の座席（1P）の列を下
+          order = g.players.slice().sort(function (a, b) { return (a.seat === 'top' ? 0 : 1) - (b.seat === 'top' ? 0 : 1); })
+            .map(function (p) { return p.id; });
+        }
+        order.forEach(function (pid) {
+          grid.appendChild(this._buildFieldRow(g.players[pid], { landscape: !this.solo, named: this.solo }));
+        }, this);
+        if (this.solo && this.tag) area.appendChild(this._buildTeamBar());
+        area.appendChild(grid);
+      }
+      if (this.multi) area.appendChild(this._buildOverlay());
+      return area;
+    }
+
+    /** タッグ戦（人間1人）：チームごとの残り手札・生存人数・行動中のチーム */
+    _buildTeamBar() {
+      const g = this.game;
+      const me = g.players.find(function (p) { return p.type === 'human'; });
+      const teams = S4.TEAMS.slice().sort(function (a, b) {
+        // 敵チームを上（左）、自分のチームを下（右）
+        return (a.id === me.teamId ? 1 : 0) - (b.id === me.teamId ? 1 : 0);
+      });
+      this.teamBar = teams.map(function (t) {
+        const members = g.players.filter(function (p) { return p.teamId === t.id; });
+        const el = h('div', { class: 'tb-team team-' + t.id + (t.id === me.teamId ? ' is-mine' : ''), dataset: { team: t.id }, title: t.label }, [
+          h('b', { class: 'tb-name', text: t.id === 'black' ? 'BLACK' : 'RED' }),
+          h('span', { class: 'tb-suits', text: members.map(function (p) { return p.symbol; }).join('') }),
+          h('span', { class: 'tb-rest' }),
+          h('span', { class: 'tb-alive' })
+        ]);
+        el._team = t;
         return el;
       });
-      const area = h('div', { class: 'center-area' }, grid);
-      this.centerArea = area;
-      if (multi) area.appendChild(this._buildOverlay());
-      return area;
+      return h('div', { class: 'team-bar' }, this.teamBar);
     }
 
     /** 多人数戦：現在のプレイヤーに向けて中央に表示する操作ボックスと、攻撃宣言の表示 */
@@ -308,19 +418,21 @@
       const W = this.root.clientWidth;
       const H = this.root.clientHeight;
       if (!W || !H) return;
-      const lay = this.game.rule.centerLayout;
-      const cols = lay.cols;
-      const rows = lay.rows;
+      // 場札：プレイヤーごとに1列（上が2P、下が1P）。列の枚数＝1人分の場札の枚数
+      const cols = this.game.rule.fieldCardsPerPlayer;
+      const rows = 2;
       const gap = Math.max(4, Math.min(10, Math.round(Math.min(W, H) * 0.012)));
       // battle.css の値と対応：盤面の余白6px×2、エリアの余白6px×2＋枠線2px×2、中央の余白6px×2
       const boardPad = 12;
       const areaPad = 16;
       const centerPad = 12;
       const slack = 10; // 手札の強調表示（拡大・ラベル）用の余裕
-      const centerWMax = (W - boardPad - (cols - 1) * gap) / (1.4 * cols);
+      const rowPad = FIELD_ROW_PAD; // 場札の列の枠（余白＋枠線）
+      const lblW = FIELD_LABEL_W; // 列のラベル（マーク）
+      const centerWMax = (W - boardPad - lblW - rowPad - cols * gap) / (1.4 * cols);
       // 縦方向：エリア2つ（手札1.4w＋固定部分）＋中央（rows×w）
       const vertical = function (fixedPerArea) {
-        const fixed = 2 * (fixedPerArea + areaPad) + (rows - 1) * gap + centerPad + 2 * gap + boardPad + slack;
+        const fixed = 2 * (fixedPerArea + areaPad) + (rows - 1) * gap + rows * rowPad + centerPad + 2 * gap + boardPad + slack;
         return (H - fixed) / (2.8 + rows);
       };
 
@@ -341,7 +453,7 @@
         (W - infoW - dockW - boardPad - areaPad - 5 * gap) / 4
       );
       const mode = wRow > wStack * 1.08 ? 'row' : 'stack';
-      const w = Math.max(34, Math.min(132, Math.floor(mode === 'row' ? wRow : wStack)));
+      const w = Math.max(30, Math.min(132, Math.floor(mode === 'row' ? wRow : wStack)));
 
       const s = this.root.style;
       s.setProperty('--cw', w + 'px');
@@ -355,11 +467,15 @@
 
 
     /**
-     * 3～4人対戦のレイアウト。
+     * 3～4人の対人戦のレイアウト。
      *   上下のエリア：画面の横幅いっぱい／左右のエリア：上下エリアの間
      *   左右のエリアは中身（.pa-inner）を幅・高さを入れ替えて配置してから90°/270°回転する。
-     * エリア内の並べ方（lay-wide：情報｜手札｜案内 ／ lay-tall：手札の下に情報と案内）と
-     * カードサイズは、全員の手札と中央カードが収まる最大の大きさを探して決める。
+     *   各エリアの中身（そのプレイヤーから見て）：場札の列（中央側）→ 手札 → 情報・案内（手元側）
+     *   中央の領域は操作ボックス（数字選択・連続攻撃・ペナルティ）と攻撃宣言の表示に使う。
+     * エリア内の並べ方（al-wide：情報｜場札＋手札｜案内 ／ al-tall：場札・手札の下に情報と案内）は
+     * 上下の座席と左右の座席で別々に選べる（タブレット横画面では上下を wide、左右を tall にすると広く使える）。
+     * 手札のカードサイズ（cw）と場札の正方形カードのサイズ（sq）は全員共通で、全員の手札・場札と
+     * 中央の操作領域が収まる範囲で、最も大きくなる組み合わせを探して決める。
      */
     _layoutMulti() {
       const W = this.root.clientWidth;
@@ -372,169 +488,228 @@
       const gap = Math.max(4, Math.min(8, Math.round(Math.min(W, H) * 0.01)));
       const boardPad = 12;
       const areaPad = 12; // エリアの余白4px×2＋枠線2px×2
-      const cpad = 8; // 中央エリアの内側余白
-      const base = g.rule.centerLayout;
-      const self = this;
+      const per = g.rule.fieldCardsPerPlayer;
+      const rowPad = FIELD_ROW_PAD;
+      const lblW = FIELD_LABEL_W;
 
-      function attempt(mode, cw) {
+      /** エリアの厚み（本人から見た高さ）と、必要な長さ（本人から見た幅） */
+      function areaThick(mode, cw, sq) {
         const ch = Math.round(cw * 1.4);
+        return mode === 'wide'
+          ? sq + rowPad + gap + ch + areaPad + 16
+          : sq + rowPad + ch + 26 + 20 + 3 * gap + areaPad + 12;
+      }
+      function areaLen(mode, cw, sq) {
         const handW = 4 * cw + 3 * gap;
+        const fieldW = lblW + rowPad + per * sq + per * gap;
+        const core = Math.max(handW, fieldW);
         const sideCol = Math.max(96, Math.round(cw * 1.25));
-        const A = mode === 'wide' ? ch + areaPad + 16 : ch + 26 + 20 + 2 * gap + areaPad + 12;
-        const needLocal = mode === 'wide' ? handW + 2 * sideCol + 2 * gap + areaPad : Math.max(handW + areaPad, 240);
-        if (W - boardPad < needLocal) return null;
-        const midH = H - boardPad - 2 * A - 2 * gap;
-        if ((hasL || hasR) && midH < needLocal) return null;
-        const regW = W - boardPad - (hasL ? A + gap : 0) - (hasR ? A + gap : 0);
-        const regH = midH;
-        if (regW < 170 || regH < 130) return null;
-        const fit = function (c, r) {
-          return Math.min((regW - 2 * cpad - (c - 1) * gap) / c, (regH - 2 * cpad - (r - 1) * gap) / r);
+        return mode === 'wide' ? core + 2 * sideCol + 2 * gap + areaPad : Math.max(core + areaPad, 240);
+      }
+
+      function attempt(m1, m2, cw, ratio) {
+        const ch = Math.round(cw * 1.4);
+        const sq = Math.max(22, Math.round(cw * ratio));
+        const sides = hasL || hasR;
+        const A1 = areaThick(m1, cw, sq); // 上下の座席
+        const A2 = sides ? areaThick(m2, cw, sq) : 0; // 左右の座席
+        if (W - boardPad < areaLen(m1, cw, sq)) return null;
+        const midH = H - boardPad - 2 * A1 - 2 * gap;
+        if (sides && midH < areaLen(m2, cw, sq)) return null;
+        const regW = W - boardPad - (hasL ? A2 + gap : 0) - (hasR ? A2 + gap : 0);
+        // 中央の操作領域（操作ボックスは中央の領域からはみ出して表示できるが、最低限の広さは残す）
+        if (regW < 150 || midH < 110) return null;
+        return {
+          m1: m1, m2: m2, cw: cw, ch: ch, sq: sq, A1: A1, A2: A2, midH: midH, regW: regW,
+          sideCol: Math.max(96, Math.round(cw * 1.25)),
+          // 手札の数字・場札の数字の読みやすさを優先し、同じなら中央の操作領域が広いほうを選ぶ
+          score: cw + 0.8 * sq + 0.01 * Math.min(regW, midH)
         };
-        let orient = self.centerOrient;
-        if (!orient) orient = fit(base.cols, base.rows) >= fit(base.rows, base.cols) ? 'normal' : 'swapped';
-        const c = orient === 'normal' ? base.cols : base.rows;
-        const r = orient === 'normal' ? base.rows : base.cols;
-        const sq = Math.floor(Math.min(fit(c, r), cw * 1.3, 140));
-        if (sq < Math.max(34, cw * 0.7)) return null;
-        return { mode: mode, cw: cw, ch: ch, A: A, midH: midH, regW: regW, regH: regH, sq: sq, cols: c, rows: r, orient: orient, sideCol: sideCol };
       }
 
       let best = null;
-      ['wide', 'tall'].forEach(function (mode) {
-        for (let cw = 124; cw >= 28; cw -= 2) {
-          const r = attempt(mode, cw);
-          if (r) {
-            if (!best || r.cw > best.cw) best = r;
-            break;
-          }
-        }
+      const sideModes = hasL || hasR ? ['wide', 'tall'] : ['wide'];
+      ['wide', 'tall'].forEach(function (m1) {
+        sideModes.forEach(function (m2) {
+          [1, 0.85, 0.7].forEach(function (ratio) {
+            for (let cw = 124; cw >= 24; cw -= 2) {
+              const r = attempt(m1, m2, cw, ratio);
+              if (r) {
+                if (!best || r.score > best.score) best = r;
+                break;
+              }
+            }
+          });
+        });
       });
       if (!best) {
         // 非常に小さい画面：最小サイズで配置
-        const cw = 28;
-        const A = Math.round(cw * 1.4) + 26 + 20 + 2 * gap + areaPad + 12;
-        const midH = Math.max(120, H - boardPad - 2 * A - 2 * gap);
-        const regW = W - boardPad - (hasL ? A + gap : 0) - (hasR ? A + gap : 0);
-        const orient = this.centerOrient || (regW >= midH ? 'normal' : 'swapped');
-        const c = orient === 'normal' ? base.cols : base.rows;
-        const r = orient === 'normal' ? base.rows : base.cols;
-        const sq = Math.max(24, Math.floor(Math.min((regW - 2 * cpad - (c - 1) * gap) / c, (midH - 2 * cpad - (r - 1) * gap) / r)));
-        best = { mode: 'tall', cw: cw, ch: Math.round(cw * 1.4), A: A, midH: midH, regW: regW, regH: midH, sq: sq, cols: c, rows: r, orient: orient, sideCol: 96 };
+        const cw = 24;
+        const sq = 22;
+        const A = areaThick('tall', cw, sq);
+        const midH = Math.max(100, H - boardPad - 2 * A - 2 * gap);
+        best = { m1: 'tall', m2: 'tall', cw: cw, ch: Math.round(cw * 1.4), sq: sq, A1: A, A2: A, midH: midH, regW: W - boardPad, sideCol: 96 };
       }
-      // 中央カードの行列は最初に決めたものを対戦終了まで維持する
-      if (!this.centerOrient) this.centerOrient = best.orient;
       this.lay = best;
 
       const s = this.root.style;
       s.setProperty('--cw', best.cw + 'px');
       s.setProperty('--ch', best.ch + 'px');
       s.setProperty('--gap', gap + 'px');
-      s.setProperty('--area-h', best.A + 'px');
+      s.setProperty('--area-h', best.A1 + 'px');
+      s.setProperty('--side-h', (best.A2 || best.A1) + 'px');
       s.setProperty('--mid-h', best.midH + 'px');
       s.setProperty('--sq', best.sq + 'px');
       s.setProperty('--side-col', best.sideCol + 'px');
-      this.root.classList.toggle('lay-wide', best.mode === 'wide');
-      this.root.classList.toggle('lay-tall', best.mode === 'tall');
-      this.centerGrid.style.setProperty('--cols', best.cols);
-      this.centerGrid.style.setProperty('--rows', best.rows);
+      this.root.classList.remove('lay-wide', 'lay-tall');
+      const self = this;
+      g.players.forEach(function (p) {
+        const side = p.seat === 'left' || p.seat === 'right';
+        const mode = side ? best.m2 : best.m1;
+        const a = self.areas[p.id];
+        a.root.classList.toggle('al-wide', mode === 'wide');
+        a.root.classList.toggle('al-tall', mode === 'tall');
+      });
+      this.root.dataset.arr = best.m1 + (hasL || hasR ? '-' + best.m2 : '');
 
-      const cols = (hasL ? best.A + 'px ' : '') + 'minmax(0, 1fr)' + (hasR ? ' ' + best.A + 'px' : '');
+      const A2 = best.A2 || best.A1;
+      const cols = (hasL ? A2 + 'px ' : '') + 'minmax(0, 1fr)' + (hasR ? ' ' + A2 + 'px' : '');
       const mid = (hasL ? 'left ' : '') + 'center' + (hasR ? ' right' : '');
       const span = function (name) { return mid.split(' ').map(function () { return name; }).join(' '); };
       const b = this.board.style;
       b.gridTemplateColumns = cols;
-      b.gridTemplateRows = best.A + 'px minmax(0, 1fr) ' + best.A + 'px';
+      b.gridTemplateRows = best.A1 + 'px minmax(0, 1fr) ' + best.A1 + 'px';
       b.gridTemplateAreas = '"' + span('top') + '" "' + mid + '" "' + span('bottom') + '"';
+      // 十分な操作サイズを確保できない画面：横画面への変更やタブレットの使用を案内する（操作は妨げない）
+      this._sizeNotice(best.cw < 34);
       if (this.overlay && !this.overlay.box.hidden) this._placeOverlay();
+    }
+
+    /** 画面が小さすぎるときの案内（数秒で消える。操作は妨げない） */
+    _sizeNotice(show) {
+      if (!show || this._sizeNoticeShown || this.destroyed) return;
+      this._sizeNoticeShown = true;
+      const el = h('div', { class: 'size-notice', role: 'status', text: '画面が小さいため、カードが小さく表示されています。横画面への変更や、タブレットでのプレイをおすすめします。' });
+      this.fx.appendChild(el);
+      this.sch.set(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 6000);
     }
 
     /**
      * 人間が1人の対戦のレイアウト（すべて0°）。
-     *   stack：CPUを画面上側に k 列で並べる（行が足りなければ複数行）
-     *   ring ：CPUを左・（上）・右に置き、中央カードを囲む（横長の画面向け）
-     *   人間は常に画面下側。CPUの並びはターン順（人間の次から時計回り：左→上→右）。
-     * カードサイズ・各エリアの並べ方（wide：情報｜手札｜案内／tall：手札の下に情報と案内）・
-     * 中央カードの行列は、収まる範囲で最も大きくなる組み合わせを探して決める。
-     * 中央カードの行列は対戦開始時に決めて以後固定する。
+     *   個人戦：
+     *     stack：CPUを画面上側に k 列で並べる（行が足りなければ複数行）
+     *     ring ：CPUを左・（上）・右に置き、場札を囲む（横長の画面向け）
+     *     CPUの並びはターン順（人間の次から時計回り：左→上→右）。
+     *   タッグ戦：敵チームのCPUを上側、味方のCPUを自分の隣（side）または自分の上（row）に置く。
+     *   人間は常に画面下側。
+     * 場札は中央に、プレイヤーごとの列（CPUの列が上、自分の列が下）で並べる。
+     * 列を1段に縦に並べる（1列）か、2つずつ横に並べる（2列）かは画面の形で決め、対戦中は固定する。
+     * カードサイズ・各エリアの並べ方（wide：情報｜手札｜案内／tall：手札の下に情報と案内）は、
+     * 収まる範囲で最も大きくなる組み合わせを探して決める。
      */
     _layoutSolo() {
       const W = this.root.clientWidth;
       const H = this.root.clientHeight;
       if (!W || !H) return;
       const g = this.game;
+      const tag = this.tag;
       const me = g.players.find(function (p) { return p.type === 'human'; });
       const order = g.turnOrder;
       const start = order.indexOf(me.id);
-      const cpus = [];
-      for (let k = 1; k < order.length; k++) cpus.push(order[(start + k) % order.length]);
-      const n = cpus.length;
-      const N = g.rule.centerCount;
+      const others = [];
+      for (let k = 1; k < order.length; k++) others.push(order[(start + k) % order.length]);
+      // タッグ戦：上側＝敵チーム（ターン順）、下側＝味方
+      const tops = tag ? others.filter(function (id) { return g.players[id].teamId !== me.teamId; }) : others;
+      const allies = tag ? others.filter(function (id) { return g.players[id].teamId === me.teamId; }) : [];
+      const n = others.length;
+      const nRows = g.players.length;
+      const per = g.rule.fieldCardsPerPlayer;
       const gap = Math.max(4, Math.min(8, Math.round(Math.min(W, H) * 0.01)));
       const boardPad = 12;
       const areaPad = 12;
       const cpad = 8;
+      const rowPad = FIELD_ROW_PAD;
+      const lblW = FIELD_LABEL_W_NAMED;
+      const teamBarH = tag ? TEAM_BAR_H : 0;
       const self = this;
 
-      // 中央カードの行列の候補（例：12枚 → 6×2 / 4×3 / 3×4、空きは1行・1列未満）
-      const options = [];
-      for (let c = 2; c <= Math.min(N, 8); c++) {
-        const r = Math.ceil(N / c);
-        if (c * r - N >= Math.min(c, r)) continue;
-        options.push({ c: c, r: r });
-      }
-      function fitCenter(regW, regH, cw) {
+      // 場札の列の並べ方：1列（縦に並べる）／2列（2つずつ横に並べる。3人以上）
+      const fieldOptions = nRows >= 3 ? [1, 2] : [1];
+      function fitField(regW, regH, cw) {
         let best = null;
-        (self.centerOrient ? [self.centerOrient] : options).forEach(function (o) {
-          const sw = Math.min((regW - 2 * cpad - (o.c - 1) * gap) / o.c, (regH - 2 * cpad - (o.r - 1) * gap) / (o.r * 1.4));
-          if (!best || sw > best.sw) best = { sw: sw, c: o.c, r: o.r };
+        (self.fieldCols ? [self.fieldCols] : fieldOptions).forEach(function (f) {
+          const R = Math.ceil(nRows / f);
+          const colGap = 2 * gap;
+          const sw = Math.min(
+            (regW - 2 * cpad - f * (lblW + rowPad + (per - 1) * gap) - (f - 1) * colGap) / (f * per),
+            (regH - 2 * cpad - teamBarH - R * rowPad - (R - 1) * gap) / (R * 1.4)
+          );
+          if (!best || sw > best.sw) best = { sw: sw, f: f };
         });
-        best.sw = Math.floor(Math.min(best.sw, cw * 1.35, 130));
+        best.sw = Math.floor(Math.min(best.sw, cw * 1.35, 120));
         return best;
       }
       const sideColOf = function (cw) { return Math.max(112, Math.round(cw * 1.3)); };
       function areaH(mode, cw) {
         const ch = Math.round(cw * 1.4);
-        return mode === 'wide' ? ch + areaPad + 16 : ch + 26 + 20 + 2 * gap + areaPad + 12;
+        // wide：情報欄（名前・レベル・残り枚数・獲得ペア）が収まる高さは確保する
+        return mode === 'wide' ? Math.max(ch + areaPad + 16, 88) : ch + 26 + 20 + 2 * gap + areaPad + 12;
       }
-      function needW(mode, cw) {
+      /** エリアに必要な幅（CPUのエリアはMENUがないので少し狭くてよい） */
+      function needW(mode, cw, cpu) {
         const handW = 4 * cw + 3 * gap;
-        return mode === 'wide' ? handW + 2 * sideColOf(cw) + 2 * gap + areaPad : Math.max(handW + areaPad, 190);
+        return mode === 'wide' ? handW + 2 * sideColOf(cw) + 2 * gap + areaPad : Math.max(handW + areaPad, cpu ? 168 : 190);
       }
 
       /**
        * cw：人間の手札のカード幅／cc：CPUの手札のカード幅（人間以下）
-       * 評価：人間の手札・中央カード・CPUの手札の大きさを重みづけして比べる
+       * 評価：人間の手札・場札・CPUの手札の大きさを重みづけして比べる
        */
       function attempt(arr, mode, cw, scale) {
         const cc = Math.max(28, Math.round(cw * scale));
         const Ah = areaH(mode, cw);
         const Ac = areaH(mode, cc);
-        if (W - boardPad < needW(mode, cw)) return null;
+        const full = W - boardPad;
+        const half = (W - boardPad - gap) / 2;
         let midH;
-        let regW;
+        let regW = full;
         let S = 0;
-        if (arr.type === 'stack') {
+        if (arr.type === 'tag') {
+          const topRows = arr.k === 2 ? 1 : 2;
+          if ((arr.k === 2 ? half : full) < needW(mode, cc, true)) return null;
+          if (arr.ally === 'side') {
+            if (half < needW(mode, cw) || half < needW(mode, cc, true)) return null;
+            midH = H - boardPad - topRows * Ac - Math.max(Ah, Ac) - (topRows + 1) * gap;
+          } else {
+            if (full < needW(mode, cw)) return null;
+            midH = H - boardPad - topRows * Ac - Ac - Ah - (topRows + 2) * gap;
+          }
+        } else if (arr.type === 'stack') {
+          if (full < needW(mode, cw)) return null;
           const rc = Math.ceil(n / arr.k);
-          if ((W - boardPad - (arr.k - 1) * gap) / arr.k < needW(mode, cc)) return null;
+          if ((W - boardPad - (arr.k - 1) * gap) / arr.k < needW(mode, cc, true)) return null;
           midH = H - boardPad - rc * Ac - Ah - (rc + 1) * gap;
-          regW = W - boardPad;
         } else {
-          S = needW('tall', cc);
-          if (n === 3 && W - boardPad < needW(mode, cc)) return null;
+          if (full < needW(mode, cw)) return null;
+          S = needW('tall', cc, true);
+          if (n === 3 && full < needW(mode, cc, true)) return null;
           midH = H - boardPad - Ah - gap - (n === 3 ? Ac + gap : 0);
           if (midH < areaH('tall', cc)) return null;
           regW = W - boardPad - 2 * (S + gap);
         }
         if (regW < 150 || midH < 110) return null;
-        const c = fitCenter(regW, midH, cw);
-        if (c.sw < Math.max(30, cw * 0.55)) return null;
-        return { arr: arr, mode: mode, cw: cw, cc: cc, Ah: Ah, Ac: Ac, S: S, midH: midH, center: c, score: cw + 0.9 * c.sw + 0.5 * cc };
+        const c = fitField(regW, midH, cw);
+        if (c.sw < Math.max(24, cw * 0.5)) return null;
+        return { arr: arr, mode: mode, cw: cw, cc: cc, Ah: Ah, Ac: Ac, S: S, midH: midH, field: c, score: cw + 0.9 * c.sw + 0.5 * cc };
       }
 
       const arrs = [];
-      for (let k = 1; k <= n; k++) arrs.push({ type: 'stack', k: k });
-      if (n >= 2) arrs.push({ type: 'ring' });
+      if (tag) {
+        [2, 1].forEach(function (k) { ['side', 'row'].forEach(function (a) { arrs.push({ type: 'tag', k: k, ally: a }); }); });
+      } else {
+        for (let k = 1; k <= n; k++) arrs.push({ type: 'stack', k: k });
+        if (n >= 2) arrs.push({ type: 'ring' });
+      }
       let best = null;
       arrs.forEach(function (arr) {
         ['wide', 'tall'].forEach(function (mode) {
@@ -553,11 +728,12 @@
         // 非常に小さい画面：最小サイズで縦に並べる
         const cw = 28;
         const A = areaH('tall', cw);
+        const arr = tag ? { type: 'tag', k: 1, ally: 'row' } : { type: 'stack', k: 1 };
         const midH = Math.max(100, H - boardPad - (n + 1) * (A + gap));
-        best = { arr: { type: 'stack', k: 1 }, mode: 'tall', cw: cw, cc: cw, Ah: A, Ac: A, S: 0, midH: midH, center: fitCenter(W - boardPad, midH, cw) };
-        best.center.sw = Math.max(22, best.center.sw);
+        best = { arr: arr, mode: 'tall', cw: cw, cc: cw, Ah: A, Ac: A, S: 0, midH: midH, field: fitField(W - boardPad, midH, cw) };
+        best.field.sw = Math.max(20, best.field.sw);
       }
-      if (!this.centerOrient) this.centerOrient = { c: best.center.c, r: best.center.r };
+      if (!this.fieldCols) this.fieldCols = best.field.f;
       this.lay = best;
 
       const cw = best.cw;
@@ -572,22 +748,48 @@
       st.setProperty('--mid-h', best.midH + 'px');
       st.setProperty('--side-col', sideColOf(cw) + 'px');
       st.setProperty('--cside-col', sideColOf(cc) + 'px');
-      st.setProperty('--sw', best.center.sw + 'px');
-      st.setProperty('--sh', Math.round(best.center.sw * 1.4) + 'px');
+      st.setProperty('--sw', best.field.sw + 'px');
+      st.setProperty('--sh', Math.round(best.field.sw * 1.4) + 'px');
       this.root.classList.remove('lay-wide', 'lay-tall');
-      this.root.dataset.arr = best.arr.type + (best.arr.k || '');
-      this.centerGrid.style.setProperty('--cols', this.centerOrient.c);
-      this.centerGrid.style.setProperty('--rows', this.centerOrient.r);
+      this.root.dataset.arr = best.arr.type + (best.arr.k || '') + (best.arr.ally ? '-' + best.arr.ally : '');
+
+      // 場札の列の並び：1列なら CPU（上側）→ 味方 → 自分（下）、2列なら 上段に上側のCPU、下段に自分と味方
+      const f = this.fieldCols;
+      this.centerGrid.style.setProperty('--fcols', f);
+      const rowOrder = f === 1 ? tops.concat(allies, [me.id]) : tops.concat([me.id], allies);
+      rowOrder.forEach(function (pid, i) {
+        const row = self.fieldRows[pid];
+        row.style.order = i;
+        // 2列で最後の段が1つだけ（3人対戦の自分の列）：2列分の幅を使って中央に置く
+        const lone = f === 2 && i === rowOrder.length - 1 && rowOrder.length % 2 === 1;
+        row.style.gridColumn = lone ? '1 / -1' : '';
+        row.style.justifySelf = lone ? 'center' : '';
+      });
 
       const b = this.board.style;
       const names = {};
-      cpus.forEach(function (id, i) { names[id] = 'c' + i; });
-      names[me.id] = 'me';
       const modes = {};
       g.players.forEach(function (p) { modes[p.id] = best.mode; });
+      names[me.id] = 'me';
       let rows;
       let areas;
-      if (best.arr.type === 'stack') {
+      if (best.arr.type === 'tag') {
+        tops.forEach(function (id, i) { names[id] = 'c' + i; });
+        allies.forEach(function (id, i) { names[id] = 'a' + i; });
+        b.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
+        areas = best.arr.k === 2 ? ['c0 c1'] : ['c0 c0', 'c1 c1'];
+        rows = best.arr.k === 2 ? [best.Ac + 'px'] : [best.Ac + 'px', best.Ac + 'px'];
+        areas.push('center center');
+        rows.push('minmax(0, 1fr)');
+        if (best.arr.ally === 'side') {
+          areas.push('me a0');
+          rows.push(Math.max(best.Ah, best.Ac) + 'px');
+        } else {
+          areas.push('a0 a0', 'me me');
+          rows.push(best.Ac + 'px', best.Ah + 'px');
+        }
+      } else if (best.arr.type === 'stack') {
+        others.forEach(function (id, i) { names[id] = 'c' + i; });
         const k = best.arr.k;
         const rc = Math.ceil(n / k);
         areas = [];
@@ -601,6 +803,7 @@
         b.gridTemplateColumns = 'repeat(' + k + ', minmax(0, 1fr))';
         rows = new Array(rc).fill(best.Ac + 'px').concat(['minmax(0, 1fr)', best.Ah + 'px']);
       } else {
+        others.forEach(function (id, i) { names[id] = 'c' + i; });
         b.gridTemplateColumns = best.S + 'px minmax(0, 1fr) ' + best.S + 'px';
         if (n === 3) {
           areas = ['c1 c1 c1', 'c0 center c2', 'me me me'];
@@ -609,8 +812,8 @@
           areas = ['c0 center c1', 'me me me'];
           rows = ['minmax(0, 1fr)', best.Ah + 'px'];
         }
-        modes[cpus[0]] = 'tall';
-        modes[cpus[n - 1]] = 'tall';
+        modes[others[0]] = 'tall';
+        modes[others[n - 1]] = 'tall';
       }
       b.gridTemplateRows = rows.join(' ');
       b.gridTemplateAreas = areas.map(function (a) { return '"' + a + '"'; }).join(' ');
@@ -633,22 +836,29 @@
       const over = ph === P.GAME_OVER;
       const self = this;
       this.root.classList.toggle('is-over', over);
+      const curTeam = !over && g.currentPlayer ? g.currentPlayer.teamId : null;
 
       g.players.forEach(function (p, pi) {
         const a = self.areas[pi];
         const isCur = pi === cur && !over;
+        const won = self._isWinner(pi);
         a.root.classList.toggle('is-active', isCur);
-        a.root.classList.toggle('is-winner', over && g.winnerId === pi);
-        a.root.classList.toggle('is-loser', over && g.winnerId !== pi);
+        a.root.classList.toggle('is-winner', over && won);
+        a.root.classList.toggle('is-loser', over && !won);
         if (self.multi) {
           a.root.classList.toggle('is-eliminated', p.eliminated);
           a.elimTag.hidden = !p.eliminated;
-          const lockId = g.turn.turnTargetPlayerId;
-          const lockPhase = ph === P.ATTACK_TARGET || ph === P.ATTACK_NUMBER || ph === P.COMBO_CHOICE;
-          const locked = lockId != null && lockPhase && !over;
-          a.root.classList.toggle('is-locked-target', locked && lockId === pi);
-          a.root.classList.toggle('is-locked-out', locked && lockId !== pi && pi !== cur && !p.eliminated);
-          a.lockTag.hidden = !(locked && lockId === pi);
+        }
+        if (a.teamChip) {
+          // タッグ戦：チームの残り手札（○/8）と、行動中のチーム
+          const t = teamInfo(p.teamId);
+          const members = g.players.filter(function (q) { return q.teamId === p.teamId; });
+          const rest = g.teamRemaining(p.teamId);
+          const txt = (p.teamId === 'black' ? 'BLACK' : 'RED') + ' ' + rest + '/' + members.length * 4;
+          if (a.teamChip.textContent !== txt) a.teamChip.textContent = txt;
+          a.teamChip.setAttribute('aria-label', t.label + ' 残り手札 ' + rest + '/' + members.length * 4);
+          a.teamChip.classList.toggle('is-turn', curTeam === p.teamId);
+          a.root.classList.toggle('is-team-turn', curTeam === p.teamId && !isCur && !p.eliminated);
         }
 
         // 手札
@@ -693,13 +903,28 @@
         if (!self.multi) self._renderPanel(a.panel, a.root, p, isCur);
       });
       if (this.multi) this._renderOverlay();
+      if (this.teamBar) this._renderTeamBar(curTeam);
 
-      // 中央カード
+      // 場札：めくれる場札（合法な場札）だけを通常の明るさで表示し、めくれない場札は減光する。
+      // 2枚目を選ぶときは、めくれる列を枠線で強調する。判断に使うのは所属・公開状態だけ（数字は見ない）。
+      const memPhase = !over && !this.skipping && (ph === P.MEMORY_FIRST || ph === P.MEMORY_SECOND);
+      const legal = {};
+      if (memPhase) g.getLegalMemorySlots().forEach(function (i) { legal[i] = true; });
+      const legalRows = {};
+      g.center.forEach(function (slot, i) { if (legal[i]) legalRows[slot.ownerId] = true; });
+      this.fieldRows.forEach(function (row, pid) {
+        if (!row) return;
+        row.classList.toggle('is-legal-row', memPhase && ph === P.MEMORY_SECOND && !!legalRows[pid]);
+        row.classList.toggle('is-dim-row', memPhase && !legalRows[pid]);
+        row.classList.toggle('is-out', g.players[pid].eliminated);
+      });
       g.center.forEach(function (slot, i) {
         const el = self.centerEls[i];
         const card = el._card;
-        const selectable = self._inputOpen() && g.canFlipCenter(i);
+        const selectable = self._inputOpen() && !!legal[i];
         el.classList.toggle('is-selectable', selectable);
+        el.classList.toggle('is-legal', memPhase && !!legal[i]);
+        el.classList.toggle('is-dim', memPhase && !legal[i] && !!slot.card && !slot.faceUp);
         el.setAttribute('aria-disabled', selectable ? 'false' : 'true');
         if (!slot.card) {
           if (!el.classList.contains('is-empty') && !el.classList.contains('is-capturing')) el.classList.add('is-empty');
@@ -717,12 +942,44 @@
       });
     }
 
+    /** タッグ戦（人間1人）：チームの残り手札・生存人数・行動中のチーム */
+    _renderTeamBar(curTeam) {
+      const g = this.game;
+      this.teamBar.forEach(function (el) {
+        const t = el._team;
+        const members = g.players.filter(function (p) { return p.teamId === t.id; });
+        const alive = members.filter(function (p) { return !p.eliminated; }).length;
+        const rest = '残り' + g.teamRemaining(t.id) + '/' + members.length * 4;
+        const al = '生存' + alive + '人';
+        const r = el.querySelector('.tb-rest');
+        const a = el.querySelector('.tb-alive');
+        if (r.textContent !== rest) r.textContent = rest;
+        if (a.textContent !== al) a.textContent = al;
+        el.classList.toggle('is-turn', curTeam === t.id);
+        el.classList.toggle('is-winner', g.phase === P.GAME_OVER && g.result && g.result.winnerTeamId === t.id);
+      });
+    }
+
+    /** 勝者（タッグ戦は勝利チームのメンバー全員。途中で脱落した味方も含む） */
+    _isWinner(pi) {
+      const g = this.game;
+      if (g.phase !== P.GAME_OVER || !g.result) return false;
+      if (this.tag) return g.players[pi].teamId === g.result.winnerTeamId;
+      return g.winnerId === pi;
+    }
+
+    /** 2枚目の案内（対戦形式ごと） */
+    _guideFor(ph) {
+      if (ph === P.MEMORY_SECOND) return SECOND_GUIDE[this.game.rule.battleType] || GUIDE[ph];
+      return GUIDE[ph] || '';
+    }
+
     _renderDock(a, p, isCur) {
       const g = this.game;
       const ph = g.phase;
       let key;
-      if (g.phase === P.GAME_OVER) key = 'over-' + (g.winnerId === p.id);
-      else if (this.multi && p.eliminated) key = 'out';
+      if (g.phase === P.GAME_OVER) key = 'over-' + this._isWinner(p.id);
+      else if (this.multi && p.eliminated) key = this._isSupport(p) ? 'support' : 'out';
       else if (!isCur) key = 'wait';
       else if (this._isCpu(p.id)) key = 'cpu|' + ph;
       else key = [ph, p.guardActive, g.turn.memorySkipped, this.locked, g.turn.combo].join('|');
@@ -738,14 +995,20 @@
         }
         if (ph === P.GAME_OVER) {
           d.classList.add('dock-over');
-          const lose = this.multi && g.result ? (g.result.players[p.id].rank + '位') : 'LOSE…';
-          d.appendChild(h('div', { class: 'guide', text: g.winnerId === p.id ? 'WINNER！' : lose }));
+          const lose = this.multi && !this.tag && g.result ? (g.result.players[p.id].rank + '位') : 'LOSE…';
+          d.appendChild(h('div', { class: 'guide', text: this._isWinner(p.id) ? (this.tag ? 'TEAM WIN！' : 'WINNER！') : lose }));
+        } else if (key === 'support') {
+          // タッグ戦：人間が脱落しても味方が生存していれば参謀として参加（答えを示す機能はない）
+          d.classList.add('dock-wait', 'dock-support');
+          d.appendChild(h('div', { class: 'guide support-title', text: 'SUPPORT MODE' }));
+          d.appendChild(h('div', { class: 'note', text: '参謀として味方をサポートしよう！' }));
         } else if (key === 'out') {
           d.classList.add('dock-wait');
           d.appendChild(h('div', { class: 'guide muted', text: '脱落' }));
         } else if (!isCur) {
           d.classList.add('dock-wait');
-          d.appendChild(h('div', { class: 'guide muted', text: p.type === 'cpu' ? '待機中' : '相手のターン' }));
+          const allyTurn = this.tag && g.currentPlayer && g.currentPlayer.teamId === p.teamId;
+          d.appendChild(h('div', { class: 'guide muted', text: p.type === 'cpu' ? '待機中' : (allyTurn ? '味方のターン' : '相手のターン') }));
         } else if (key.indexOf('cpu|') === 0) {
           // CPUのターン：考えている様子だけを表示（候補数や確率などの内部情報は表示しない）
           d.classList.add('dock-cpu');
@@ -753,11 +1016,11 @@
           const sub = CPU_GUIDE[ph];
           if (sub) d.appendChild(h('div', { class: 'note cpu-note', text: sub }));
         } else {
-          let guide = GUIDE[ph] || '';
-          if (ph === P.COMBO_CHOICE) guide = S4.Special.comboInfo(g.turn.combo).title + ' さらに秘密を見破るか？';
+          let guide = this._guideFor(ph);
+          if (ph === P.COMBO_CHOICE) guide = S4.Special.comboInfo(g.turn.combo).title + ' 次はどの秘密を見破る？';
           if (guide) d.appendChild(h('div', { class: 'guide', text: guide }));
           if (ph === P.ATTACK_TARGET) {
-            if (g.turn.memorySkipped) d.appendChild(h('div', { class: 'note', text: '中央のカードが1枚以下のため、めくるフェーズはお休み' }));
+            if (g.turn.memorySkipped) d.appendChild(h('div', { class: 'note', text: 'めくれる場札の組み合わせがないため、めくるフェーズはお休み' }));
             if (p.guardActive) {
               d.appendChild(h('div', { class: 'guard-note' }, [
                 h('span', { class: 'shield', html: S4.Effects.ICONS.shield }),
@@ -844,23 +1107,16 @@
       ov.box.dataset.owner = cur.id;
       ov.box.className = 'co-box co-' + kind + ' color-' + cur.color;
 
-      const key = kind + '|' + cur.id + '|' + g.turn.turnTargetPlayerId + '|' + g.turn.combo;
+      const key = kind + '|' + cur.id + '|' + g.turn.combo;
       if (key !== ov.key) {
         ov.key = key;
         const d = ov.actions;
         d.innerHTML = '';
         if (kind === 'combo') {
-          const tgt = g.players[g.turn.turnTargetPlayerId];
+          // 連続攻撃では、攻撃できるすべての相手から選び直せる（攻撃相手の固定はない）
           const ci = S4.Special.comboInfo(g.turn.combo);
           d.appendChild(h('div', { class: 'co-title co-combo-title tier-' + ci.tier, text: ci.title }));
-          d.appendChild(h('div', { class: 'co-q', text: 'さらに秘密を見破るか？' }));
-          if (tgt) {
-            d.appendChild(h('div', { class: 'co-note' }, [
-              '連続攻撃できるのは ',
-              h('b', { class: 'color-' + tgt.color, text: tgt.symbol + ' ' + tgt.name }),
-              ' のカードだけ'
-            ]));
-          }
+          d.appendChild(h('div', { class: 'co-q', text: '次はどの秘密を見破る？' }));
           d.appendChild(h('div', { class: 'co-note combo-warn', text: '次の攻撃に失敗すると、自分のカードを1枚公開します。' }));
           d.appendChild(h('div', { class: 'dock-btns' }, Battle.comboButtons()));
         } else if (kind === 'penalty') {
@@ -887,8 +1143,10 @@
       const Rh = this.centerArea.clientHeight;
       const deg = this._rot(cur);
       const side = deg % 180 !== 0;
-      const maxW = (side ? Rh : Rw) - 8;
-      const maxH = (side ? Rw : Rh) - 8;
+      // 中央の領域が狭いとき（場札の列を各エリアに置く3～4人の対人戦）は、
+      // 操作ボックスが手元側のエリアに少し重なってもよい
+      const maxW = Math.max(220, (side ? Rh : Rw) - 8);
+      const maxH = Math.max(180, (side ? Rw : Rh) - 8);
       const w = Math.max(160, Math.min(maxW, 600));
       const st = ov.box.style;
       st.width = w + 'px';
@@ -1023,9 +1281,19 @@
       }
     }
 
+    /** タッグ戦：脱落した人間が、生存している味方の参謀として参加中か */
+    _isSupport(p) {
+      const g = this.game;
+      if (!this.tag || p.type !== 'human' || !p.eliminated || g.phase === P.GAME_OVER) return false;
+      return g.players.some(function (q) { return q.id !== p.id && q.teamId === p.teamId && !q.eliminated; });
+    }
+
     onCenter(i) {
       const r = this.game.flipCenter(i);
-      if (!r.ok) return;
+      if (!r.ok) {
+        this._illegalFlipHint(i);
+        return;
+      }
       S4.Audio.play('flip');
       FX.pulse(this.centerEls[i], 'tap-glow', 500);
       if (r.step === 2) {
@@ -1035,6 +1303,39 @@
       } else {
         this.render();
       }
+    }
+
+    /**
+     * めくれない場札をタップしたとき：ゲームの状態は変えず、短い案内だけを表示する。
+     * 案内は所属（列・チーム）と公開状態だけから決める（裏向きの数字は見ない）。
+     */
+    _illegalFlipHint(i) {
+      const g = this.game;
+      const slot = g.center[i];
+      if (!slot || !slot.card || slot.faceUp) return;
+      let text = null;
+      if (g.phase === P.MEMORY_SECOND) {
+        const first = g.center[g.turn.firstSlot];
+        if (first && g.slotGroup(first) === g.slotGroup(slot)) text = SAME_GROUP_HINT[g.rule.battleType];
+      } else if (g.phase === P.MEMORY_FIRST) {
+        text = 'この場札は今は選べません。';
+      }
+      if (!text) return;
+      this._hint(text, this.centerEls[i]);
+    }
+
+    /** 短い案内（トースト）。操作しているプレイヤーの向きで、タップした場所の近くに表示する */
+    _hint(text, nearEl) {
+      if (this._hintEl && this._hintEl.parentNode) this._hintEl.parentNode.removeChild(this._hintEl);
+      const at = nearEl ? S4.BattleFX.centerOf(this.fx, nearEl) : { x: this.fx.clientWidth / 2, y: this.fx.clientHeight / 2 };
+      const rot = this._rot(this.game.currentPlayer);
+      const el = h('div', { class: 'field-hint', role: 'status', text: text });
+      el.style.left = Math.max(80, Math.min(this.fx.clientWidth - 80, at.x)) + 'px';
+      el.style.top = Math.max(24, Math.min(this.fx.clientHeight - 24, at.y)) + 'px';
+      el.style.setProperty('--rot', rot + 'deg');
+      this.fx.appendChild(el);
+      this._hintEl = el;
+      this.sch.set(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 1500);
     }
 
     onHand(pi, ci) {
@@ -1181,7 +1482,8 @@
       const p = g.currentPlayer;
       S4.Audio.play('turn');
       FX.pulse(this.areas[p.id].root, 'turn-flash', 900);
-      await this._banner({ title: p.name + ' TURN！', kind: 'turn', ms: T.TURN_BANNER_MS });
+      const team = this.tag ? teamInfo(p.teamId) : null;
+      await this._banner({ title: p.name + ' TURN！', sub: team ? team.label : '', kind: 'turn' + (team ? ' team-' + team.id : ''), ms: T.TURN_BANNER_MS });
       g.beginTurn();
       this._awaitInput();
     }
@@ -1270,13 +1572,17 @@
         await this.sch.wait(T.ATTACK_FX_MS);
       }
       if (r.hit) {
-        // コンボ数はエンジンの値（r.combo）を使う。1回目：HIT／2～4連続：N COMBO
+        // コンボ数はエンジンの値（r.combo）を使う。1回目：HIT／2～8連続：N COMBO
+        // （4 COMBO は「1人の手札4枚をすべて当てた」ことを意味しない。相手の脱落は COMPLETE で別に表示）
         const ci = S4.Special.comboInfo(r.combo);
         S4.Audio.play(S4.Audio.comboSound(r.combo));
         FX.pulse(cardEl, 'hit-flash', 900);
         const at = S4.BattleFX.centerOf(this.fx, cardEl);
-        S4.BattleFX.particles(this.fx, at, { kind: 'tier' + ci.tier, count: 8 + ci.tier * 3, dist: 40 + ci.tier * 12, scheduler: this.sch });
-        if (r.combo >= 4) FX.pulse(this.root, 'fx-combo4', 1400);
+        const pt = Math.min(ci.tier, 6); // 粒の数は6段階目で頭打ち（演出が重くならないように）
+        S4.BattleFX.particles(this.fx, at, { kind: 'tier' + ci.tier, count: 8 + pt * 3, dist: 40 + pt * 12, scheduler: this.sch });
+        if (r.combo >= 8) FX.pulse(this.root, 'fx-combo8', 1400);
+        else if (r.combo >= 5) FX.pulse(this.root, 'fx-combo5', 1400);
+        else if (r.combo >= 4) FX.pulse(this.root, 'fx-combo4', 1400);
         this._say(r.attacker, 'hit');
         await this._banner({
           title: ci.title,
@@ -1287,10 +1593,15 @@
         });
         this._hideDeclare();
         if (this.multi && r.eliminated.length) await this._eliminatedSequence(r.eliminated);
+        // 1ターンで相手2人を撃破（そのターンの実際の脱落結果から判定）
+        if (r.eliminated.length && r.turnKnockouts >= 2 && !this.doubleKoShown) {
+          this.doubleKoShown = true;
+          await this._banner({ title: 'DOUBLE KNOCKOUT！', sub: '1ターンで2人を撃破！', kind: 'double-ko', ms: T.COMBO_BANNER_MS });
+        }
         if (r.gameOver) return this._finish();
         await this._checkClimax();
+        // 相手を脱落させても、決着していなければ連続攻撃を選べる（攻撃できる相手は全員）
         g.proceedAfterAttack();
-        if (r.turnEnds) return this._toNextTurn();
         return this._awaitInput();
       }
 
@@ -1376,7 +1687,7 @@
         // 人間が全員脱落（決着はまだ）：観戦・スキップ・もう一度対戦 を選ぶ
         this.spectateAsked = true;
         this.render();
-        const v = await this.app.askSpectate();
+        const v = await this.app.askSpectate({ tag: this.tag });
         if (this.destroyed) return;
         if (v === 'skip') return this.skipToResult();
         if (v !== 'watch') return;
@@ -1411,18 +1722,35 @@
     }
 
     /**
-     * 勝利・敗北演出。主表示は1種類（PERFECT → MIRACLE → GIANT KILLING → SURVIVOR → WINNER）。
-     * 人間1人の対戦でCPUが勝った場合は DEFEAT。判定は勝敗確定時のスナップショット（game.result）から行う。
+     * 勝利・敗北演出。主表示は1種類。
+     *   個人戦：PERFECT → MIRACLE → GIANT KILLING → WINNER
+     *   タッグ戦：TEAM PERFECT → TEAM MIRACLE → GIANT KILLING → TEAM COMEBACK → チーム勝利
+     * 人間1人の対戦で人間（タッグ戦は人間のチーム）が負けた場合は DEFEAT。
+     * 判定は勝敗確定時のスナップショット（game.result）から行う。
      */
     _showWinOverlay() {
       const g = this.game;
       const res = g.result;
+      const tag = res.battleType === 'tag';
       const winner = res.winnerId != null ? g.players[res.winnerId] : null;
+      const team = tag ? teamInfo(res.winnerTeamId) : null;
+      const winners = tag ? g.players.filter(function (p) { return p.teamId === res.winnerTeamId; }) : (winner ? [winner] : []);
       const sp = S4.Special.evaluate(res, { solo: this.solo });
       const info = S4.Special.WIN_INFO[sp.main];
       this.winInfo = sp;
-      // 人間が1人：通常の向き／CPUが勝った場合：1Pの向き／それ以外：勝者の向き
-      const rot = this.solo || !winner ? 0 : (winner.type === 'cpu' ? g.players[0].rotation : winner.rotation);
+      // 表示の向き：人間が1人なら通常の向き。
+      // 個人戦：勝者の向き（CPUが勝った場合は1P）。
+      // タッグ戦：勝利チームの生存している人間 → 勝利チームの人間 → 1P の向き。
+      let rot = 0;
+      if (!this.solo) {
+        if (tag) {
+          const pick = winners.filter(function (p) { return p.type === 'human' && !p.eliminated; })[0] ||
+            winners.filter(function (p) { return p.type === 'human'; })[0] || g.players[0];
+          rot = pick.rotation;
+        } else if (winner) {
+          rot = winner.type === 'cpu' ? g.players[0].rotation : winner.rotation;
+        }
+      }
       const btn = h('button', { class: 'btn btn-gold btn-lg win-btn', type: 'button', text: 'リザルトを見る' });
       btn.style.visibility = 'hidden';
       const app = this.app;
@@ -1431,10 +1759,21 @@
         S4.Audio.play('tap');
         app.showResult(g, { skipped: skipped });
       });
-      // CPUのセリフ（勝ったCPU、または人間1人の対戦で人間が勝った場合は2位のCPU）
+      const defeat = S4.Special.isDefeat(sp.main);
+      // CPUのセリフ：勝ったCPU（人間1人の対戦で人間側が勝った場合は、負けたCPUの1人）
       let talker = null;
       let talkEvent = null;
-      if (winner && winner.type === 'cpu') { talker = winner; talkEvent = 'win'; }
+      if (tag) {
+        const human = g.players.find(function (p) { return p.type === 'human'; });
+        const humanWon = !!human && human.teamId === res.winnerTeamId;
+        if (this.solo && humanWon) {
+          talker = g.players.filter(function (p) { return p.type === 'cpu' && p.teamId !== res.winnerTeamId; })[0] || null;
+          talkEvent = 'lose';
+        } else {
+          talker = winners.filter(function (p) { return p.type === 'cpu'; })[0] || null;
+          talkEvent = 'win';
+        }
+      } else if (winner && winner.type === 'cpu') { talker = winner; talkEvent = 'win'; }
       else if (this.solo && winner) {
         const second = res.players.filter(function (p) { return p.type === 'cpu'; }).sort(function (a, b) { return a.rank - b.rank; })[0];
         if (second) { talker = g.players[second.id]; talkEvent = 'lose'; }
@@ -1445,25 +1784,40 @@
         const line = S4.Dialogue.pick(ch.id, talkEvent, talker.id, true);
         if (line) speech = h('div', { class: 'win-speech', dataset: { event: talkEvent, player: talker.id } }, [S4.charAvatar(ch, 'ws-avatar'), h('span', { class: 'ws-text', text: '「' + line + '」' })]);
       }
-      const defeat = sp.main === 'defeat';
-      const perfect = sp.main === 'perfect';
-      const nameLine = winner
-        ? (winner.type === 'cpu' && S4.cpuCharacter ? S4.cpuCharacter(winner.level).icon + ' ' : '') + winner.name + ' WIN！'
-        : 'DRAW';
+      const perfect = sp.main === 'perfect' || sp.main === 'teamPerfect';
+      let title = info.title;
+      let nameLine;
+      let membersLine = null;
+      if (tag) {
+        // 例：BLACK TEAM WIN！ ／ ♠ PLAYER 1 ＆ ♣ PLAYER 3（途中で脱落した味方も勝利チームのメンバーとして表示）
+        if (sp.main === 'teamWin') title = team.label + ' WIN！';
+        nameLine = sp.main === 'teamWin' ? null : team.label + ' WIN！';
+        membersLine = winners.map(function (p) {
+          return (p.type === 'cpu' && S4.cpuCharacter ? S4.cpuCharacter(p.level).icon + ' ' : '') + p.symbol + ' ' + p.name;
+        }).join(' ＆ ');
+      } else {
+        nameLine = winner
+          ? (winner.type === 'cpu' && S4.cpuCharacter ? S4.cpuCharacter(winner.level).icon + ' ' : '') + winner.name + ' WIN！'
+          : 'DRAW';
+      }
+      const perfectCards = !perfect ? null : h('div', { class: 'win-perfect-cards' }, winners.reduce(function (list, p) {
+        return list.concat([0, 1, 2, 3].map(function () { return h('span', { class: 'wpc color-' + p.color }); }));
+      }, []));
       const box = h('div', {
-        class: 'win-box win-' + sp.main + (winner ? ' color-' + winner.color : ''),
+        class: 'win-box win-' + sp.main + (tag ? ' team-' + team.id : (winner ? ' color-' + winner.color : '')),
         style: { '--rot': rot + 'deg' },
-        dataset: { main: sp.main }
+        dataset: { main: sp.main, team: tag ? team.id : '' }
       }, [
         h('div', { class: 'win-rays' }),
         defeat ? h('div', { class: 'win-defeat-icon', html: FX.ICONS.magnifier }) : h('div', { class: 'win-crown', html: FX.ICONS.crown }),
-        h('div', { class: 'win-title', text: info.title }),
+        h('div', { class: 'win-title', text: title }),
         defeat ? h('div', { class: 'win-sub', text: info.sub }) : null,
-        h('div', { class: 'win-name', text: nameLine }),
-        perfect ? h('div', { class: 'win-perfect-cards' }, [0, 1, 2, 3].map(function () { return h('span', { class: 'wpc color-' + winner.color }); })) : null,
+        nameLine ? h('div', { class: 'win-name', text: nameLine }) : null,
+        membersLine ? h('div', { class: 'win-members', text: membersLine }) : null,
+        perfectCards,
         !defeat && info.sub ? h('div', { class: 'win-perfect-sub', text: info.sub }) : null,
         defeat ? h('div', { class: 'win-sub2', text: info.sub2 }) : null,
-        sp.badges.length ? h('div', { class: 'win-badges' }, sp.badges.map(function (b) { return h('span', { class: 'win-badge', text: S4.Special.BADGE_LABEL[b] }); })) : null,
+        sp.badges.length ? h('div', { class: 'win-badges' }, sp.badges.map(function (b) { return h('span', { class: 'win-badge', text: S4.Special.badgeLabel(b) }); })) : null,
         speech,
         btn
       ]);

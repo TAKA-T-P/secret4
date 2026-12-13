@@ -210,7 +210,7 @@
         difficulty: stage.difficulty,
         firstPlayer: stage.firstPlayer,
         names: [S4.MISSION_PLAYER_NAME, '', '', ''],
-        levels: [null].concat(stage.cpuLevels)
+        levels: S4.Mission.levelsOf(stage) // プレイヤー番号順（タッグ戦は座席の明示から）
       };
       this.createGame(s, S4.buildLineup(s));
       this.handFlow(0);
@@ -241,14 +241,54 @@
 
     /* ---------- 手札選択（人間のみ。CPUの手札は決定済み） ---------- */
 
-    handFlow: function (index) {
+    /**
+     * 手札を選ぶ人間の順番。
+     *   個人戦：プレイヤー番号の順
+     *   タッグ戦：チーム単位（BLACK TEAM の作戦タイム → 手札確定 → チーム交代 → RED TEAM）
+     */
+    handOrder: function () {
+      const game = this.game;
+      let ids = game.players.map(function (p) { return p.id; });
+      if (game.isTeamBattle()) {
+        ids = [];
+        S4.TEAMS.forEach(function (t) { game.getTeamMembers(t.id).forEach(function (p) { ids.push(p.id); }); });
+      }
+      return ids.filter(function (id) { return game.players[id].type === 'human'; });
+    },
+
+    /**
+     * タッグ戦の作戦情報：すでに手札が確定している味方（先に決めたCPU、または先に選んだ人間）の手札。
+     * 作戦タイム中の手札選択画面にだけ表示する（敵チームの手札は表示しない）。
+     */
+    allyShare: function (p) {
+      const game = this.game;
+      if (!game.isTeamBattle()) return null;
+      const ally = game.getTeamMembers(p.teamId).filter(function (q) {
+        return q.id !== p.id && q.hand && q.hand.length === game.rule.handSize;
+      })[0];
+      if (!ally) return null;
+      return {
+        name: ally.name,
+        symbol: ally.symbol,
+        color: ally.color,
+        cpu: ally.type === 'cpu',
+        values: ally.hand.map(function (c) { return c.value; })
+      };
+    },
+
+    handFlow: function (step) {
       const self = this;
       const game = this.game;
-      while (index < game.players.length && game.players[index].type === 'cpu') index++;
-      if (index >= game.players.length) return this.beginBattle();
+      const order = this.handOrder();
+      if (step >= order.length) return this.beginBattle();
+      const index = order[step];
       const p = game.players[index];
       const humans = this.humanIds;
-      const ordinal = humans.indexOf(p.id);
+      const ordinal = step;
+      const tag = game.isTeamBattle();
+      const team = tag ? S4.TEAMS.filter(function (t) { return t.id === p.teamId; })[0] : null;
+      const enemyTeam = tag ? S4.TEAMS.filter(function (t) { return t.id !== p.teamId; })[0] : null;
+      const teamFirst = tag && (step === 0 || game.players[order[step - 1]].teamId !== p.teamId);
       const rotation = this.solo ? 0 : p.rotation;
       const others = game.players
         .filter(function (o) { return o.id !== p.id && o.type === 'human'; })
@@ -267,13 +307,15 @@
           total: humans.length,
           rule: game.rule,
           rotation: rotation,
+          team: team,
+          ally: self.allyShare(p),
           onQuit: humans.length === 1 ? quit : null,
           quitLabel: mission ? 'ステージ詳細に戻る' : null,
           onConfirm: function (values) {
             if (self.game !== game) return;
             const r = game.setHand(index, values);
             if (!r.ok) return;
-            self.handFlow(index + 1);
+            self.handFlow(step + 1);
           }
         });
         self.show('hand');
@@ -286,6 +328,9 @@
         index: ordinal,
         total: humans.length,
         others: others,
+        team: team,
+        enemyTeam: enemyTeam,
+        teamFirst: teamFirst,
         rotation: rotation,
         onReady: showHand,
         onQuit: quit
@@ -361,11 +406,11 @@
     },
 
     /** 人間が全員脱落したとき：Promise<'watch'|'skip'|'again'> */
-    askSpectate: function () {
+    askSpectate: function (opts) {
       const self = this;
-      // ミッションモード：人間の脱落で敗北が確定した時点で記録する
+      // ミッションモード：人間の脱落で敗北が確定した時点で記録する（タッグ戦はチームの決着まで確定しない）
       if (this.mode === 'mission' && this.game) S4.MissionMode.onHumansOut(this.game);
-      return UI.spectateDialog(0).then(function (v) {
+      return UI.spectateDialog(0, opts).then(function (v) {
         if (v === 'again') self.startMatch();
         return v;
       });

@@ -285,8 +285,8 @@ test('BGM: 再戦（リザルト → 手札選択）で setup に、対戦開始
 
 /* =================== 効果音 =================== */
 
-test('効果音: 指示書の20種類（＋対戦開始）がすべて用意されている', function () {
-  const need = ['tap', 'cardSelect', 'flip', 'pair', 'mismatch', 'guardGet', 'attack', 'hit', 'miss', 'guardBlock', 'combo2', 'combo3', 'combo4', 'penalty', 'eliminated', 'turn', 'climax', 'win', 'perfectWin', 'lose'];
+test('効果音: 指示書の20種類（＋対戦開始）と Ver.2.0.0 の combo5～combo8 がすべて用意されている', function () {
+  const need = ['tap', 'cardSelect', 'flip', 'pair', 'mismatch', 'guardGet', 'attack', 'hit', 'miss', 'guardBlock', 'combo2', 'combo3', 'combo4', 'combo5', 'combo6', 'combo7', 'combo8', 'penalty', 'eliminated', 'turn', 'climax', 'win', 'perfectWin', 'lose'];
   const ids = S4.Audio.ids();
   need.forEach(function (id) { ok(ids.indexOf(id) >= 0, 'missing ' + id); ok(S4.AUDIO_CONFIG.se[id], 'config ' + id); });
   // 旧名との互換
@@ -328,8 +328,31 @@ test('効果音: 同じイベントで短時間に重複再生しない（別の
   eq(S4.Audio.history().map(function (x) { return x.id; }), ['pair', 'guardGet']);
 });
 
-test('効果音: コンボ数で変化（1回目 hit／2～4連続 combo2～combo4）', function () {
-  eq([1, 2, 3, 4].map(S4.Audio.comboSound), ['hit', 'combo2', 'combo3', 'combo4']);
+test('効果音: コンボ数で変化（1回目 hit／2～8連続 combo2～combo8、9以上は combo8）', function () {
+  eq([1, 2, 3, 4, 5, 6, 7, 8, 9].map(S4.Audio.comboSound), ['hit', 'combo2', 'combo3', 'combo4', 'combo5', 'combo6', 'combo7', 'combo8', 'combo8']);
+});
+
+test('効果音: combo5～combo8 は combo4 と同じ程度の長さ（対戦テンポを遅くしない）・音量は combo4 以下', function () {
+  ['combo4', 'combo5', 'combo6', 'combo7', 'combo8'].forEach(function (id) {
+    ok(S4.AUDIO_CONFIG.se[id].volume <= S4.AUDIO_CONFIG.se.combo4.volume, 'volume ' + id);
+  });
+  // 音の長さの比較（ソースコードの最後の音の開始＋長さ）：combo4 の 1.25 倍以内
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'audio.js'), 'utf8');
+  function dur(id) {
+    const m = new RegExp(id + ': function \\(b\\) \\{([\\s\\S]*?)\\n    \\}').exec(src);
+    ok(m, 'source of ' + id);
+    let end = 0;
+    const re = /\)\(\d+, ([\d.]+), ([\d.]+)/g;
+    let x;
+    while ((x = re.exec(m[1]))) end = Math.max(end, Number(x[1]) + Number(x[2]));
+    const nz = /noise\(([\d.]+), ([\d.]+)/g;
+    while ((x = nz.exec(m[1]))) end = Math.max(end, Number(x[1]) + Number(x[2]));
+    return end;
+  }
+  const base = dur('combo4');
+  ['combo5', 'combo6', 'combo7', 'combo8'].forEach(function (id) {
+    ok(dur(id) > 0 && dur(id) <= base * 1.25, id + ' length ' + dur(id) + ' vs combo4 ' + base);
+  });
 });
 
 test('効果音: 勝敗（人間1人：勝ち win・PERFECT perfectWin・CPUの勝ち lose／人間2人以上：勝者のファンファーレ）', function () {
@@ -342,6 +365,24 @@ test('効果音: 勝敗（人間1人：勝ち win・PERFECT perfectWin・CPUの�
   eq(S4.Audio.endSound(r('cpu', true), { solo: true }), 'lose');
   eq(S4.Audio.endSound(r('cpu', false), { solo: false }), 'win', 'no loser jingle with 2+ humans');
   eq(S4.Audio.endSound(r('human', true), { solo: false }), 'perfectWin');
+});
+
+test('効果音: タッグ戦は人間の生存ではなく、人間の所属チームの勝敗で選ぶ', function () {
+  const r = function (winTeam, perfect, humanOut) {
+    return {
+      battleType: 'tag', winnerId: null, winnerTeamId: winTeam, teamPerfectWin: perfect,
+      players: [
+        { id: 0, type: 'human', teamId: 'black', eliminated: !!humanOut },
+        { id: 1, type: 'cpu', teamId: 'red' }, { id: 2, type: 'cpu', teamId: 'black' }, { id: 3, type: 'cpu', teamId: 'red' }
+      ]
+    };
+  };
+  eq(S4.Audio.endSound(r('black', false, false), { solo: true }), 'win');
+  eq(S4.Audio.endSound(r('black', false, true), { solo: true }), 'win', 'human eliminated but ally CPU won');
+  eq(S4.Audio.endSound(r('black', true, false), { solo: true }), 'perfectWin');
+  eq(S4.Audio.endSound(r('red', false, false), { solo: true }), 'lose');
+  eq(S4.Audio.endSound(r('red', true, false), { solo: true }), 'lose');
+  eq(S4.Audio.endSound(r('red', false, false), { solo: false }), 'win', 'no loser jingle with 2+ humans');
 });
 
 test('効果音: 結果スキップ中は鳴らさず、終了後にまとめて鳴らすこともしない', function () {
@@ -375,21 +416,41 @@ test('終盤戦: 2人対戦でどちらかの残りが1枚になったら発動'
   ok(S4.Special.isClimax(m.g), 'remaining 1');
 });
 
-test('終盤戦: 3～4人対戦で生存者が3人以上なら発動しない／2人で残り1枚がいれば発動', function () {
-  const m = cpuGame(4, 2);
+test('終盤戦: 3人対戦で生存者が3人なら発動しない／2人で残り1枚がいれば発動', function () {
+  const m = cpuGame(3, 2);
   reveal(m.g.players[0], 3);
   reveal(m.g.players[1], 3);
-  ok(!S4.Special.isClimax(m.g), '4 alive');
+  ok(!S4.Special.isClimax(m.g), '3 alive');
   m.g.players[2].eliminated = true;
   reveal(m.g.players[2], 4);
-  ok(!S4.Special.isClimax(m.g), '3 alive');
-  m.g.players[3].eliminated = true;
-  reveal(m.g.players[3], 4);
   ok(S4.Special.isClimax(m.g), '2 alive and one at 1');
   m.g.players[0].hand[3].revealed = false;
   m.g.players[0].hand[2].revealed = false;
   m.g.players[1].hand[2].revealed = false;
   ok(!S4.Special.isClimax(m.g), '2 alive but both have 2');
+});
+
+test('終盤戦: タッグ戦はどちらかのチームの裏向きの合計が2枚以下で発動（味方1人の脱落だけでは発動しない）', function () {
+  eq(S4.CLIMAX_RULES.teamRemaining, 2, 'configurable initial value');
+  const m = cpuGame(4, 2);
+  ok(!S4.Special.isClimax(m.g), 'start');
+  // BLACK（0・2）：2の脱落だけ → 残り4枚
+  m.g.players[2].eliminated = true;
+  reveal(m.g.players[2], 4);
+  ok(!S4.Special.isClimax(m.g), 'one teammate out (team has 4 left)');
+  reveal(m.g.players[0], 1);
+  ok(!S4.Special.isClimax(m.g), 'team 3 left');
+  reveal(m.g.players[0], 2);
+  ok(S4.Special.isClimax(m.g), 'team 2 left');
+  // 設定ファイルの値で変わる
+  S4.CLIMAX_RULES.teamRemaining = 1;
+  ok(!S4.Special.isClimax(m.g), 'threshold 1');
+  S4.CLIMAX_RULES.teamRemaining = 2;
+  // RED 側：各1枚ずつ公開（合計2枚以下 → 発動）
+  const n = cpuGame(4, 3);
+  reveal(n.g.players[1], 3);
+  reveal(n.g.players[3], 3);
+  ok(S4.Special.isClimax(n.g), 'red team 1+1 left');
 });
 
 test('終盤戦: 実際の対戦（2～4人・各60局）で、攻撃・ペナルティの公開・脱落の後に正しく判定され、決着時は発動しない', function () {
@@ -417,9 +478,11 @@ test('終盤戦: 実際の対戦（2～4人・各60局）で、攻撃・ペナ�
           else if (last.type === 'penalty' || fresh.some(function (e) { return e.type === 'penalty'; })) viaPenalty++;
           else viaAttack++;
         }
-        // 定義どおり：生存2人かつ残り1枚の人がいる
+        // 定義どおり：個人戦は生存2人かつ残り1枚の人がいる／タッグ戦はどちらかのチームの裏向きの合計が2枚以下
         const alive = m.g.players.filter(function (p) { return !p.eliminated; });
-        const expect = m.g.phase !== P.GAME_OVER && alive.length === 2 && alive.some(function (p) { return S4.Player.faceDownCount(p) === 1; });
+        const expect = m.g.phase !== P.GAME_OVER && (n === 4
+          ? S4.TEAMS.some(function (t) { return m.g.teamRemaining(t.id) <= S4.CLIMAX_RULES.teamRemaining; })
+          : alive.length === 2 && alive.some(function (p) { return S4.Player.faceDownCount(p) === 1; }));
         if (S4.Special.isClimax(m.g) !== expect) throw new Error('definition mismatch');
       }
       eq(m.g.phase, P.GAME_OVER, 'finished');

@@ -13,7 +13,7 @@
 
   /**
    * 未指定の項目に使う既定値。
-   *   centerMemoryLimit      中央カードの位置記憶（枚数）
+   *   centerMemoryLimit      場札の位置記憶（枚数）
    *   exclusionMemoryLimit   「相手の手札に無い数字」の記憶（件数）。0 = 使用しない
    *   failedGuessMemoryLimit 過去の不正解（位置×数字）の記憶（件数）。0 = 使用しない
    *   usePairsInference      獲得済みペア（公開情報）を推理に使うか

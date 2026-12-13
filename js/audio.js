@@ -182,6 +182,40 @@
       T(b)(1318, 0.3, 0.6, { type: 'sine', vol: 0.24 });
       noise(0.3, 0.25, 0.12, 8000, b, 'highpass');
     },
+    /* 5～8 COMBO（Ver.2.0.0）。combo4 と同じ長さ（約0.8秒）に収め、対戦テンポを遅くしない。
+       音量は段階ごとに少しずつ上げるのではなく、音の厚み（和音・きらめき）で盛り上げる。 */
+    combo5: function (b) {
+      arp(T(b), [698, 880, 1047, 1319, 1760, 2093], 0.045, 0.15, { type: 'square', vol: 0.14 });
+      T(b)(2794, 0.28, 0.5, { type: 'triangle', vol: 0.26 });
+      T(b)(1397, 0.28, 0.6, { type: 'sine', vol: 0.22 });
+      T(b)(1760, 0.28, 0.6, { type: 'sine', vol: 0.14 });
+      noise(0.28, 0.25, 0.12, 8500, b, 'highpass');
+    },
+    combo6: function (b) {
+      arp(T(b), [784, 988, 1175, 1568, 1976, 2349], 0.042, 0.15, { type: 'square', vol: 0.14 });
+      T(b)(3136, 0.26, 0.5, { type: 'triangle', vol: 0.24 });
+      T(b)(1568, 0.26, 0.6, { type: 'sine', vol: 0.22 });
+      T(b)(1976, 0.26, 0.6, { type: 'sine', vol: 0.14 });
+      T(b)(392, 0.26, 0.5, { type: 'triangle', vol: 0.16 });
+      noise(0.26, 0.3, 0.12, 9000, b, 'highpass');
+    },
+    combo7: function (b) {
+      arp(T(b), [880, 1109, 1319, 1760, 2217, 2637], 0.04, 0.15, { type: 'square', vol: 0.13 });
+      T(b)(3520, 0.25, 0.55, { type: 'triangle', vol: 0.22 });
+      T(b)(1760, 0.25, 0.65, { type: 'sine', vol: 0.22 });
+      T(b)(2217, 0.25, 0.65, { type: 'sine', vol: 0.14 });
+      T(b)(440, 0.25, 0.55, { type: 'triangle', vol: 0.18 });
+      noise(0.25, 0.32, 0.13, 9500, b, 'highpass');
+    },
+    combo8: function (b) {
+      arp(T(b), [988, 1245, 1480, 1976, 2489, 2960], 0.038, 0.15, { type: 'square', vol: 0.13 });
+      T(b)(3951, 0.24, 0.6, { type: 'triangle', vol: 0.2 });
+      T(b)(1976, 0.24, 0.7, { type: 'sine', vol: 0.22 });
+      T(b)(2489, 0.24, 0.7, { type: 'sine', vol: 0.15 });
+      T(b)(2960, 0.24, 0.7, { type: 'sine', vol: 0.1 });
+      T(b)(494, 0.24, 0.6, { type: 'triangle', vol: 0.18 });
+      noise(0.24, 0.36, 0.14, 10000, b, 'highpass');
+    },
     penalty: function (b) {
       const t = T(b);
       t(147, 0, 0.45, { type: 'sawtooth', vol: 0.2, slideTo: 98 });
@@ -298,21 +332,28 @@
     if (seBus && ctx) seBus.gain.setTargetAtTime(volume * CFG().seMasterGain, ctx.currentTime, 0.02);
   }
 
-  /** コンボ数に応じた効果音（1回目：hit／2～4連続：combo2～combo4） */
+  /** コンボ数に応じた効果音（1回目：hit／2～8連続：combo2～combo8） */
   function comboSound(combo) {
-    if (combo >= 4) return 'combo4';
-    if (combo === 3) return 'combo3';
-    if (combo === 2) return 'combo2';
-    return 'hit';
+    const n = Math.min(8, Math.floor(Number(combo) || 0));
+    return n >= 2 ? 'combo' + n : 'hit';
   }
 
   /**
    * 勝敗確定時の効果音。
    *   人間1人の対戦：人間が勝ち → win（PERFECTなら perfectWin）／CPUが勝ち → lose
+   *     タッグ戦は人間自身の生存ではなく、人間の所属チームの勝敗で選ぶ
+   *     （人間が脱落していても、味方CPUが勝てば勝利ファンファーレ）。
    *   人間が2人以上：勝者に対するファンファーレ（特定の人間を基準にした敗北音は使わない）
    */
   function endSound(result, opts) {
     const o = opts || {};
+    if (result && result.battleType === 'tag') {
+      if (o.solo) {
+        const human = result.players.filter(function (p) { return p.type === 'human'; })[0];
+        if (human && human.teamId !== result.winnerTeamId) return 'lose';
+      }
+      return result.teamPerfectWin ? 'perfectWin' : 'win';
+    }
     const w = result && result.winnerId != null ? result.players[result.winnerId] : null;
     if (o.solo && w && w.type === 'cpu') return 'lose';
     return result && result.perfect ? 'perfectWin' : 'win';

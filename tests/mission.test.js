@@ -45,6 +45,26 @@ function res(o) {
   });
   return { winnerId: o.winner, perfect: o.winner != null && players[o.winner].remaining === 4, turns: o.turns || 10, players: players };
 }
+/**
+ * タッグ戦の勝敗確定時のスナップショット。players は1P～4P（0・2 が BLACK、1・3 が RED）。
+ * winnerTeam：勝ったチーム。teams はエンジンと同じ S4.teamResult で作る。
+ */
+function resTag(o) {
+  const team = function (i) { return i % 2 === 0 ? 'black' : 'red'; };
+  const players = o.players.map(function (p, i) {
+    const s = Object.assign({ attacks: 0, hits: 0, maxCombo: 0, pairs: 0, knockouts: 0, guardSuccesses: 0, turnsPlayed: 0 }, p.stats || {});
+    const rem = p.remaining == null ? 0 : p.remaining;
+    return { id: i, type: i === 0 ? 'human' : 'cpu', level: i === 0 ? null : '3', teamId: team(i), remaining: rem, eliminated: p.eliminated != null ? p.eliminated : rem === 0, pairs: s.pairs, stats: s };
+  });
+  return {
+    battleType: 'tag',
+    winnerId: null,
+    winnerTeamId: o.winnerTeam,
+    turns: o.turns || 10,
+    players: players,
+    teams: ['black', 'red'].map(function (t) { return S4.teamResult(t, players, t === o.winnerTeam); })
+  };
+}
 /** 指定したステージに勝利した状態（ミッションは指定どおり）の保存データ */
 function stateWith(map) {
   const st = S4.MissionStorage.emptyState();
@@ -90,10 +110,11 @@ test('ステージ定義：CPUの人数＋1＝総人数、CPUレベル・ルー�
   const want = {
     1: ['1', 2, 'beginner'], 2: ['1', 2, 'basic'], 3: ['1,1', 3, 'basic'],
     4: ['2', 2, 'beginner'], 5: ['2', 2, 'basic'], 6: ['1,2', 3, 'basic'],
-    7: ['3', 2, 'beginner'], 8: ['3', 2, 'basic'], 9: ['1,2,3', 4, 'basic'],
+    // タッグ戦（9・15・18・EX）は 2P♥（敵）・3P♣（味方）・4P♦（敵）のプレイヤー番号順
+    7: ['3', 2, 'beginner'], 8: ['3', 2, 'basic'], 9: ['2,1,3', 4, 'basic'],
     10: ['4', 2, 'beginner'], 11: ['4', 2, 'basic'], 12: ['3,4', 3, 'basic'],
-    13: ['5', 2, 'beginner'], 14: ['5', 2, 'basic'], 15: ['3,4,5', 4, 'basic'],
-    16: ['MAX', 2, 'beginner'], 17: ['MAX', 2, 'basic'], 18: ['5,MAX,MAX', 4, 'basic'],
+    13: ['5', 2, 'beginner'], 14: ['5', 2, 'basic'], 15: ['4,3,5', 4, 'basic'],
+    16: ['MAX', 2, 'beginner'], 17: ['MAX', 2, 'basic'], 18: ['MAX,5,MAX', 4, 'basic'],
     EX: ['MAX,MAX,MAX', 4, 'basic']
   };
   S4.MISSION_STAGES.forEach(function (s) {
@@ -106,20 +127,45 @@ test('ステージ定義：CPUの人数＋1＝総人数、CPUレベル・ルー�
   });
 });
 
-test('ステージ定義：使用する数字と中央カードの枚数（既存の S4.getRule）', function () {
-  const want = { 1: [9, 10], 2: [10, 12], 3: [8, 12], 9: [7, 12], 16: [9, 10], EX: [7, 12] };
+test('ステージ定義：使用する数字と場札の枚数（Ver.2.0.0 の S4.getRule）', function () {
+  // [最大の数字, 場札の合計, 1人あたりの場札]
+  const want = { 1: [8, 8, 4], 2: [10, 12, 6], 3: [9, 15, 5], 9: [9, 20, 5], 16: [8, 8, 4], EX: [9, 20, 5] };
   Object.keys(want).forEach(function (id) {
     const s = M.stage(id);
     const r = S4.getRule(s.playerCount, s.difficulty);
-    eq([r.maxNumber, r.centerCount], want[id], 'rule ' + id);
+    eq([r.maxNumber, r.fieldCardCount, r.fieldCardsPerPlayer], want[id], 'rule ' + id);
   });
+});
+
+test('ステージ定義：タッグ戦は 9・15・18・EX。人間1P♠、味方CPU 3P♣、敵CPU 2P♥・4P♦（座席を明示）', function () {
+  // 指示書 §36：STAGE → [味方, 敵2P, 敵4P]
+  const want = { 9: ['1', '2', '3'], 15: ['3', '4', '5'], 18: ['5', 'MAX', 'MAX'], EX: ['MAX', 'MAX', 'MAX'] };
+  S4.MISSION_STAGES.forEach(function (s) {
+    const tag = Object.prototype.hasOwnProperty.call(want, String(s.id));
+    eq(M.isTag(s), tag, 'tag ' + s.id);
+    eq(s.battleType, tag ? 'tag' : (s.playerCount === 2 ? 'duel' : 'free'), 'battleType ' + s.id);
+    if (!tag) { eq(s.seats, null); return; }
+    const w = want[s.id];
+    eq(s.seats.map(function (x) { return [x.id, x.type, x.team, x.role]; }),
+      [[0, 'human', 'black', 'self'], [1, 'cpu', 'red', 'enemy'], [2, 'cpu', 'black', 'ally'], [3, 'cpu', 'red', 'enemy']], 'seats ' + s.id);
+    eq(M.allySeat(s).level, w[0], 'ally ' + s.id);
+    eq([s.seats[1].level, s.seats[3].level], [w[1], w[2]], 'enemies ' + s.id);
+    eq(M.teamIdOf(s, 0), 'black');
+    // 座席とエンジンのチーム定義が一致し、ラインナップのレベルがプレイヤー番号どおり
+    s.seats.forEach(function (x) { ok(S4.getTeam(x.team).members.indexOf(x.id) >= 0, 'team member ' + s.id + '/' + x.id); });
+    const lu = S4.buildLineup({ mode: 'cpu', playerCount: 4, names: ['YOU'], levels: M.levelsOf(s) });
+    eq(lu.map(function (p) { return p.level; }), [null, w[1], w[0], w[2]], 'lineup ' + s.id);
+    eq(S4.suitFor(4, 2).key, 'club', '味方は♣');
+  });
+  // 個人戦は従来どおり [null, 2P, 3P]
+  eq(M.levelsOf(M.stage(12)), [null, '3', '4']);
 });
 
 test('ステージ定義：各ステージに特別ミッションが1つ（種類・目標値が指示書どおり）', function () {
   const want = {
-    1: 'hits2', 2: 'maxCombo2', 3: 'hits3', 4: 'pairs1', 5: 'accuracy60', 6: 'hits4', 7: 'accuracy75', 8: 'maxCombo3', 9: 'hits5',
-    10: 'pairs1', 11: 'accuracy75', 12: 'knockouts1', 13: 'maxCombo3', 14: 'accuracy80', 15: 'knockouts2', 16: 'accuracy80', 17: 'maxCombo3',
-    18: 'perfectWin1', EX: 'perfectWin1'
+    1: 'hits2', 2: 'maxCombo2', 3: 'hits3', 4: 'pairs1', 5: 'accuracy60', 6: 'hits4', 7: 'accuracy75', 8: 'maxCombo3', 9: 'teamHits5',
+    10: 'pairs1', 11: 'accuracy75', 12: 'knockouts1', 13: 'maxCombo3', 14: 'accuracy80', 15: 'teamKnockouts2', 16: 'accuracy80', 17: 'maxCombo3',
+    18: 'teamMaxCombo3', EX: 'teamRemainingCards6'
   };
   S4.MISSION_STAGES.forEach(function (s) {
     eq(s.specialMission.type + s.specialMission.target, want[s.id], 'special ' + s.id);
@@ -254,8 +300,8 @@ test('判定：攻撃回数3回未満では成功率ミッションを達成し�
 });
 
 test('判定：撃破人数（knockouts）', function () {
-  const r = function (k) { return M.evaluate(M.stage(15), res({ winner: 0, players: [{ remaining: 1, stats: { knockouts: k } }, { remaining: 0 }, { remaining: 0 }, { remaining: 0 }] }), 0).missions.special; };
-  ok(!r(1) && r(2) && r(3));
+  const r = function (k) { return M.evaluate(M.stage(12), res({ winner: 0, players: [{ remaining: 1, stats: { knockouts: k } }, { remaining: 0 }, { remaining: 0 }] }), 0).missions.special; };
+  ok(!r(0) && r(1) && r(2));
 });
 
 test('判定：CPUの自己脱落（ペナルティ）は撃破数に加算しない（エンジンの stats.knockouts を使う）', function () {
@@ -274,8 +320,9 @@ test('判定：CPUの自己脱落（ペナルティ）は撃破数に加算し�
   eq(g.players[0].stats.knockouts, 1);
 });
 
-test('判定：PERFECT WIN（勝敗確定時に4枚とも裏向き）', function () {
-  const r = function (rem, win) { return M.evaluate(M.stage(18), res({ winner: win == null ? 0 : win, players: [{ remaining: rem }, { remaining: 0 }, { remaining: 0 }, { remaining: rem === 4 && win ? 1 : 0 }] }), 0); };
+test('判定：PERFECT WIN（勝敗確定時に4枚とも裏向き。Ver.2.0.0 では使用ステージなし・判定は維持）', function () {
+  const pw = Object.assign({}, M.stage(17), { specialMission: { type: 'perfectWin', target: 1 } });
+  const r = function (rem, win) { return M.evaluate(pw, res({ winner: win == null ? 0 : win, players: [{ remaining: rem }, { remaining: 0 }] }), 0); };
   const p = r(4);
   eq(p.missions, { win: true, defense: true, special: true }, 'PERFECT なら防御も必ず達成（意図した仕様）');
   ok(!r(3).missions.special);
@@ -312,12 +359,129 @@ test('判定：実際の対戦（全ステージ×10局、人間役もCPU）で�
       const ev = M.evaluate(st, g.result, 0);
       eq(JSON.stringify(g.result), before);
       const me = g.result.players[0];
-      eq(ev.won, g.result.winnerId === 0);
-      eq(ev.missions.defense, ev.won && me.remaining >= 2);
-      eq(ev.missions.special, ev.won && M.specialMet(st.specialMission, me));
-      if (ev.won && st.specialMission.type === 'perfectWin') eq(ev.missions.special, g.result.perfect);
+      if (M.isTag(st)) {
+        // タッグ戦：自チーム（BLACK）の勝敗・チームの残り手札合計・チームの統計で判定
+        const team = g.result.teams.find(function (t) { return t.id === 'black'; });
+        eq(ev.won, g.result.winnerTeamId === 'black');
+        eq(ev.remainingCards, team.remainingCards);
+        eq(team.remainingCards, g.result.players[0].remaining + g.result.players[2].remaining);
+        eq(ev.missions.defense, ev.won && team.remainingCards >= 4);
+        eq(ev.missions.special, ev.won && M.specialMet(st.specialMission, me, team));
+        eq(ev.stats.hits, g.result.players[0].stats.hits + g.result.players[2].stats.hits);
+      } else {
+        eq(ev.won, g.result.winnerId === 0);
+        eq(ev.missions.defense, ev.won && me.remaining >= 2);
+        eq(ev.missions.special, ev.won && M.specialMet(st.specialMission, me));
+      }
     }
   });
+});
+
+/* =================== タッグ戦（Ver.2.0.0 §38・§39） =================== */
+
+test('タッグ戦：ミッション文言はチーム単位（勝利・防御4枚・特別）', function () {
+  eq(M.missionList(M.stage(9)).map(function (m) { return m.text; }), ['チームで勝利する', 'チームの手札を4枚以上残して勝利する', 'チームで攻撃に5回以上成功して勝利する']);
+  ok(/チームで敵を2人撃破/.test(M.specialText(SP(15))));
+  ok(/チームで3 COMBO以上/.test(M.specialText(SP(18))));
+  ok(/チームの手札を6枚以上/.test(M.specialText(SP('EX'))));
+  eq(M.defenseMin(M.stage(9)), 4);
+  eq(M.defenseMin(M.stage(8)), 2);
+  eq(M.missionList(M.stage(8))[0].text, '勝利する', '個人戦は従来どおり');
+});
+
+test('タッグ戦：人間が脱落していても味方が勝てば勝利ミッション達成', function () {
+  const ev = M.evaluate(M.stage(9), resTag({ winnerTeam: 'black', players: [{ remaining: 0, eliminated: true }, { remaining: 0 }, { remaining: 2 }, { remaining: 0 }] }), 0);
+  eq(ev.won, true);
+  eq(ev.missions.win, true);
+  eq(ev.selfEliminated, true);
+  eq(ev.remainingCards, 2);
+  eq(ev.missions.defense, false, 'チーム合計2枚 < 4');
+});
+
+test('タッグ戦：防御ミッションはチームの残り手札合計（4枚で達成・3枚で未達成）', function () {
+  const d = function (a, b) { return M.evaluate(M.stage(9), resTag({ winnerTeam: 'black', players: [{ remaining: a }, { remaining: 0 }, { remaining: b }, { remaining: 0 }] }), 0).missions.defense; };
+  ok(d(2, 2) && d(4, 0) && d(1, 3));
+  ok(!d(2, 1) && !d(0, 3));
+});
+
+test('タッグ戦：チームが敗北すると条件を満たしていても★なし', function () {
+  const ev = M.evaluate(M.stage(9), resTag({ winnerTeam: 'red', players: [{ remaining: 0, stats: { hits: 5 } }, { remaining: 3 }, { remaining: 0, stats: { hits: 4 } }, { remaining: 2 }] }), 0);
+  eq(ev.won, false);
+  eq(ev.missions, { win: false, defense: false, special: false });
+  eq(ev.conditions.special, true, '条件そのものは達成（参考表示用）');
+  eq(ev.stars, 0);
+});
+
+test('タッグ戦：特別ミッションはチームの合計（teamHits・teamMaxCombo・teamKnockouts・teamRemainingCards）', function () {
+  const sp = function (id, me, ally, rem) {
+    return M.evaluate(M.stage(id), resTag({ winnerTeam: 'black', players: [Object.assign({ remaining: 1 }, me), { remaining: 0 }, Object.assign({ remaining: rem == null ? 1 : rem }, ally), { remaining: 0 }] }), 0).missions.special;
+  };
+  // STAGE 9：チームの攻撃成功5回以上
+  ok(sp(9, { stats: { hits: 3 } }, { stats: { hits: 2 } }) && !sp(9, { stats: { hits: 3 } }, { stats: { hits: 1 } }));
+  // STAGE 15：チームで敵を2人撃破
+  ok(sp(15, { stats: { knockouts: 1 } }, { stats: { knockouts: 1 } }) && !sp(15, { stats: { knockouts: 1 } }, {}));
+  // STAGE 18：メンバーの最大コンボの最大値が3以上（合計ではない）
+  ok(sp(18, { stats: { maxCombo: 1 } }, { stats: { maxCombo: 3 } }) && !sp(18, { stats: { maxCombo: 2 } }, { stats: { maxCombo: 2 } }));
+  // EX：チームの裏向きカード合計6枚以上
+  ok(sp('EX', { remaining: 4 }, {}, 2) && !sp('EX', { remaining: 4 }, {}, 1));
+  // 敵チームの統計は使わない
+  const ev = M.evaluate(M.stage(9), resTag({ winnerTeam: 'black', players: [{ remaining: 1, stats: { hits: 1 } }, { remaining: 0, stats: { hits: 9 } }, { remaining: 1 }, { remaining: 0, stats: { hits: 9 } }] }), 0);
+  eq(ev.missions.special, false);
+});
+
+test('タッグ戦：敵がペナルティで脱落しても撃破数に含めない（実際のエンジン）', function () {
+  const g = new S4.Game({ playerCount: 4, difficulty: 'basic', firstPlayer: 0, types: ['human', 'cpu', 'cpu', 'cpu'], levels: [null, '1', '1', '1'], rng: S4.CPU.seededRng(5) });
+  [0, 1, 2, 3].forEach(function (i) { g.setHand(i, [1, 2, 3, 4]); });
+  g.startBattle();
+  g.players[1].hand.forEach(function (c) { c.revealed = true; });
+  g._checkEliminations('penalty', 1);
+  ok(g.players[1].eliminated);
+  const t = S4.teamResult('black', g.players);
+  eq(t.stats.knockouts, 0, 'ペナルティは撃破に数えない');
+  g.players[3].hand.forEach(function (c) { c.revealed = true; });
+  g._checkEliminations('attack', 2);
+  eq(S4.teamResult('black', g.players).stats.knockouts, 1, '味方の攻撃による撃破は数える');
+});
+
+test('タッグ戦：人間の脱落だけでは敗北を確定しない（evaluateElimination は null）', function () {
+  const g = new S4.Game({ playerCount: 4, difficulty: 'basic', firstPlayer: 0, types: ['human', 'cpu', 'cpu', 'cpu'], levels: [null, '1', '1', '1'] });
+  [0, 1, 2, 3].forEach(function (i) { g.setHand(i, [1, 2, 3, 4]); });
+  g.startBattle();
+  eq(M.evaluateElimination(M.stage(9), g, 0), null);
+  ok(M.evaluateElimination(M.stage(12), new S4.Game({ playerCount: 3, difficulty: 'basic', types: ['human', 'cpu', 'cpu'], levels: [null, '3', '4'] }), 0), '個人戦は従来どおり');
+});
+
+test('タッグ戦：途中経過はチームの公開情報だけ（自分・味方・チームの残り手札とチーム統計）', function () {
+  const g = new S4.Game({ playerCount: 4, difficulty: 'basic', firstPlayer: 0, types: ['human', 'cpu', 'cpu', 'cpu'], levels: [null, '2', '1', '3'] });
+  [0, 1, 2, 3].forEach(function (i) { g.setHand(i, [1, 2, 3, 4]); });
+  g.startBattle();
+  g.players[0].stats.hits = 2; g.players[2].stats.hits = 3; g.players[2].stats.maxCombo = 2;
+  g.players[1].stats.hits = 9; // 敵の統計は数えない
+  g.players[2].hand[0].revealed = true;
+  const live = M.liveStatus(M.stage(9), g, 0);
+  eq([live.remaining, live.allyRemaining, live.teamRemaining], [4, 3, 7]);
+  eq(live.teamStats.hits, 5);
+  eq(live.teamStats.maxCombo, 2);
+  eq(live.items.map(function (i) { return i.state; }), ['pending', 'holding', 'met']);
+  ok(JSON.stringify(live).indexOf('"value"') < 0, '手札の数字を含まない');
+  // 人間が脱落しても味方が生存していれば勝利ミッションは未確定
+  g.players[0].hand.forEach(function (c) { c.revealed = true; });
+  g.players[0].eliminated = true;
+  const l2 = M.liveStatus(M.stage(9), g, 0);
+  eq(l2.items[0].state, 'pending');
+  ok(/味方が戦っています/.test(l2.items[0].note));
+  g.players[2].eliminated = true;
+  eq(M.liveStatus(M.stage(9), g, 0).items[0].state, 'failed');
+});
+
+test('タッグ戦：記録の最大残り手札はチーム合計（8枚まで保存できる）', function () {
+  const ev = M.evaluate(M.stage('EX'), resTag({ winnerTeam: 'black', players: [{ remaining: 4 }, { remaining: 0 }, { remaining: 4 }, { remaining: 0 }] }), 0);
+  eq(ev.missions, { win: true, defense: true, special: true });
+  const rec = M.applyBattle(null, ev, 1).record;
+  eq(rec.bestRecords.maxRemainingOnWin, 8);
+  const s = S4.MissionStorage.sanitize({ stages: { EX: rec, 1: Object.assign({}, rec) } });
+  eq(s.stages.EX.bestRecords.maxRemainingOnWin, 8);
+  eq(s.stages['1'].bestRecords.maxRemainingOnWin, null, '個人戦は4枚まで');
 });
 
 /* =================== 33-4 ★の累積 =================== */
@@ -489,7 +653,8 @@ test('特別演出：STAGE 18 の初勝利と全54★が同時に成立しても
   const map = winsUpTo(17, 'wds');
   const st = stateWith(map);
   const before = M.progress(st);
-  st.stages['18'] = M.applyBattle(null, M.evaluate(M.stage(18), res({ winner: 0, players: [{ remaining: 4 }, { remaining: 0 }, { remaining: 0 }, { remaining: 0 }] }), 0), 7).record;
+  st.stages['18'] = M.applyBattle(null, M.evaluate(M.stage(18), resTag({ winnerTeam: 'black', players: [{ remaining: 4, stats: { maxCombo: 3 } }, { remaining: 0 }, { remaining: 4 }, { remaining: 0 }] }), 0), 7).record;
+  eq(st.stages['18'].missions, { win: true, defense: true, special: true });
   const after = M.progress(st);
   const d = M.diffProgress(before, after, S4.STORY_ORDER);
   ok(d.allClearedNow && d.legendNow && d.exUnlockedNow);
@@ -521,7 +686,8 @@ test('途中経過：人間本人の統計と公開済みの手札だけで表�
   const acc = M.liveStatus(M.stage(7), g, 0);
   ok(/途中経過/.test(acc.items[2].note) && /対戦終了まで/.test(acc.items[2].note));
   g.players[0].hand[0].revealed = true; g.players[0].hand[1].revealed = true; g.players[0].hand[2].revealed = true;
-  const l2 = M.liveStatus(M.stage(18), g, 0);
+  const pw = Object.assign({}, M.stage(8), { specialMission: { type: 'perfectWin', target: 1 } });
+  const l2 = M.liveStatus(pw, g, 0);
   eq(l2.items[1].state, 'failed');
   eq(l2.items[2].state, 'failed');
   ok(JSON.stringify(live).indexOf('"value"') < 0, '手札の数字を含まない');

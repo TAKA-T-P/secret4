@@ -138,9 +138,12 @@
           type: 'button',
           'aria-pressed': settings.playerCount === n ? 'true' : 'false',
           dataset: { count: n }
-        }, cpuMode
-          ? [h('span', { class: 'seg-main' }, [h('b', { text: String(n) }), '人対戦']), h('span', { class: 'seg-note', text: 'CPU ' + (n - 1) + '人' })]
-          : [h('b', { text: String(n) }), '人対戦']);
+        }, [
+          h('span', { class: 'seg-main' }, [h('b', { text: String(n) }), '人対戦']),
+          // Ver.2.0.0：対戦形式（1対1／三つ巴／2対2のタッグバトル）
+          h('span', { class: 'seg-btype', text: S4.BATTLE_TYPES[S4.RULES_BY_PLAYER_COUNT[n].battleType].label }),
+          cpuMode ? h('span', { class: 'seg-note', text: 'CPU ' + (n - 1) + '人' }) : null
+        ]);
         b.addEventListener('click', tap(function () {
           settings.playerCount = n;
           // 存在しないプレイヤーが先攻になっていたらランダムに戻す
@@ -175,7 +178,7 @@
           h('span', { class: 'cc-line', text: '使用する数字：1～' + rule.maxNumber }),
           h('span', { class: 'cc-line', text: '使用カード：' + rule.maxNumber * settings.playerCount + '枚' }),
           h('span', { class: 'cc-line', text: '1人の手札：' + rule.handSize + '枚' }),
-          h('span', { class: 'cc-line', text: '中央カード：' + rule.centerCount + '枚' }),
+          h('span', { class: 'cc-line', text: '場札：' + rule.fieldCardCount + '枚（1人' + rule.fieldCardsPerPlayer + '枚）' }),
           h('span', { class: 'cc-comment', text: info.comment })
         ]);
         b.addEventListener('click', tap(function () {
@@ -274,34 +277,65 @@
     function drawNames() {
       namesBox.innerHTML = '';
       const lu = lineup();
-      for (let i = 0; i < settings.playerCount; i++) {
-        const suit = S4.SUITS[i];
-        const p = lu[i];
-        const badge = h('span', { class: 'name-badge' }, [h('b', { text: suit.symbol }), (i + 1) + 'P']);
-        const parts = [badge];
-        if (!cpuMode && i > 0) parts.push(typeSeg(i));
-        if (p.type === 'human') {
-          const input = h('input', {
-            type: 'text',
-            class: 'name-input',
-            maxlength: S4.NAME_MAX_LENGTH,
-            value: settings.names[i] || '',
-            placeholder: S4.DEFAULT_SETTINGS.names[i],
-            autocomplete: 'off',
-            'aria-label': (i + 1) + 'Pの名前'
-          });
-          input.addEventListener('input', function () { settings.names[i] = input.value; });
-          parts.push(input);
-        } else {
-          parts.push(h('span', { class: 'cpu-name' }, [h('span', { class: 'cpu-tag', text: 'CPU' }), S4.charAvatar(S4.cpuCharacter(p.level), 'cn-avatar'), h('span', { class: 'cn-text', text: p.name })]));
-        }
-        const row = h('div', { class: 'name-row player-row color-' + suit.color + (p.type === 'cpu' ? ' is-cpu' : ''), dataset: { player: i, type: p.type } }, [
-          h('div', { class: 'pr-main' }, parts),
-          p.type === 'cpu' ? levelSeg(i) : null
-        ]);
-        namesBox.appendChild(row);
+      const tag = S4.RULES_BY_PLAYER_COUNT[settings.playerCount].battleType === 'tag';
+      // タッグ戦：チームごとにまとめて表示する（BLACK TEAM：1P・3P ／ VS ／ RED TEAM：2P・4P）
+      const order = [];
+      for (let i = 0; i < settings.playerCount; i++) order.push(i);
+      if (tag) {
+        order.length = 0;
+        S4.TEAMS.forEach(function (t) { t.members.forEach(function (i) { order.push(i); }); });
       }
+      namesBox.classList.toggle('is-tag', tag);
+      order.forEach(function (i, k) {
+        if (tag && k % 2 === 0) {
+          const t = S4.TEAMS[k / 2];
+          if (k > 0) namesBox.appendChild(h('div', { class: 'team-vs', text: 'VS' }));
+          namesBox.appendChild(h('div', { class: 'team-head team-' + t.id }, [
+            h('b', { text: t.label }),
+            h('span', { class: 'th-members', text: t.members.map(function (m) { return S4.suitFor(settings.playerCount, m).symbol + ' ' + displayLabel(lu[m], m); }).join('　') })
+          ]));
+        }
+        namesBox.appendChild(playerRow(i, lu, tag));
+      });
       drawSummary();
+    }
+
+    /** 設定画面での呼び名（人間：PLAYER n、CPU：キャラクター名） */
+    function displayLabel(p, i) {
+      return p.type === 'cpu' ? p.name : 'PLAYER ' + (i + 1);
+    }
+
+    function playerRow(i, lu, tag) {
+      const suit = S4.suitFor(settings.playerCount, i);
+      const p = lu[i];
+      const badge = h('span', { class: 'name-badge' }, [h('b', { text: suit.symbol }), (i + 1) + 'P']);
+      const parts = [badge];
+      // CPU対戦のタッグ戦：味方CPU／敵CPU
+      if (tag && cpuMode && p.type === 'cpu') {
+        const ally = S4.teamOf(S4.getRule(settings.playerCount, settings.difficulty), i) === S4.teamOf(S4.getRule(settings.playerCount, settings.difficulty), 0);
+        parts.push(h('span', { class: 'role-tag ' + (ally ? 'is-ally' : 'is-enemy'), text: ally ? '味方CPU' : '敵CPU' }));
+      }
+      if (!cpuMode && i > 0) parts.push(typeSeg(i));
+      if (p.type === 'human') {
+        const input = h('input', {
+          type: 'text',
+          class: 'name-input',
+          maxlength: S4.NAME_MAX_LENGTH,
+          value: settings.names[i] || '',
+          placeholder: S4.DEFAULT_SETTINGS.names[i],
+          autocomplete: 'off',
+          'aria-label': (i + 1) + 'Pの名前'
+        });
+        input.addEventListener('input', function () { settings.names[i] = input.value; });
+        parts.push(input);
+      } else {
+        parts.push(h('span', { class: 'cpu-name' }, [h('span', { class: 'cpu-tag', text: 'CPU' }), S4.charAvatar(S4.cpuCharacter(p.level), 'cn-avatar'), h('span', { class: 'cn-text', text: p.name })]));
+      }
+      const team = tag ? S4.teamOf(S4.getRule(settings.playerCount, settings.difficulty), i) : null;
+      return h('div', { class: 'name-row player-row color-' + suit.color + (p.type === 'cpu' ? ' is-cpu' : '') + (team ? ' team-' + team : ''), dataset: { player: i, type: p.type, team: team || '' } }, [
+        h('div', { class: 'pr-main' }, parts),
+        p.type === 'cpu' ? levelSeg(i) : null
+      ]);
     }
 
     function drawSummary() {
@@ -537,14 +571,20 @@
     ready.addEventListener('click', tap(o.onReady));
     const quit = h('button', { class: 'btn btn-text', type: 'button', text: '対戦設定に戻る' });
     quit.addEventListener('click', tap(o.onQuit));
-    inner.appendChild(h('div', { class: 'pass-box color-' + o.player.color }, [
+    // タッグ戦：チーム単位の作戦タイム（味方どうしは相談してよい。相手チームには見せない）
+    const t = o.team;
+    const warn = t
+      ? h('p', { class: 'pass-warn' }, [h('b', { text: o.enemyTeam.label }), ' のプレイヤーは画面を見ないでください。'])
+      : o.total > 2
+        ? h('p', { class: 'pass-warn', text: 'ほかのプレイヤーは画面を見ないでください。' })
+        : h('p', { class: 'pass-warn' }, [h('b', { text: o.others }), ' は画面を見ないでください。']);
+    inner.appendChild(h('div', { class: 'pass-box color-' + o.player.color + (t ? ' team-' + t.id : '') }, [
+      t ? h('div', { class: 'pass-team team-' + t.id, text: o.teamFirst ? t.label + ' の作戦タイム' : t.label + '：味方に交代' }) : null,
       h('div', { class: 'pass-progress', text: 'PLAYER ' + (o.index + 1) + ' / ' + o.total }),
       h('div', { class: 'pass-suit', text: o.player.symbol }),
       h('h2', { class: 'pass-title' }, [h('span', { class: 'pass-name', text: o.player.name }), 'の番です。']),
-      o.total > 2
-        ? h('p', { class: 'pass-warn', text: 'ほかのプレイヤーは画面を見ないでください。' })
-        : h('p', { class: 'pass-warn' }, [h('b', { text: o.others }), ' は画面を見ないでください。']),
-      h('p', { class: 'pass-desc', text: '秘密の数字を4つ選びます。' }),
+      warn,
+      h('p', { class: 'pass-desc', text: t ? '味方と相談して、秘密の数字を4つ選びます。' : '秘密の数字を4つ選びます。' }),
       ready,
       quit
     ]));
@@ -647,13 +687,29 @@
       confirm.disabled = selected.size !== rule.handSize;
     }
 
-    inner.appendChild(h('div', { class: 'hs-wrap color-' + player.color }, [
+    // タッグ戦の作戦情報：すでに確定した味方の手札（作戦タイム中だけ表示。対戦開始後は見られない）
+    let allyBox = null;
+    if (o.ally) {
+      const a = o.ally;
+      allyBox = h('div', { class: 'hs-ally color-' + a.color }, [
+        h('div', { class: 'hs-ally-name', text: (a.cpu ? '味方CPU：' : '味方：') + a.name }),
+        h('div', { class: 'hs-ally-cards' }, [h('b', { text: a.symbol }), ' ' + a.values.join('・')]),
+        h('div', { class: 'hs-ally-note', text: '味方の手札を参考にして、自分の4枚を決めよう！' })
+      ]);
+    } else if (o.team) {
+      allyBox = h('div', { class: 'hs-ally is-pending' }, [
+        h('div', { class: 'hs-ally-note', text: o.team.label + '：味方と相談しながら選ぼう！' })
+      ]);
+    }
+    inner.appendChild(h('div', { class: 'hs-wrap color-' + player.color + (o.team ? ' team-' + o.team.id : '') }, [
       h('div', { class: 'hs-head' }, [
         o.total > 1 ? h('span', { class: 'hs-progress', text: 'PLAYER ' + (o.index + 1) + ' / ' + o.total }) : null,
+        o.team ? h('span', { class: 'hs-team team-' + o.team.id, text: o.team.label }) : null,
         h('span', { class: 'hs-badge' }, [h('b', { text: player.symbol }), ' ' + player.name]),
         h('h2', { text: '秘密の数字を4つ選ぼう' }),
         h('p', { class: 'hs-hint', text: '対戦が始まると自分のカードも見られません。選んだ数字をしっかり覚えよう！' })
       ]),
+      allyBox,
       grid,
       h('div', { class: 'hs-bottom' }, [
         h('div', { class: 'hs-preview-box' }, [h('div', { class: 'hs-preview-label' }, ['あなたの手札（小さい順）', count]), preview]),
@@ -695,30 +751,65 @@
     const res = game.result;
     const inner = $('result-inner');
     inner.innerHTML = '';
+    const tag = res.battleType === 'tag';
     const winner = res.winnerId != null ? res.players[res.winnerId] : null;
+    const winTeam = tag ? S4.TEAMS.filter(function (t) { return t.id === res.winnerTeamId; })[0] : null;
+    const isWin = function (p) { return tag ? p.teamId === res.winnerTeamId : p.id === res.winnerId; };
     const multi = res.players.length > 2;
     const solo = !!opts.solo;
     // 特別勝利（勝敗確定時のスナップショットから判定）
     const special = S4.Special.evaluate(res, { solo: solo });
     // 初期表示：1人でCPUと対戦 → 通常の向き／人間どうし → 勝者の座席方向（CPUが勝った場合は1Pの向き）
+    // タッグ戦：勝利チームの生存している人間 → 勝利チームの人間 → 1P の向き
     let rot = 0;
-    if (!solo && winner) rot = winner.type === 'cpu' ? res.players[0].rotation : winner.rotation;
+    if (!solo && tag) {
+      const ws = res.players.filter(isWin);
+      const pick = ws.filter(function (p) { return p.type === 'human' && !p.eliminated; })[0] ||
+        ws.filter(function (p) { return p.type === 'human'; })[0] || res.players[0];
+      rot = pick.rotation;
+    } else if (!solo && winner) rot = winner.type === 'cpu' ? res.players[0].rotation : winner.rotation;
     rotateInner(inner, rot);
-    // 多人数戦では順位順に並べる
-    const ordered = multi ? res.players.slice().sort(function (a, b) { return a.rank - b.rank; }) : res.players;
+    // 多人数戦では順位順に並べる（タッグ戦は勝利チーム → 敗北チーム、チーム内は座席順）
+    const ordered = multi ? res.players.slice().sort(function (a, b) { return a.rank - b.rank || a.id - b.id; }) : res.players;
 
-    const head = h('div', { class: 'res-head' + (winner ? ' color-' + winner.color : '') }, [
+    const specialShown = special.main !== 'winner' && special.main !== 'perfect' && special.main !== 'teamWin';
+    const head = h('div', { class: 'res-head' + (tag ? ' team-' + winTeam.id : (winner ? ' color-' + winner.color : '')) }, [
       h('div', { class: 'res-crown', html: S4.Effects.ICONS.crown }),
       h('div', { class: 'res-label', text: 'RESULT' }),
-      h('div', { class: 'res-winner' }, [h('span', { class: 'res-suit', text: winner ? winner.symbol : '' }), winner ? charIcon(winner) + winner.name + ' WIN！' : 'DRAW']),
-      winner && winner.type === 'cpu' ? h('div', { class: 'res-winner-cpu' }, cpuTag(winner, true)) : null,
-      res.perfect ? h('div', { class: 'res-perfect', text: 'PERFECT WIN！' }) : null,
-      special.main !== 'winner' && special.main !== 'perfect' ? h('div', { class: 'res-special res-' + special.main, text: S4.Special.WIN_INFO[special.main].title }) : null,
-      special.badges.length ? h('div', { class: 'res-badges' }, special.badges.map(function (b) { return h('span', { class: 'res-badge', text: S4.Special.BADGE_LABEL[b] }); })) : null,
+      tag
+        ? h('div', { class: 'res-winner res-team-winner' }, [h('small', { text: 'WINNER' }), ' ' + winTeam.label])
+        : h('div', { class: 'res-winner' }, [h('span', { class: 'res-suit', text: winner ? winner.symbol : '' }), winner ? charIcon(winner) + winner.name + ' WIN！' : 'DRAW']),
+      tag ? h('div', { class: 'res-team-members', text: res.players.filter(isWin).map(function (p) { return p.symbol + ' ' + charIcon(p) + p.name; }).join(' ＆ ') }) : null,
+      !tag && winner && winner.type === 'cpu' ? h('div', { class: 'res-winner-cpu' }, cpuTag(winner, true)) : null,
+      !tag && res.perfect ? h('div', { class: 'res-perfect', text: 'PERFECT WIN！' }) : null,
+      specialShown ? h('div', { class: 'res-special res-' + special.main, text: S4.Special.WIN_INFO[special.main].title }) : null,
+      special.badges.length ? h('div', { class: 'res-badges' }, special.badges.map(function (b) { return h('span', { class: 'res-badge', text: S4.Special.badgeLabel(b) }); })) : null,
       opts.skipped ? h('div', { class: 'res-skipped', text: '※ 途中から結果までスキップしました' }) : null
     ]);
 
-    const ranking = multi ? h('ol', { class: 'res-ranking' }, ordered.map(function (p) {
+    // タッグ戦：チームごとの成績（途中で脱落した味方も勝利チームのメンバーとして表示）
+    const teamsBox = tag ? h('div', { class: 'res-teams' }, res.teams.slice().sort(function (a, b) {
+      return (b.won ? 1 : 0) - (a.won ? 1 : 0);
+    }).map(function (t) {
+      const info = S4.TEAMS.filter(function (x) { return x.id === t.id; })[0];
+      return h('div', { class: 'res-team team-' + t.id + (t.won ? ' is-winner' : ''), dataset: { team: t.id } }, [
+        h('div', { class: 'rt-head' }, [h('b', { text: info.label }), h('span', { class: 'rt-result', text: t.won ? 'WIN' : 'LOSE' })]),
+        h('ul', { class: 'rt-members' }, t.memberIds.map(function (id) {
+          const p = res.players[id];
+          return h('li', { class: 'color-' + p.color }, [
+            h('span', { class: 'rt-name' }, [h('b', { text: p.symbol }), ' ' + charIcon(p) + p.name, p.type === 'cpu' ? ' ' + S4.cpuLevelLabel(p.level) : '']),
+            h('span', { class: 'rt-note', text: (p.eliminated ? '脱落' : '生存') + '・攻撃成功' + p.stats.hits + '回' })
+          ]);
+        })),
+        h('div', { class: 'rt-stats' }, [
+          h('span', { text: 'チーム残り手札：' + t.remainingCards + ' / ' + t.memberIds.length * 4 }),
+          h('span', { text: 'チーム攻撃成功数：' + t.stats.hits }),
+          h('span', { text: 'チーム最大コンボ：' + t.stats.maxCombo })
+        ])
+      ]);
+    })) : null;
+
+    const ranking = multi && !tag ? h('ol', { class: 'res-ranking' }, ordered.map(function (p) {
       return h('li', { class: 'res-rank color-' + p.color + (p.rank === 1 ? ' is-first' : ''), dataset: { rank: p.rank } }, [
         h('span', { class: 'rk-num', text: p.rank + '位' }),
         h('span', { class: 'rk-suit', text: p.symbol }),
@@ -735,8 +826,8 @@
         if (!c.revealed) el.appendChild(h('span', { class: 'kept-badge', text: 'SECRET' }));
         row.appendChild(el);
       });
-      hands.appendChild(h('div', { class: 'res-player color-' + p.color + (p.id === res.winnerId ? ' is-winner' : '') }, [
-        h('div', { class: 'res-pname' }, [h('b', { text: p.symbol }), ' ' + charIcon(p) + p.name, cpuTag(p, false), p.id === res.winnerId ? h('span', { class: 'res-wtag', text: 'WIN' }) : null]),
+      hands.appendChild(h('div', { class: 'res-player color-' + p.color + (isWin(p) ? ' is-winner' : '') }, [
+        h('div', { class: 'res-pname' }, [h('b', { text: p.symbol }), ' ' + charIcon(p) + p.name, cpuTag(p, false), isWin(p) ? h('span', { class: 'res-wtag', text: 'WIN' }) : null]),
         row
       ]));
     });
@@ -755,8 +846,14 @@
         return h('td', { text: fn(p) });
       }))));
     }
-    if (multi) row('順位', function (p) { return p.rank + '位'; });
-    spanRow('勝者', winner ? displayName(winner) : '－');
+    if (tag) {
+      row('チーム', function (p) { return p.teamId === 'black' ? 'BLACK' : 'RED'; });
+      row('結果', function (p) { return isWin(p) ? '勝利' : '敗北'; });
+      spanRow('勝者', winTeam.label + '（' + res.players.filter(isWin).map(displayName).join('・') + '）');
+    } else {
+      if (multi) row('順位', function (p) { return p.rank + '位'; });
+      spanRow('勝者', winner ? displayName(winner) : '－');
+    }
     spanRow('対戦時間', formatDuration(res.durationMs) + (opts.skipped ? '（スキップを含む）' : ''));
     spanRow('ターン数', res.turns + 'ターン');
     row('攻撃回数', function (p) { return p.stats.attacks + '回'; });
@@ -772,6 +869,7 @@
       row('撃破人数', function (p) { return p.stats.knockouts + '人'; });
       row('生存ターン数', function (p) { return p.stats.turnsPlayed + 'ターン'; });
     }
+    if (tag) row('状態', function (p) { return p.eliminated ? '脱落' : '生存'; });
     table.appendChild(tbody);
 
     const again = h('button', { class: 'btn btn-gold btn-lg', type: 'button', text: 'もう一度対戦する' });
@@ -799,6 +897,7 @@
 
     inner.appendChild(h('div', { class: 'res-wrap' + (multi ? ' is-multi' : '') + (solo ? ' is-solo' : '') }, [
       head,
+      teamsBox,
       ranking,
       hands,
       h('div', { class: 'res-table-wrap' }, table),
@@ -917,7 +1016,8 @@
   /**
    * 人間が全員脱落したときの選択。Promise<'watch'|'skip'|'again'>
    */
-  function spectateDialog(rotation) {
+  function spectateDialog(rotation, opts) {
+    const tag = !!(opts && opts.tag);
     return new Promise(function (resolve) {
       function btn(cls, text, v) {
         const b = h('button', { class: 'btn ' + cls + ' menu-item', type: 'button', text: text, dataset: { choice: v } });
@@ -927,7 +1027,9 @@
       openModal([
         h('div', { class: 'spec-elim', text: 'ELIMINATED...' }),
         h('p', { class: 'modal-text', text: 'すべての人間プレイヤーが脱落しました。' }),
-        h('p', { class: 'modal-text spec-q', text: '残りのCPU同士の対戦をどうしますか？' }),
+        // タッグ戦：味方CPUが生存していれば、チームの勝敗はまだ決まっていない
+        tag ? h('p', { class: 'modal-text spec-tag', text: '残りのCPUが対戦を続けています。' }) : null,
+        h('p', { class: 'modal-text spec-q', text: tag ? 'チームの勝敗が決まるまでどうしますか？' : '残りのCPU同士の対戦をどうしますか？' }),
         h('div', { class: 'menu-list' }, [
           btn('btn-gold', '最後まで観戦する', 'watch'),
           btn('btn-ghost', '結果までスキップ', 'skip'),

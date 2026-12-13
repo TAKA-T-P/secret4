@@ -2,7 +2,7 @@
  * SECRET 4 - battle.css
  * 対戦画面のレイアウト。
  *   画面上部：2Pエリア（エリア全体を180°回転）
- *   画面中央：中央カード（各カード90°回転）
+ *   画面中央：場札（プレイヤーごとの列。上が2P、下が1P。各カード90°回転）
  *   画面下部：1Pエリア（0°）
  * カードサイズ --cw / --ch とレイアウト方式（mode-stack / mode-row）は
  * battle.js の layout() が画面サイズから決める。
@@ -435,24 +435,94 @@
 .mode-row .ap-target { flex-direction: column; align-items: flex-start; gap: 4px; }
 .mode-row .ap-guard { font-size: 11px; }
 
-/* ---------------- 中央カード ---------------- */
+/* ---------------- 場札（Ver.2.0.0：プレイヤーのマークごとの列） ---------------- */
 
 .center-area {
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   padding: 6px 0;
   border-radius: 18px;
   background: radial-gradient(ellipse at center, rgba(42, 63, 126, 0.35), transparent 75%);
 }
-.center-grid {
+/* 列を並べる枠（2人対人戦・人間1人の対戦）。--fcols：列を横に並べる数（1／2） */
+.field-grid {
   display: grid;
-  grid-template-columns: repeat(var(--cols), var(--ch));
-  grid-auto-rows: var(--cw);
-  gap: var(--gap);
+  grid-template-columns: repeat(var(--fcols, 1), auto);
+  gap: var(--gap) calc(var(--gap) * 2);
   justify-content: center;
+  align-content: center;
 }
+/* 1人分の列：ラベル（マーク）＋カード。枠の余白＋枠線は左右・上下とも合計10px（battle.js と対応） */
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  padding: 3px;
+  border-radius: 12px;
+  border: 2px solid rgba(200, 208, 228, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+.field-row.color-blue { --fr: #4c8dff; }
+.field-row.color-red { --fr: #ff5470; }
+.field-row.color-green { --fr: #33c482; }
+.field-row.color-gold { --fr: #f2b830; }
+.field-row { border-left-color: var(--fr); }
+.fr-cards { display: flex; gap: var(--gap); }
+.fr-label {
+  flex: 0 0 auto;
+  width: 22px;
+  margin-right: calc(var(--gap) * -1 + 2px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  color: var(--fr);
+  line-height: 1;
+}
+.fr-suit { font-size: 18px; font-weight: 900; text-shadow: 0 0 8px rgba(0, 0, 0, 0.6); }
+.fr-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--silver);
+}
+.battle.solo .fr-label { width: 44px; }
+/* 2枚目としてめくれる列（ゴールドの枠）／めくれない列・場札（減光） */
+.field-row.is-legal-row {
+  border-color: var(--gold);
+  background: rgba(242, 201, 76, 0.08);
+  box-shadow: 0 0 0 1px rgba(242, 201, 76, 0.45), 0 0 16px rgba(242, 201, 76, 0.3);
+}
+.field-row.is-dim-row .fr-label { opacity: 0.45; }
+.slot.is-dim .card { filter: brightness(0.45) saturate(0.5); }
+.slot.is-dim { cursor: not-allowed; }
+/* めくれない場札をタップしたときの短い案内 */
+.field-hint {
+  position: absolute;
+  z-index: 58;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 200, 120, 0.8);
+  background: rgba(40, 16, 4, 0.92);
+  color: #ffe2b8;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) translateY(-120%);
+  animation: hint-in 0.2s ease-out;
+}
+@keyframes hint-in { from { opacity: 0; } to { opacity: 1; } }
+
 .slot {
   position: relative;
   width: var(--ch);
@@ -615,19 +685,25 @@
   width: calc(var(--mid-h) - 4px);
   height: calc(var(--area-h) - 4px);
 }
+/* 3～4人の対人戦：左右の座席の厚みは上下の座席と別に決める（--side-h） */
+.battle.field-in-areas .pa-inner.rot-90,
+.battle.field-in-areas .pa-inner.rot-270 { height: calc(var(--side-h) - 4px); }
 .battle.multi .pa-inner.rot-90 { transform: translate(-50%, -50%) rotate(90deg); }
 .battle.multi .pa-inner.rot-270 { transform: translate(-50%, -50%) rotate(270deg); }
 
-/* 横並び：情報｜手札｜案内 */
-.battle.multi.lay-wide .pa-inner {
+/* 横並び：情報｜（場札の列＋手札）｜案内。場札の列が中央側（上） */
+.battle.field-in-areas .pa.al-wide .pa-inner {
   grid-template-columns: var(--side-col) minmax(0, 1fr) var(--side-col);
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: auto var(--ch);
   align-items: center;
+  align-content: center;
+  row-gap: var(--gap);
 }
-.battle.multi.lay-wide .pa-info { grid-column: 1; grid-row: 1; }
-.battle.multi.lay-wide .pa-hand { grid-column: 2; grid-row: 1; }
-.battle.multi.lay-wide .pa-dock { grid-column: 3; grid-row: 1; padding-top: 30px; }
-.battle.multi.lay-wide .pa-info {
+.battle.field-in-areas .pa.al-wide .field-row { grid-column: 2; grid-row: 1; }
+.battle.field-in-areas .pa.al-wide .pa-info { grid-column: 1; grid-row: 1 / span 2; }
+.battle.field-in-areas .pa.al-wide .pa-hand { grid-column: 2; grid-row: 2; }
+.battle.field-in-areas .pa.al-wide .pa-dock { grid-column: 3; grid-row: 1 / span 2; padding-top: 30px; }
+.battle.field-in-areas .pa.al-wide .pa-info {
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
@@ -635,30 +711,30 @@
   align-self: stretch;
   overflow: hidden;
 }
-.battle.multi.lay-wide .pa-pairs { flex: 0 0 auto; flex-wrap: wrap; max-width: 100%; }
-.battle.multi.lay-wide .pa-pairs .chips { flex-wrap: wrap; }
-.battle.multi.lay-wide .menu-btn { position: absolute; right: 4px; top: 4px; min-height: 30px; }
-.battle.multi.lay-wide .menu-lbl { display: none; }
+.battle.field-in-areas .pa.al-wide .pa-pairs { flex: 0 0 auto; flex-wrap: wrap; max-width: 100%; }
+.battle.field-in-areas .pa.al-wide .pa-pairs .chips { flex-wrap: wrap; }
+.battle.field-in-areas .pa.al-wide .menu-btn { position: absolute; right: 4px; top: 4px; min-height: 30px; }
+.battle.field-in-areas .pa.al-wide .menu-lbl { display: none; }
 
-/* 縦積み：手札（中央側）→ 情報 → 案内（手元側） */
-.battle.multi.lay-tall .pa-inner {
+/* 縦積み：場札の列（中央側）→ 手札 → 情報 → 案内（手元側） */
+.battle.field-in-areas .pa.al-tall .pa-inner {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: var(--ch) 26px 20px;
+  grid-template-rows: calc(var(--sq) + 10px) var(--ch) 26px 20px;
   align-content: space-between;
   row-gap: var(--gap);
 }
-.battle.multi.lay-tall .pa-info { gap: 6px; font-size: 12px; overflow: hidden; }
-.battle.multi.lay-tall .pa-name { font-size: 13px; }
-.battle.multi.lay-tall .pa-suit { width: 22px; height: 22px; font-size: 15px; }
-.battle.multi.lay-tall .life-pip { font-size: 13px; }
-.battle.multi.lay-tall .pa-pairs .lbl { display: none; }
-.battle.multi.lay-tall .menu-btn { min-height: 26px; padding: 2px 6px; }
-.battle.multi.lay-tall .menu-lbl { display: none; }
-.battle.multi.lay-tall .pa-guard { padding: 1px 6px 1px 3px; font-size: 10px; }
-.battle.multi.lay-tall .pa-guard .shield { width: 14px; height: 14px; }
-.battle.multi.lay-tall .pa-dock { flex-direction: row; overflow: hidden; }
-.battle.multi.lay-tall .pa-dock .note,
-.battle.multi.lay-tall .pa-dock .guard-note { display: none; }
+.battle.field-in-areas .pa.al-tall .pa-info { gap: 6px; font-size: 12px; overflow: hidden; }
+.battle.field-in-areas .pa.al-tall .pa-name { font-size: 13px; }
+.battle.field-in-areas .pa.al-tall .pa-suit { width: 22px; height: 22px; font-size: 15px; }
+.battle.field-in-areas .pa.al-tall .life-pip { font-size: 13px; }
+.battle.field-in-areas .pa.al-tall .pa-pairs .lbl { display: none; }
+.battle.field-in-areas .pa.al-tall .menu-btn { min-height: 26px; padding: 2px 6px; }
+.battle.field-in-areas .pa.al-tall .menu-lbl { display: none; }
+.battle.field-in-areas .pa.al-tall .pa-guard { padding: 1px 6px 1px 3px; font-size: 10px; }
+.battle.field-in-areas .pa.al-tall .pa-guard .shield { width: 14px; height: 14px; }
+.battle.field-in-areas .pa.al-tall .pa-dock { flex-direction: row; overflow: hidden; }
+.battle.field-in-areas .pa.al-tall .pa-dock .note,
+.battle.field-in-areas .pa.al-tall .pa-dock .guard-note { display: none; }
 
 .battle.multi .pa-name { min-width: 0; max-width: 100%; }
 .battle.multi .pa-dock { overflow: hidden; }
@@ -699,36 +775,11 @@
 }
 .battle.is-over .elim-tag { display: none; }
 
-/* 連続攻撃の相手（このターンに攻撃できるプレイヤー） */
-.battle.multi .pa.is-locked-target {
-  border-color: #ff9a3c;
-  box-shadow: 0 0 0 1px rgba(255, 154, 60, 0.7), 0 0 22px rgba(255, 140, 50, 0.45);
-  animation: lock-glow 1.4s ease-in-out infinite alternate;
-}
-.lock-tag {
-  position: absolute;
-  left: 50%;
-  top: -2px;
-  z-index: 4;
-  padding: 1px 10px;
-  border-radius: 0 0 8px 8px;
-  background: #ff9a3c;
-  color: #2a1000;
-  font-size: 11px;
-  font-weight: 900;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-.battle.multi .pa.is-locked-out .pa-hand { opacity: 0.45; }
-
-/* 中央カード（正方形） */
+/* 場札（3～4人の対人戦：各エリアの中に置く正方形カードの列） */
 .battle.multi .center-area { border-radius: 16px; overflow: visible; }
-.battle.multi .center-grid {
-  grid-template-columns: repeat(var(--cols), var(--sq));
-  grid-auto-rows: var(--sq);
-}
 .battle.multi .slot { width: var(--sq); height: var(--sq); border-radius: calc(var(--sq) * 0.12); }
+.battle.field-in-areas .pa .field-row { justify-self: center; align-self: center; padding: 3px; }
+.battle.field-in-areas .pa.is-eliminated .field-row { filter: none; }
 
 /* ---------- 中央の操作ボックス（現在のプレイヤーの向きで表示） ---------- */
 .center-overlay { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
@@ -870,9 +921,9 @@
 .fx-elim .fx-title { background: linear-gradient(180deg, #ffe0e5, #ff6a80 60%, #c0203c); -webkit-background-clip: text; background-clip: text; }
 .battle.multi .win-box { max-width: min(92%, 88vmin); }
 /* 情報欄が狭いとき：メニューボタンを優先して表示し、ほかの項目を縮める */
-.battle.multi.lay-tall .pa-info .menu-btn { order: 9; flex-shrink: 0; }
-.battle.multi.lay-tall .pa-name,
-.battle.multi.lay-tall .pa-lives { flex-shrink: 1; min-width: 0; overflow: hidden; }
+.battle.field-in-areas .pa.al-tall .pa-info .menu-btn { order: 9; flex-shrink: 0; }
+.battle.field-in-areas .pa.al-tall .pa-name,
+.battle.field-in-areas .pa.al-tall .pa-lives { flex-shrink: 1; min-width: 0; overflow: hidden; }
 
 /* =========================================================
  * CPU対戦
@@ -915,12 +966,10 @@
 .battle.solo .pa.al-tall .pa-dock .note,
 .battle.solo .pa.al-tall .pa-dock .guard-note { display: none; }
 
-/* 中央カード：通常のトランプ形式 */
-.battle.solo .center-grid {
+/* 場札：通常のトランプ形式 */
+.battle.solo .field-grid {
   --cw: var(--sw);
   --ch: var(--sh);
-  grid-template-columns: repeat(var(--cols), var(--sw));
-  grid-auto-rows: var(--sh);
 }
 .battle.solo .slot { width: var(--sw); height: var(--sh); border-radius: calc(var(--sw) * 0.12); }
 
@@ -988,3 +1037,107 @@
 .battle.solo .pa.is-cpu { --cw: var(--ccw); --ch: var(--cch); --side-col: var(--cside-col); }
 .battle.solo .pa.al-tall .pa-inner { align-content: center; }
 .battle.solo .pa-name-text { flex-shrink: 0; }
+
+/* =========================================================
+ * タッグ戦（Ver.2.0.0）
+ *   BLACK TEAM（♠1P・♣3P）／RED TEAM（♥2P・♦4P）
+ *   各エリアのチーム表示（.pa-team：チームの残り手札 ○/8）、行動中のチーム、
+ *   人間1人の対戦のチーム情報（.team-bar）、参謀モード（SUPPORT MODE）
+ * ========================================================= */
+.pa-team {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.pa-team.team-black { color: #dfe6ff; background: rgba(91, 124, 255, 0.22); border-color: rgba(91, 124, 255, 0.6); }
+.pa-team.team-red { color: #ffe0e5; background: rgba(255, 77, 106, 0.2); border-color: rgba(255, 77, 106, 0.6); }
+.pa-team.is-turn { box-shadow: 0 0 0 1px var(--gold), 0 0 10px rgba(242, 201, 76, 0.5); }
+.pa.team-black { --team: #5b7cff; }
+.pa.team-red { --team: #ff4d6a; }
+/* 行動中のチームの味方（手番ではないメンバー）：チーム色の細い枠 */
+.pa.is-team-turn { border-color: var(--team); }
+.battle.field-in-areas .pa.al-tall .pa-team { font-size: 10px; padding: 0 5px; }
+
+.team-bar {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: nowrap;
+  height: 20px;
+  max-width: 100%;
+}
+.tb-team {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(200, 208, 228, 0.2);
+  background: rgba(5, 10, 28, 0.55);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.tb-team .tb-name { font-family: var(--font-display); letter-spacing: 0.06em; }
+.tb-team.team-black .tb-name { color: #b9c8ff; }
+.tb-team.team-red .tb-name { color: #ffb3c0; }
+.tb-team .tb-suits { letter-spacing: 0.1em; }
+.tb-team .tb-rest,
+.tb-team .tb-alive { color: var(--silver); }
+.tb-team.is-mine::after { content: "味方"; margin-left: 2px; padding: 0 5px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); font-size: 10px; }
+.tb-team.is-turn { border-color: var(--gold); box-shadow: 0 0 10px rgba(242, 201, 76, 0.45); }
+.tb-team.is-winner { border-color: var(--gold); background: rgba(242, 201, 76, 0.16); }
+
+/* 参謀モード：脱落した人間（味方が生存中） */
+.pa-dock.dock-support .support-title {
+  color: #9fe7ff;
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+.pa-dock.dock-support .note { color: var(--silver); }
+.battle.multi .pa.is-eliminated .pa-dock.dock-support { filter: none; }
+
+/* 勝利チームのメンバー */
+.win-members {
+  font-weight: 900;
+  font-size: clamp(14px, 3vmin, 20px);
+  color: #fff;
+  text-align: center;
+  line-height: 1.4;
+}
+.fx-turn.team-black { border-color: #5b7cff; }
+.fx-turn.team-red { border-color: #ff4d6a; }
+
+/* 画面が小さいときの案内 */
+.size-notice {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 57;
+  max-width: min(90%, 420px);
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(127, 227, 255, 0.6);
+  background: rgba(6, 14, 36, 0.92);
+  color: #d8f6ff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.5;
+  text-align: center;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+/* 人間1人のタッグ戦：横並び（wide）のエリアは高さが限られるため、チーム表示は中央のチーム情報にまとめる */
+.battle.solo .pa.al-wide .pa-team { display: none; }

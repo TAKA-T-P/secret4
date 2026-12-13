@@ -15,6 +15,10 @@
  *   - MENU（ミッション確認・ステージ選択に戻る）の確認文
  *   - テストデータで全18ステージクリア → RANK UP・EX解放・完全制覇の演出、事件ファイル（手がかり・ストーリー再読）
  *   - 画面サイズ変更、BGMの指定（画面ごと）、コンソールエラーがないこと
+ * Ver.2.0.0：
+ *   - 攻略記録は secret4.mission.v2。旧記録（secret4.mission.v1）があれば一度だけ案内し、旧記録は変更しない
+ *   - 4人ステージ（9・15・18・EX）はタッグ戦：詳細のチーム構成、座席（1P YOU・3P 味方）、ミッション確認のチーム統計、
+ *     人間が脱落しても味方が生存中は記録しない（その途中で終了したら中断扱い）
  * 正解の数字は window.S4.App.game から取得する（人間側の操作を決めるためだけのテスト専用の参照）。
  */
 'use strict';
@@ -26,7 +30,7 @@ const engineName = process.argv[2] || 'webkit';
 const outDir = process.argv[3] || path.join(__dirname, 'screenshots');
 fs.mkdirSync(outDir, { recursive: true });
 const URL = 'file:///' + path.resolve(__dirname, '..', 'index.html').replace(/\\/g, '/');
-const KEY = 'secret4.mission.v1';
+const KEY = 'secret4.mission.v2';
 
 const VIEWPORTS = [
   { name: 'ipad-portrait', width: 820, height: 1180, touch: true, shots: true, multi: [3, 4] },
@@ -66,7 +70,7 @@ function stateWith(cleared, opts) {
     };
   });
   return {
-    schemaVersion: 1, prologueSeen: true, stages,
+    schemaVersion: 2, ruleVersion: '2.0.0', prologueSeen: true, legacyNoticeSeen: true, stages,
     readStoryIds: opts.read || [], skippedStoryIds: [], seenCelebrationIds: opts.seen || [], attemptLog: []
   };
 }
@@ -121,10 +125,27 @@ async function humanMove(page, ph, style) {
 }
 
 /** ステージ選択 → 詳細 → 開始 → 手札（ランダム）→ 対戦画面 */
-async function startStage(page, id, label) {
+async function startStage(page, id, label, shot) {
   await page.locator('.ms-stage[data-stage="' + id + '"]').click();
   await waitScreen(page, 'mission-detail');
   check(await page.locator('.md-start').isVisible(), label + 'detail start button visible');
+  const tagStage = await G(page, (i) => S4.Mission.isTag(S4.Mission.stage(i)), id);
+  const md = await G(page, () => ({
+    teams: Array.from(document.querySelectorAll('.md-team')).map((t) => t.dataset.team + '=' + Array.from(t.querySelectorAll('.md-tm')).map((m) => m.dataset.player + m.querySelector('.md-tm-suit').textContent).join('/')),
+    text: document.getElementById('mission-detail-inner').textContent,
+    missions: Array.from(document.querySelectorAll('.md-mission .md-mtext span')).map((e) => e.textContent)
+  }));
+  if (tagStage) {
+    // 指示書 §40：BLACK TEAM ♠ YOU ／ ♣ 味方 VS RED TEAM ♥ ／ ♦
+    check(md.teams.join() === 'black=0♠/2♣,red=1♥/3♦', label + 'detail team lineup ' + md.teams.join());
+    check(/BLACK TEAM/.test(md.text) && /RED TEAM/.test(md.text) && /VS/.test(md.text) && /YOU/.test(md.text), label + 'detail team labels');
+    check(md.missions[0] === 'チームで勝利する' && /チームの手札を4枚以上/.test(md.missions[1]), label + 'detail team missions ' + md.missions.join('|'));
+    check(/場札 20枚/.test(md.text) && !/中央カード/.test(md.text), label + 'detail rule uses 場札');
+    check(await within(page, '.md-teams'), label + 'team lineup within viewport');
+    if (shot) await page.screenshot({ path: path.join(outDir, `${engineName}-${shot}-detail-tag.png`), fullPage: true });
+  } else {
+    check(md.teams.length === 0 && !/中央カード/.test(md.text), label + 'detail (individual) no team lineup');
+  }
   await page.locator('.md-start').click();
   await waitScreen(page, 'hand');
   await page.locator('#hand-inner .btn-ghost').click();
@@ -159,6 +180,11 @@ async function playToEnd(page, style, label, opts) {
     if (!s.battle) break;
     if (s.spec) {
       spectate = true;
+      if (opts.tag) {
+        // タッグ戦：人間が脱落しても、チームの勝敗が決まるまでは記録しない
+        const rec = await G(page, () => S4.MissionStore.record(S4.MissionMode.stageId));
+        check(rec.completedBattles === 0 && rec.losses === 0, label + 'tag: human out does not record a loss yet');
+      }
       if (opts.shot) await page.screenshot({ path: path.join(outDir, `${engineName}-${opts.shot}-spectate.png`) });
       await page.locator('[data-choice="skip"]').click();
       // 結果までスキップ → 決着の演出 → リザルト
@@ -185,6 +211,7 @@ async function playToEnd(page, style, label, opts) {
         }));
         check(box.items.length === 3 && /^win:/.test(box.items[0]) && /^defense:/.test(box.items[1]) && /^special:/.test(box.items[2]), label + 'check modal lists 3 missions ' + box.items.join());
         check(/残り手札/.test(box.stats), label + 'check modal shows remaining cards');
+        if (opts.tag) check(/味方の残り手札/.test(box.stats) && /チームの残り手札/.test(box.stats) && /チームの攻撃成功/.test(box.stats) && /チーム最大コンボ/.test(box.stats) && /チームの撃破/.test(box.stats), label + 'check modal shows team stats ' + box.stats);
         if (opts.shot) await page.screenshot({ path: path.join(outDir, `${engineName}-${opts.shot}-mission-check.png`) });
         const n0 = await G(page, () => S4.App.game.publicLog.length + ':' + S4.App.game.phase + ':' + S4.App.game.currentPlayerIndex);
         await page.waitForTimeout(1000);
@@ -282,8 +309,18 @@ async function runViewport(browser, vp) {
   check(await within(page, '.title-btn[data-menu="mission"]'), L + 'mission button visible');
   if (vp.shots) { await page.waitForTimeout(900); await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-title.png`) }); }
 
-  /* ---- 初回：プロローグ ---- */
+  /* ---- 旧ルール（Ver.1.4.0）の攻略記録がある場合の案内 ---- */
+  const V1 = JSON.stringify({ schemaVersion: 1, prologueSeen: true, stages: { 1: { attempts: 2, wins: 1, losses: 1, completedBattles: 2, missions: { win: true, defense: true, special: true } } } });
+  await page.evaluate((v) => localStorage.setItem('secret4.mission.v1', v), V1);
   await page.locator('.title-btn[data-menu="mission"]').click();
+  await page.waitForSelector('#modal:not([hidden]) .mission-legacy-box', { timeout: 5000 }).then(() => check(true, ''), () => check(false, L + 'legacy notice shown'));
+  const legacy = await G(page, () => (document.querySelector('.mission-legacy-box') || {}).textContent || '');
+  check(/ルールが新しくなりました/.test(legacy) && /攻略記録を新しく開始/.test(legacy) && /端末内に保持/.test(legacy), L + 'legacy notice text');
+  if (vp.shots) await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-legacy-notice.png`) });
+  await page.locator('#modal [data-action="legacy-ok"]').click();
+  check(await G(page, (v) => localStorage.getItem('secret4.mission.v1') === v, V1), L + 'legacy record untouched');
+
+  /* ---- 初回：プロローグ（旧記録のプロローグ既読は引き継がない） ---- */
   await storyChecks(page, L + 'prologue: ', vp, vp.shots);
   // 画面サイズ変更（縦横入れ替え）してもテキスト枠が画面内
   await page.setViewportSize({ width: vp.height, height: vp.width });
@@ -296,8 +333,8 @@ async function runViewport(browser, vp) {
   const sel = await G(page, () => ({
     cards: document.querySelectorAll('.ms-stage').length,
     states: Array.from(document.querySelectorAll('.ms-stage')).map((e) => e.dataset.stage + ':' + e.dataset.state),
-    prologue: JSON.parse(localStorage.getItem('secret4.mission.v1')).prologueSeen,
-    skipped: JSON.parse(localStorage.getItem('secret4.mission.v1')).skippedStoryIds,
+    prologue: JSON.parse(localStorage.getItem('secret4.mission.v2')).prologueSeen,
+    skipped: JSON.parse(localStorage.getItem('secret4.mission.v2')).skippedStoryIds,
     bgm: S4.BGM.getState().desired
   }));
   check(sel.cards === 19, L + '18 stages + EX ' + sel.cards);
@@ -313,7 +350,7 @@ async function runViewport(browser, vp) {
   await G(page, () => S4.MissionMode.start(2));
   await page.waitForTimeout(300);
   check(await G(page, () => !S4.App.game && document.getElementById('screen-mission').classList.contains('is-active')), L + 'locked stage cannot start (direct call)');
-  check(await G(page, () => !(JSON.parse(localStorage.getItem('secret4.mission.v1')).stages || {})['2']), L + 'no attempt recorded for locked stage');
+  check(await G(page, () => !(JSON.parse(localStorage.getItem('secret4.mission.v2')).stages || {})['2']), L + 'no attempt recorded for locked stage');
   if (vp.shots) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-select.png`) }); }
 
   /* ---- 2回目以降：ステージ選択へ直行 ---- */
@@ -336,7 +373,7 @@ async function runViewport(browser, vp) {
   check(r.actions.indexOf('story') >= 0 && r.actions.indexOf('next') >= 0 && r.actions.indexOf('retry') >= 0 && r.actions.indexOf('select') >= 0 && r.actions.indexOf('title') >= 0, L + 'stage1: result buttons ' + r.actions.join());
   check(r.notices.indexOf('stage') >= 0 && r.notices.indexOf('story') >= 0, L + 'stage1: unlock notices ' + r.notices.join());
   check(r.bgm === 'result', L + 'result BGM ' + r.bgm);
-  const saved1 = await G(page, () => JSON.parse(localStorage.getItem('secret4.mission.v1')).stages['1']);
+  const saved1 = await G(page, () => JSON.parse(localStorage.getItem('secret4.mission.v2')).stages['1']);
   check(saved1 && saved1.wins === 1 && saved1.completedBattles === 1 && saved1.missions.win === true, L + 'stage1: win saved before result animation');
   if (vp.shots) { await page.waitForTimeout(1600); await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-result-clear.png`), fullPage: true }); }
   // ストーリーを読む → スキップ → リザルトに戻る（「次のステージへ」が先頭に）
@@ -414,13 +451,46 @@ async function runViewport(browser, vp) {
     await page.evaluate(fast);
     await page.locator('.title-btn[data-menu="mission"]').click();
     await waitScreen(page, 'mission');
-    await startStage(page, id, L + n + 'p: ');
+    await startStage(page, id, L + n + 'p: ', vp.shots ? vp.name : null);
+    if (n === 4) {
+      const seats = await G(page, () => S4.App.game.players.map((p) => p.teamId + ':' + p.type + ':' + (p.level || '-')).join());
+      check(seats === 'black:human:-,red:cpu:2,black:cpu:1,red:cpu:3', L + 'tag seats (YOU♠ / ally♣ Lv.1 / enemies Lv.2・Lv.3) ' + seats);
+    }
     if (vp.shots) { await page.waitForTimeout(300); await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-battle${n}p.png`) }); }
-    await playToEnd(page, n === 3 ? 'lose' : 'win', L + n + 'p: ', { checkPause: true });
+    await playToEnd(page, n === 3 ? 'lose' : 'win', L + n + 'p: ', { checkPause: true, tag: n === 4 });
     r = await resultInfo(page);
     const rec = await G(page, (i) => S4.MissionStore.record(i), id);
     check(rec.completedBattles === 1 && rec.wins + rec.losses === 1 && rec.wins === (r.won ? 1 : 0), L + n + 'p: result recorded ' + JSON.stringify([rec.wins, rec.losses]));
+    if (n === 4) {
+      const tr = await G(page, () => document.querySelector('.mr-statlist').textContent);
+      check(/チームの残り手札/.test(tr) && /味方の残り手札/.test(tr), L + 'tag result shows team stats');
+    }
     if (vp.shots) await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-result-${n}p.png`), fullPage: true });
+  }
+
+  /* ---- タッグ戦：人間の脱落後、味方の対戦中に終了したら中断扱い（敗北を記録しない） ---- */
+  if (vp.multi.indexOf(4) >= 0) {
+    const unlock9 = [];
+    for (let i = 1; i < 9; i++) unlock9.push(i);
+    await page.evaluate((a) => { localStorage.setItem(a.k, JSON.stringify(a.s)); }, { k: KEY, s: stateWith(unlock9, { seen: ['rank-2', 'rank-3'] }) });
+    await page.reload();
+    await page.evaluate(fast);
+    await page.locator('.title-btn[data-menu="mission"]').click();
+    await waitScreen(page, 'mission');
+    await startStage(page, 9, L + 'tag-quit: ');
+    // テスト専用：人間が脱落した状態を作り、脱落の通知を送る（味方CPUは生存）
+    const q = await G(page, () => {
+      const g = S4.App.game;
+      g.players[0].eliminated = true;
+      S4.MissionMode.onHumansOut(g);
+      const r = S4.MissionStore.record(9);
+      return { done: r.completedBattles, losses: r.losses, attempts: r.attempts, ally: !g.players[2].eliminated };
+    });
+    check(q.ally && q.done === 0 && q.losses === 0 && q.attempts === 1, L + 'tag-quit: human out (ally alive) not recorded ' + JSON.stringify(q));
+    await G(page, () => S4.MissionMode.openSelect({ focus: 9 }));
+    await waitScreen(page, 'mission');
+    const q2 = await G(page, () => S4.MissionStore.record(9));
+    check(q2.completedBattles === 0 && q2.losses === 0 && q2.wins === 0 && q2.attempts === 1, L + 'tag-quit: leaving = interruption (no loss) ' + JSON.stringify([q2.attempts, q2.completedBattles, q2.losses]));
   }
 
   /* ---- テストデータ：全18ステージクリア → 演出・EX解放・事件ファイル ---- */
@@ -493,6 +563,7 @@ async function runViewport(browser, vp) {
   check((await G(page, () => JSON.stringify(S4.MissionStore.state.stages))) === before, L + 'replay does not change records');
   check(await page.locator('#modal:not([hidden]) .celebration-box').count() === 0, L + 'replay does not re-run celebrations');
 
+  check(await G(page, (v) => localStorage.getItem('secret4.mission.v1') === v, V1), L + 'legacy record still untouched at the end');
   // 演出の重なり・タイマーの残りがない
   check(await G(page, () => !S4.StoryUI.isActive()), L + 'story stopped');
   check(errors.length === 0, L + 'no console errors ' + errors.slice(0, 3).join(' | '));

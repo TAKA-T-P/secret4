@@ -69,24 +69,110 @@ test('特別勝利: GIANT KILLING（人間1人の対戦で Lv.MAX を含むCPU�
   ok(!S4.Special.isGiantKilling(res({ winner: 1, players: [{}, { type: 'cpu', level: 'MAX', remaining: 2 }] }), { solo: true }), 'cpu won');
 });
 
-test('特別勝利: SURVIVOR（4人対戦の勝利）', function () {
-  const r = res({ winner: 2, players: [{}, {}, { remaining: 2 }, {}] });
-  ok(S4.Special.isSurvivor(r));
-  eq(S4.Special.evaluate(r, {}).main, 'survivor');
-  ok(!S4.Special.isSurvivor(res({ winner: 0, players: [{ remaining: 2 }, {}, {}] })), '3 players');
+test('特別勝利: SURVIVOR（旧4人個人戦用）は Ver.2.0.0 で廃止', function () {
+  ok(S4.Special.isSurvivor === undefined, 'isSurvivor removed');
+  ok(!S4.Special.WIN_INFO.survivor && !S4.Special.BADGE_LABEL.survivor, 'no survivor title/badge');
+  const r = res({ winner: 2, players: [{}, {}, { remaining: 2 }] });
+  eq(S4.Special.evaluate(r, {}).main, 'winner');
 });
 
-test('特別勝利: 優先順位 PERFECT > MIRACLE > GIANT KILLING > SURVIVOR > WINNER、主表示は1つで残りはバッジ', function () {
-  const lv = [{ remaining: 4, maxCombo: 4, knockouts: 1 }, { type: 'cpu', level: 'MAX' }, { type: 'cpu', level: '2' }, { type: 'cpu', level: '1' }];
+test('特別勝利: 優先順位 PERFECT > MIRACLE > GIANT KILLING > WINNER、主表示は1つで残りはバッジ', function () {
+  const lv = [{ remaining: 4, maxCombo: 4, knockouts: 1 }, { type: 'cpu', level: 'MAX' }, { type: 'cpu', level: '2' }];
   const a = S4.Special.evaluate(res({ winner: 0, players: lv }), { solo: true });
-  eq(a, { main: 'perfect', badges: ['giant', 'survivor', 'combo4', 'complete'], winnerId: 0 });
+  eq(a, { main: 'perfect', badges: ['giant', 'combo4', 'complete'], winnerId: 0, winnerTeamId: null });
   lv[0].remaining = 1;
   eq(S4.Special.evaluate(res({ winner: 0, players: lv }), { solo: true }).main, 'miracle');
-  eq(S4.Special.evaluate(res({ winner: 0, players: lv }), { solo: true }).badges, ['giant', 'survivor', 'combo4', 'complete']);
+  eq(S4.Special.evaluate(res({ winner: 0, players: lv }), { solo: true }).badges, ['giant', 'combo4', 'complete']);
   lv[0].remaining = 2;
   eq(S4.Special.evaluate(res({ winner: 0, players: lv }), { solo: true }).main, 'giant');
-  eq(S4.Special.evaluate(res({ winner: 0, players: lv }), { solo: false }).main, 'survivor');
-  eq(S4.Special.evaluate(res({ winner: 0, players: [{ remaining: 2 }, {}] }), {}), { main: 'winner', badges: [], winnerId: 0 });
+  eq(S4.Special.evaluate(res({ winner: 0, players: lv }), { solo: false }).main, 'winner');
+  eq(S4.Special.evaluate(res({ winner: 0, players: [{ remaining: 2 }, {}] }), {}), { main: 'winner', badges: [], winnerId: 0, winnerTeamId: null });
+});
+
+test('特別勝利: 最大コンボのバッジは実際の最大コンボ数（4～8 COMBO）。3以下はなし', function () {
+  [[3, null], [4, '4 COMBO'], [5, '5 COMBO'], [7, '7 COMBO'], [8, '8 COMBO']].forEach(function (c) {
+    const e = S4.Special.evaluate(res({ winner: 0, players: [{ remaining: 2, maxCombo: c[0] }, {}, {}] }), {});
+    const labels = e.badges.map(S4.Special.badgeLabel);
+    eq(labels.filter(function (l) { return /COMBO/.test(l); })[0] || null, c[1], 'maxCombo ' + c[0]);
+  });
+});
+
+/* ---------- タッグ戦の勝敗スナップショット ---------- */
+function tagRes(o) {
+  // o.players: [{type, level, remaining, eliminated, maxCombo, knockouts, hits}]（0・2：BLACK、1・3：RED）, o.win: 'black'|'red'
+  const players = o.players.map(function (p, i) {
+    return {
+      id: i, type: p.type || 'cpu', level: p.level || '3', teamId: i % 2 === 0 ? 'black' : 'red',
+      remaining: p.remaining == null ? 0 : p.remaining, eliminated: p.eliminated != null ? p.eliminated : (p.remaining || 0) === 0,
+      stats: { maxCombo: p.maxCombo || 0, knockouts: p.knockouts || 0, hits: p.hits || 0 }
+    };
+  });
+  const teams = ['black', 'red'].map(function (id) {
+    const ms = players.filter(function (p) { return p.teamId === id; });
+    return {
+      id: id, won: id === o.win, memberIds: ms.map(function (p) { return p.id; }),
+      remainingCards: ms.reduce(function (s, p) { return s + p.remaining; }, 0),
+      aliveCount: ms.filter(function (p) { return !p.eliminated; }).length,
+      stats: {
+        maxCombo: Math.max.apply(null, ms.map(function (p) { return p.stats.maxCombo; })),
+        knockouts: ms.reduce(function (s, p) { return s + p.stats.knockouts; }, 0),
+        hits: ms.reduce(function (s, p) { return s + p.stats.hits; }, 0)
+      }
+    };
+  });
+  const wt = teams.filter(function (t) { return t.won; })[0];
+  return { battleType: 'tag', winnerId: null, winnerTeamId: o.win, teamPerfectWin: wt.remainingCards === 8, perfect: wt.remainingCards === 8, players: players, teams: teams };
+}
+
+test('特別勝利（タッグ戦）: TEAM PERFECT WIN は勝利チームの合計8枚が裏向きのとき（一方だけ4枚では不成立）', function () {
+  const a = tagRes({ win: 'black', players: [{ remaining: 4, type: 'human' }, {}, { remaining: 4 }, {}] });
+  ok(S4.Special.isTeamPerfect(a));
+  eq(S4.Special.evaluate(a, { solo: true }).main, 'teamPerfect');
+  ok(!S4.Special.isPerfect(a), 'individual PERFECT is separate');
+  const b = tagRes({ win: 'black', players: [{ remaining: 4, type: 'human' }, {}, { remaining: 2 }, {}] });
+  ok(!S4.Special.isTeamPerfect(b), 'only one member at 4');
+  eq(S4.Special.evaluate(b, { solo: true }).main, 'teamWin');
+});
+
+test('特別勝利（タッグ戦）: TEAM MIRACLE WIN（勝利チームの裏向きの合計が1枚）・TEAM COMEBACK（味方1人が脱落した状態から勝利）', function () {
+  const m = tagRes({ win: 'red', players: [{ type: 'human' }, { remaining: 1 }, {}, { remaining: 0 }] });
+  ok(S4.Special.isTeamMiracle(m));
+  ok(S4.Special.isTeamComeback(m));
+  const e = S4.Special.evaluate(m, { solo: false });
+  eq(e.main, 'teamMiracle');
+  eq(e.badges, ['teamComeback']);
+  eq(e.winnerTeamId, 'red');
+  const c = tagRes({ win: 'red', players: [{ type: 'human' }, { remaining: 3 }, {}, { remaining: 0 }] });
+  eq(S4.Special.evaluate(c, { solo: false }).main, 'teamComeback');
+  const n = tagRes({ win: 'red', players: [{ type: 'human' }, { remaining: 2 }, {}, { remaining: 1 }] });
+  ok(!S4.Special.isTeamComeback(n), 'both alive');
+  eq(S4.Special.evaluate(n, { solo: false }).main, 'teamWin');
+});
+
+test('特別勝利（タッグ戦）: 優先順位 TEAM PERFECT > TEAM MIRACLE > GIANT KILLING > TEAM COMEBACK > チーム勝利', function () {
+  // GIANT KILLING：人間1人の対戦で、敵チームに Lv.MAX がいる対戦に人間のチームが勝利
+  const p = function (rem0, rem2) {
+    return tagRes({ win: 'black', players: [{ type: 'human', remaining: rem0 }, { level: 'MAX' }, { remaining: rem2, maxCombo: 5, knockouts: 1 }, {}] });
+  };
+  eq(S4.Special.evaluate(p(4, 4), { solo: true }), { main: 'teamPerfect', badges: ['giant', 'combo5', 'complete'], winnerId: null, winnerTeamId: 'black' });
+  eq(S4.Special.evaluate(p(1, 0), { solo: true }).main, 'teamMiracle');
+  eq(S4.Special.evaluate(p(1, 0), { solo: true }).badges, ['giant', 'teamComeback', 'combo5', 'complete']);
+  eq(S4.Special.evaluate(p(2, 0), { solo: true }).main, 'giant');
+  eq(S4.Special.evaluate(p(2, 0), { solo: false }).main, 'teamComeback', 'no GIANT KILLING with 2+ humans');
+  eq(S4.Special.evaluate(p(2, 1), { solo: false }).main, 'teamWin');
+  // 味方チームに Lv.MAX がいても GIANT KILLING ではない
+  const ally = tagRes({ win: 'black', players: [{ type: 'human', remaining: 2 }, {}, { level: 'MAX', remaining: 2 }, {}] });
+  ok(!S4.Special.isGiantKilling(ally, { solo: true }), 'MAX is an ally');
+});
+
+test('特別勝利（タッグ戦）: 人間1人の対戦は人間のチームの勝敗で判定（人間が脱落しても味方が勝てば勝利／負ければ DEFEAT）', function () {
+  const won = tagRes({ win: 'black', players: [{ type: 'human', remaining: 0 }, {}, { remaining: 2 }, {}] });
+  ok(won.players[0].eliminated);
+  eq(S4.Special.evaluate(won, { solo: true }).main, 'teamComeback');
+  const lost = tagRes({ win: 'red', players: [{ type: 'human', remaining: 0 }, { remaining: 4 }, {}, { remaining: 4 }] });
+  eq(S4.Special.evaluate(lost, { solo: true }).main, 'teamDefeat');
+  ok(S4.Special.isDefeat('teamDefeat') && S4.Special.isDefeat('defeat') && !S4.Special.isDefeat('teamWin'));
+  eq(S4.Special.evaluate(lost, { solo: false }).main, 'teamPerfect', 'with 2+ humans the winning team gets the normal title');
 });
 
 test('特別勝利: 人間1人の対戦でCPUが勝ったら DEFEAT（特別勝利の演出は出さない）', function () {
@@ -102,26 +188,61 @@ test('特別勝利: 判定は結果を変更しない（読み取りのみ）', 
   eq(JSON.stringify(r), before);
 });
 
-test('コンボ演出: 1～4（4以上は4）のタイトルと文言', function () {
-  eq([1, 2, 3, 4, 5].map(function (n) { return S4.Special.comboInfo(n).title; }), ['HIT！', '2 COMBO！', '3 COMBO！', '4 COMBO！', '4 COMBO！']);
-  eq([1, 2, 3, 4].map(function (n) { return S4.Special.comboInfo(n).sub; }), ['推理成功！', '連続推理成功！', '鋭い推理力！', '完全解読！']);
+test('コンボ演出: 1～8（8以上は8）のタイトルと文言（4 COMBO は「完全解読」ではない）', function () {
+  eq([1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return S4.Special.comboInfo(n).title; }),
+    ['HIT！', '2 COMBO！', '3 COMBO！', '4 COMBO！', '5 COMBO！', '6 COMBO！', '7 COMBO！', '8 COMBO！', '8 COMBO！']);
+  eq([1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return S4.Special.comboInfo(n).sub; }),
+    ['推理成功！', '連続推理成功！', '鋭い推理力！', '驚異の推理力！', '見事な読み！', '超絶推理！', '真実まであと一歩！', '究極の完全解読！']);
+  eq([1, 4, 5, 8].map(function (n) { return S4.Special.comboInfo(n).tier; }), [1, 4, 5, 8]);
 });
 
-test('特別勝利: 実際の対戦の結果（4人・CPUのみ・30局）でも判定が定義どおり', function () {
+test('コンボ演出: 5～8 COMBO の色（バナー・連続攻撃の表示・粒）と盤面の光が CSS に用意されている', function () {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'effects.css'), 'utf8');
+  [5, 6, 7, 8].forEach(function (n) {
+    ok(css.indexOf('.fx-hit.tier-' + n + ' ') >= 0, 'banner tier ' + n);
+    ok(css.indexOf('.co-combo-title.tier-' + n + ' ') >= 0, 'combo title tier ' + n);
+    ok(css.indexOf('.fx-p-tier' + n + ' ') >= 0, 'particles tier ' + n);
+  });
+  ok(css.indexOf('.battle.fx-combo5::after') >= 0 && css.indexOf('.battle.fx-combo8::after') >= 0, 'board glow');
+  ok(css.indexOf('.fx-double-ko') >= 0, 'DOUBLE KNOCKOUT');
+});
+
+test('特別勝利: 実際の対戦の結果（3人個人戦・CPUのみ・30局）でも判定が定義どおり', function () {
   for (let s = 1; s <= 30; s++) {
-    const lv = [null, 'MAX', '3', '1'].map(function (x, i) { return x || ['5', 'MAX', '3', '1'][i]; });
-    const g = new S4.Game({ playerCount: 4, difficulty: 'basic', firstPlayer: 0, types: ['cpu', 'cpu', 'cpu', 'cpu'], levels: lv, rng: S4.CPU.seededRng(s) });
+    const lv = ['5', 'MAX', '3'];
+    const g = new S4.Game({ playerCount: 3, difficulty: 'basic', firstPlayer: 0, types: ['cpu', 'cpu', 'cpu'], levels: lv, rng: S4.CPU.seededRng(s) });
     const d = new S4.CpuDriver(g, S4.CPU.setupCpus(g, lv, s * 7));
     g.startBattle();
     d.runToEnd();
     const r = g.result;
     const e = S4.Special.evaluate(r, { solo: false });
     const w = r.players[r.winnerId];
-    const exp = w.remaining === 4 ? 'perfect' : w.remaining === 1 ? 'miracle' : 'survivor';
+    const exp = w.remaining === 4 ? 'perfect' : w.remaining === 1 ? 'miracle' : 'winner';
     eq(e.main, exp, 'seed ' + s);
     eq(e.badges.indexOf('complete') >= 0, w.stats.knockouts > 0);
-    eq(e.badges.indexOf('combo4') >= 0, w.stats.maxCombo >= 4);
+    eq(e.badges.some(function (b) { return /^combo\d$/.test(b); }), w.stats.maxCombo >= 4);
   }
+});
+
+test('特別勝利: 実際のタッグ戦の結果（CPUのみ・30局）でも判定が定義どおり', function () {
+  const seen = {};
+  for (let s = 1; s <= 30; s++) {
+    const lv = ['5', 'MAX', '3', '1'];
+    const g = new S4.Game({ playerCount: 4, difficulty: 'basic', firstPlayer: s % 4, types: ['cpu', 'cpu', 'cpu', 'cpu'], levels: lv, rng: S4.CPU.seededRng(s) });
+    const d = new S4.CpuDriver(g, S4.CPU.setupCpus(g, lv, s * 7));
+    g.startBattle();
+    d.runToEnd();
+    const r = g.result;
+    eq(r.battleType, 'tag');
+    const e = S4.Special.evaluate(r, { solo: false });
+    const t = r.teams.filter(function (x) { return x.id === r.winnerTeamId; })[0];
+    const exp = t.remainingCards === 8 ? 'teamPerfect' : t.remainingCards === 1 ? 'teamMiracle' : t.aliveCount < 2 ? 'teamComeback' : 'teamWin';
+    eq(e.main, exp, 'seed ' + s);
+    eq(e.winnerTeamId, r.winnerTeamId);
+    eq(e.badges.indexOf('complete') >= 0, t.stats.knockouts > 0);
+    seen[e.main] = true;
+  }
+  ok(Object.keys(seen).length >= 2, 'several outcomes: ' + Object.keys(seen).join(','));
 });
 
 /* =================== CPUキャラクター =================== */
@@ -270,7 +391,9 @@ function playHeadless(seed, n, levels, fx) {
     startHands: startHands,
     center: center,
     log: g.publicLog,
-    winner: r && r.winnerId,
+    winner: r && (r.winnerId != null ? r.winnerId : r.winnerTeamId),
+    winnerTeam: r && r.winnerTeamId,
+    teams: r && r.teams,
     elim: r && r.eliminationOrder,
     turns: r && r.turns,
     stats: r && r.players.map(function (p) { return p.stats; }),

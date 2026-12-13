@@ -90,7 +90,7 @@
       }
     }
 
-    /** 覚えている中央カード（まだ中央にあるもののみ） */
+    /** 覚えている場札（まだ場にあるもののみ） */
     knownCenter(view) {
       return this.centerMemory.filter(function (m) {
         const s = view.center[m.slotId];

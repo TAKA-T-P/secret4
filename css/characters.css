@@ -182,7 +182,7 @@
 
 /* 情報欄が縦長・狭い配置では、CPUのレベルを次の行に回して省略されないようにする */
 .mode-row .pa.is-cpu .pa-name,
-.battle.multi.lay-wide .pa.is-cpu .pa-name,
+.battle.field-in-areas .pa.al-wide.is-cpu .pa-name,
 .battle.solo .pa.al-wide.is-cpu .pa-name { flex-wrap: wrap; row-gap: 2px; white-space: normal; }
 .battle.solo .pa.al-wide.is-cpu .pa-name-text,
-.battle.multi.lay-wide .pa.is-cpu .pa-name-text { white-space: nowrap; }
+.battle.field-in-areas .pa.al-wide.is-cpu .pa-name-text { white-space: nowrap; }
