@@ -22,6 +22,10 @@ fs.mkdirSync(outDir, { recursive: true });
 
 let checks = 0;
 let failures = 0;
+/** 敗北の主表示（個人戦 defeat・タッグ戦 teamDefeat）：0°で表示する */
+function S4_isDefeat(main) {
+  return main === 'defeat' || main === 'teamDefeat';
+}
 function check(cond, msg) {
   checks++;
   if (!cond) {
@@ -395,7 +399,8 @@ async function checkSoundMenu(page, label, vp, shot) {
             const b = btn && (btn.closest('.co-box') || btn.closest('.pa-dock'));
             return b ? b.textContent : 'NONE';
           });
-          check(/COMBO！|HIT！/.test(txt) && /さらに秘密を見破るか？/.test(txt) && /次の攻撃に失敗すると、自分のカードを1枚公開します。/.test(txt), label + 'combo choice text: ' + txt.slice(0, 80));
+          // Ver.2.0.0：連続攻撃の質問は「次はどの秘密を見破る？」（§21）
+          check(/COMBO！|HIT！/.test(txt) && /次はどの秘密を見破る？/.test(txt) && /次の攻撃に失敗すると、自分のカードを1枚公開します。/.test(txt), label + 'combo choice text: ' + txt.slice(0, 80));
           await shot('combochoice');
           await page.locator('[data-action="continue"]:visible').first().click();
         } else if (st.ph === 'penalty_select') {
@@ -418,10 +423,11 @@ async function checkSoundMenu(page, label, vp, shot) {
           const box = document.querySelector('.win-box');
           return {
             main: sp.main,
-            expTitle: S4.Special.WIN_INFO[sp.main].title,
+            // タッグ戦の通常勝利は「BLACK TEAM WIN！」「RED TEAM WIN！」（チーム名つき）
+            expTitle: sp.main === 'teamWin' ? S4.getTeam(sp.winnerTeamId).label + ' WIN！' : S4.Special.WIN_INFO[sp.main].title,
             title: (document.querySelector('.win-title') || {}).textContent,
             badges: Array.from(document.querySelectorAll('.win-badge')).map((b) => b.textContent),
-            expBadges: sp.badges.map((b) => S4.Special.BADGE_LABEL[b]),
+            expBadges: sp.badges.map((b) => S4.Special.badgeLabel(b)),
             boxMain: box && box.className,
             rot: getComputedStyle(document.querySelector('.win-overlay > *')).transform,
             bgm: S4.BGM.getState().desired
@@ -429,7 +435,7 @@ async function checkSoundMenu(page, label, vp, shot) {
         });
         check(w.title === w.expTitle, label + 'win title ' + w.title + ' expected ' + w.expTitle);
         check(w.badges.join() === w.expBadges.join(), label + 'win badges ' + w.badges.join('/'));
-        if (w.main === 'defeat') {
+        if (S4_isDefeat(w.main)) {
           // 0°（回転なし）：変換行列の b・c が0で a が正（拡大縮小のアニメーション中でもよい）
           const m = /^matrix\(([^,]+), ([^,]+), ([^,]+),/.exec(w.rot);
           check(w.rot === 'none' || (m && Number(m[1]) > 0 && Math.abs(Number(m[2])) < 1e-3 && Math.abs(Number(m[3])) < 1e-3), label + 'DEFEAT shown at 0° ' + w.rot);
@@ -448,7 +454,7 @@ async function checkSoundMenu(page, label, vp, shot) {
         const special = document.querySelector('.res-special');
         return { main: sp.main, special: special ? special.textContent : null, exp: S4.Special.WIN_INFO[sp.main].title, icons: document.querySelectorAll('#screen-result .cn-avatar, #screen-result .char-avatar').length, cpus: g.players.filter((p) => p.type === 'cpu').length };
       });
-      if (r.main !== 'winner' && r.main !== 'perfect') check(r.special === r.exp, label + 'result special ' + r.special);
+      if (r.main !== 'winner' && r.main !== 'perfect' && r.main !== 'teamWin') check(r.special === r.exp, label + 'result special ' + r.special);
       else check(r.special === null, label + 'no special label for ' + r.main);
       check(r.cpus === 0 || r.icons > 0 || (await page.locator('#screen-result').textContent()).match(/[🐣🐰🦊🐺🦉🐉]/u), label + 'character icons in result');
       if (skipped) {

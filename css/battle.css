@@ -687,7 +687,7 @@
 }
 /* 3～4人の対人戦：左右の座席の厚みは上下の座席と別に決める（--side-h） */
 .battle.field-in-areas .pa-inner.rot-90,
-.battle.field-in-areas .pa-inner.rot-270 { height: calc(var(--side-h) - 4px); }
+.battle.field-in-areas .pa-inner.rot-270 { height: calc(var(--side-h) - 4px); width: calc(var(--side-len, var(--mid-h)) - 4px); }
 .battle.multi .pa-inner.rot-90 { transform: translate(-50%, -50%) rotate(90deg); }
 .battle.multi .pa-inner.rot-270 { transform: translate(-50%, -50%) rotate(270deg); }
 

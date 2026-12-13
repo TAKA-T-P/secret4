@@ -476,6 +476,8 @@
      * 上下の座席と左右の座席で別々に選べる（タブレット横画面では上下を wide、左右を tall にすると広く使える）。
      * 手札のカードサイズ（cw）と場札の正方形カードのサイズ（sq）は全員共通で、全員の手札・場札と
      * 中央の操作領域が収まる範囲で、最も大きくなる組み合わせを探して決める。
+     * 上下のエリアの間に左右のエリアが収まらない横長の小さい画面（スマートフォン横など）では、
+     * 左右のエリアを画面の高さいっぱいにし、上下のエリアをその間に置く配置（sideFull）に切り替える。
      */
     _layoutMulti() {
       const W = this.root.clientWidth;
@@ -507,20 +509,22 @@
         return mode === 'wide' ? core + 2 * sideCol + 2 * gap + areaPad : Math.max(core + areaPad, 240);
       }
 
-      function attempt(m1, m2, cw, ratio) {
+      function attempt(m1, m2, cw, ratio, sideFull) {
         const ch = Math.round(cw * 1.4);
         const sq = Math.max(22, Math.round(cw * ratio));
         const sides = hasL || hasR;
         const A1 = areaThick(m1, cw, sq); // 上下の座席
         const A2 = sides ? areaThick(m2, cw, sq) : 0; // 左右の座席
-        if (W - boardPad < areaLen(m1, cw, sq)) return null;
-        const midH = H - boardPad - 2 * A1 - 2 * gap;
-        if (sides && midH < areaLen(m2, cw, sq)) return null;
         const regW = W - boardPad - (hasL ? A2 + gap : 0) - (hasR ? A2 + gap : 0);
+        // sideFull：上下のエリアは左右のエリアの間（中央の列）に置く
+        if ((sideFull ? regW : W - boardPad) < areaLen(m1, cw, sq)) return null;
+        const midH = H - boardPad - 2 * A1 - 2 * gap;
+        const sideLen = sideFull ? H - boardPad : midH; // 左右のエリアの長さ（本人から見た幅）
+        if (sides && sideLen < areaLen(m2, cw, sq)) return null;
         // 中央の操作領域（操作ボックスは中央の領域からはみ出して表示できるが、最低限の広さは残す）
         if (regW < 150 || midH < 110) return null;
         return {
-          m1: m1, m2: m2, cw: cw, ch: ch, sq: sq, A1: A1, A2: A2, midH: midH, regW: regW,
+          m1: m1, m2: m2, cw: cw, ch: ch, sq: sq, A1: A1, A2: A2, midH: midH, regW: regW, sideLen: sideLen, sideFull: !!sideFull,
           sideCol: Math.max(96, Math.round(cw * 1.25)),
           // 手札の数字・場札の数字の読みやすさを優先し、同じなら中央の操作領域が広いほうを選ぶ
           score: cw + 0.8 * sq + 0.01 * Math.min(regW, midH)
@@ -529,26 +533,31 @@
 
       let best = null;
       const sideModes = hasL || hasR ? ['wide', 'tall'] : ['wide'];
-      ['wide', 'tall'].forEach(function (m1) {
-        sideModes.forEach(function (m2) {
-          [1, 0.85, 0.7].forEach(function (ratio) {
-            for (let cw = 124; cw >= 24; cw -= 2) {
-              const r = attempt(m1, m2, cw, ratio);
-              if (r) {
-                if (!best || r.score > best.score) best = r;
-                break;
+      const search = function (sideFull) {
+        ['wide', 'tall'].forEach(function (m1) {
+          sideModes.forEach(function (m2) {
+            [1, 0.85, 0.7].forEach(function (ratio) {
+              for (let cw = 124; cw >= 24; cw -= 2) {
+                const r = attempt(m1, m2, cw, ratio, sideFull);
+                if (r) {
+                  if (!best || r.score > best.score) best = r;
+                  break;
+                }
               }
-            }
+            });
           });
         });
-      });
+      };
+      search(false);
+      // 通常の配置が収まらないときだけ、左右のエリアを高さいっぱいにする配置を試す
+      if (!best && (hasL || hasR)) search(true);
       if (!best) {
         // 非常に小さい画面：最小サイズで配置
         const cw = 24;
         const sq = 22;
         const A = areaThick('tall', cw, sq);
         const midH = Math.max(100, H - boardPad - 2 * A - 2 * gap);
-        best = { m1: 'tall', m2: 'tall', cw: cw, ch: Math.round(cw * 1.4), sq: sq, A1: A, A2: A, midH: midH, regW: W - boardPad, sideCol: 96 };
+        best = { m1: 'tall', m2: 'tall', cw: cw, ch: Math.round(cw * 1.4), sq: sq, A1: A, A2: A, midH: midH, regW: W - boardPad, sideLen: midH, sideFull: false, sideCol: 96 };
       }
       this.lay = best;
 
@@ -559,6 +568,7 @@
       s.setProperty('--area-h', best.A1 + 'px');
       s.setProperty('--side-h', (best.A2 || best.A1) + 'px');
       s.setProperty('--mid-h', best.midH + 'px');
+      s.setProperty('--side-len', best.sideLen + 'px');
       s.setProperty('--sq', best.sq + 'px');
       s.setProperty('--side-col', best.sideCol + 'px');
       this.root.classList.remove('lay-wide', 'lay-tall');
@@ -570,7 +580,7 @@
         a.root.classList.toggle('al-wide', mode === 'wide');
         a.root.classList.toggle('al-tall', mode === 'tall');
       });
-      this.root.dataset.arr = best.m1 + (hasL || hasR ? '-' + best.m2 : '');
+      this.root.dataset.arr = best.m1 + (hasL || hasR ? '-' + best.m2 : '') + (best.sideFull ? '-sidefull' : '');
 
       const A2 = best.A2 || best.A1;
       const cols = (hasL ? A2 + 'px ' : '') + 'minmax(0, 1fr)' + (hasR ? ' ' + A2 + 'px' : '');
@@ -579,7 +589,15 @@
       const b = this.board.style;
       b.gridTemplateColumns = cols;
       b.gridTemplateRows = best.A1 + 'px minmax(0, 1fr) ' + best.A1 + 'px';
-      b.gridTemplateAreas = '"' + span('top') + '" "' + mid + '" "' + span('bottom') + '"';
+      if (best.sideFull) {
+        // 左右のエリアは3行すべてにまたがり、上下のエリアは中央の列だけを使う
+        const row = function (name) {
+          return (hasL ? 'left ' : '') + name + (hasR ? ' right' : '');
+        };
+        b.gridTemplateAreas = '"' + row('top') + '" "' + mid + '" "' + row('bottom') + '"';
+      } else {
+        b.gridTemplateAreas = '"' + span('top') + '" "' + mid + '" "' + span('bottom') + '"';
+      }
       // 十分な操作サイズを確保できない画面：横画面への変更やタブレットの使用を案内する（操作は妨げない）
       this._sizeNotice(best.cw < 34);
       if (this.overlay && !this.overlay.box.hidden) this._placeOverlay();
@@ -1134,6 +1152,9 @@
     /**
      * 操作ボックスを現在のプレイヤーの向きに回転し、中央エリアのそのプレイヤー側の端に寄せて配置する。
      * 回転後の幅・高さが中央エリアに収まるようにする。
+     * 中央の領域が狭いとき（場札の列を各エリアに置く3～4人の対人戦）は、
+     *   - 中身が収まらなければ、手元側のエリアに一部重ねて高さを確保する（ボタンをスクロールの外に出さない）
+     *   - 中央の領域が画面の中心からずれていて画面の外にはみ出す場合は、画面の内側へずらす
      */
     _placeOverlay() {
       const ov = this.overlay;
@@ -1143,16 +1164,38 @@
       const Rh = this.centerArea.clientHeight;
       const deg = this._rot(cur);
       const side = deg % 180 !== 0;
-      // 中央の領域が狭いとき（場札の列を各エリアに置く3～4人の対人戦）は、
-      // 操作ボックスが手元側のエリアに少し重なってもよい
       const maxW = Math.max(220, (side ? Rh : Rw) - 8);
-      const maxH = Math.max(180, (side ? Rw : Rh) - 8);
+      const avail = Math.max(180, (side ? Rw : Rh) - 8);
       const w = Math.max(160, Math.min(maxW, 600));
       const st = ov.box.style;
       st.width = w + 'px';
-      st.maxHeight = maxH + 'px';
-      st.transform = 'translate(-50%, -50%) rotate(' + deg + 'deg) translateY(calc(' + maxH / 2 + 'px - 50%))';
       ov.box.classList.toggle('ap-wide', w >= 430);
+      // 中身の高さを測る（高さの上限を外して）
+      st.maxHeight = 'none';
+      const need = ov.box.scrollHeight;
+      // 手元側のエリアに重ねてよい量：そのエリアの厚みの60％まで
+      const ownEl = this.areas[cur.id] && this.areas[cur.id].root;
+      const ownThick = ownEl ? (side ? ownEl.clientWidth : ownEl.clientHeight) : 0;
+      const boxH = Math.min(need, avail + Math.round(ownThick * 0.6));
+      const maxH = Math.max(avail, boxH);
+      st.maxHeight = maxH + 'px';
+      // 手元側の端を「中央の領域の端＋重ねる量」に合わせる（向こう側の端は中央の領域から出さない）
+      const bottom = avail / 2 + Math.max(0, boxH - avail);
+      const base = 'translate(-50%, -50%) rotate(' + deg + 'deg) translateY(calc(' + bottom + 'px - 50%))';
+      st.transform = base;
+      // 画面（対戦画面）の外にはみ出す場合は内側へずらす
+      const r = ov.box.getBoundingClientRect();
+      const b = this.root.getBoundingClientRect();
+      const m = 4;
+      let dx = 0;
+      let dy = 0;
+      if (r.width && r.height) {
+        if (r.left < b.left + m) dx = b.left + m - r.left;
+        else if (r.right > b.right - m) dx = b.right - m - r.right;
+        if (r.top < b.top + m) dy = b.top + m - r.top;
+        else if (r.bottom > b.bottom - m) dy = b.bottom - m - r.bottom;
+      }
+      if (dx || dy) st.transform = 'translate(' + Math.round(dx) + 'px, ' + Math.round(dy) + 'px) ' + base;
     }
 
     /** 多人数戦：攻撃内容（誰が・誰の・どのカードに・何の数字で）を全員に見せる */
