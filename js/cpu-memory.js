@@ -1,7 +1,8 @@
 /* =========================================================
  * SECRET 4 - cpu-memory.js
  * CPUの記憶。公開ログ（publicLog）の新しい出来事だけを順番に観測し、
- * レベル別の容量で「中央カードの位置」「相手の手札に無い数字」「過去の不正解」を覚える。
+ * レベル別の容量で「場札の位置と数字」「相手の手札に無い数字」「過去の不正解」を覚える。
+ * 場札の所属（列・マーク・チーム）は常に公開されている情報なので記憶の対象にしない（数字だけが容量の制約を受ける）。
  * 容量を超えたら古いものから忘れる。忘れた情報を過去ログから復元しない
  * （ログは一度読んだ位置より前を二度と読まない）。DOMに依存しない。
  * ========================================================= */
@@ -27,7 +28,7 @@
       };
       this.lastObservedEventIndex = 0; // 次に読む publicLog の位置
       this.seq = 0; // 観測した順番（記憶の新しさ）
-      this.centerMemory = []; // { slotId, value, suit, lastSeenTurn, seenAt }
+      this.centerMemory = []; // { slotId, ownerId, value, suit, lastSeenTurn, seenAt }
       this.exclusionMemory = []; // { playerId, value, lastSeenTurn, seenAt }
       this.failedGuessMemory = []; // { playerId, handIndex, value, turn, seenAt }
       this.forgotten = { center: 0, exclusion: 0, failed: 0 }; // テスト・検証用
@@ -46,8 +47,8 @@
     _event(e, suitOwner) {
       const seenAt = ++this.seq;
       if (e.type === 'center_flip' && e.card) {
-        this._rememberCenter(e.slot, e.card, e.turn, seenAt);
-        const owner = suitOwner[e.card.suit];
+        const owner = e.owner != null ? e.owner : suitOwner[e.card.suit];
+        this._rememberCenter(e.slot, e.card, e.turn, seenAt, owner);
         if (owner != null) this._rememberExclusion(owner, e.card.value, e.turn, seenAt);
       } else if (e.type === 'pair') {
         // 獲得されたカードの位置は選べなくなるので位置記憶から外す（数字は獲得済みペアとして公開されている）
@@ -57,10 +58,10 @@
       }
     }
 
-    _rememberCenter(slotId, card, turn, seenAt) {
+    _rememberCenter(slotId, card, turn, seenAt, ownerId) {
       if (this.limits.center <= 0) return;
       this.centerMemory = this.centerMemory.filter(function (m) { return m.slotId !== slotId; });
-      this.centerMemory.push({ slotId: slotId, value: card.value, suit: card.suit, lastSeenTurn: turn, seenAt: seenAt });
+      this.centerMemory.push({ slotId: slotId, ownerId: ownerId, value: card.value, suit: card.suit, lastSeenTurn: turn, seenAt: seenAt });
       while (this.centerMemory.length > this.limits.center) {
         this.centerMemory.shift(); // 最も古い記憶から忘れる
         this.forgotten.center++;
@@ -95,6 +96,12 @@
         const s = view.center[m.slotId];
         return s && s.present;
       });
+    }
+
+    /** 覚えている場札の数字（覚えていなければ null） */
+    valueAt(slotId) {
+      const m = this.centerMemory.find(function (x) { return x.slotId === slotId; });
+      return m ? m.value : null;
     }
 
     isKnownSlot(slotId) {

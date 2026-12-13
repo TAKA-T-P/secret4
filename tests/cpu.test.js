@@ -209,7 +209,8 @@ test('候補数：10C4=210 / 9C4=126 / 8C4=70 / 7C4=35 / 6C4=15', function () {
 });
 
 test('全ルールの最大数字で候補数が正しい', function () {
-  const expect = { '2:beginner': 126, '2:basic': 210, '3:beginner': 35, '3:basic': 70, '4:beginner': 15, '4:basic': 35 };
+  // Ver.2.0.0：初心者は1～8（70通り）、3人・4人の基本は1～9（126通り）、2人の基本は1～10（210通り）
+  const expect = { '2:beginner': 70, '2:basic': 210, '3:beginner': 70, '3:basic': 126, '4:beginner': 70, '4:basic': 126 };
   Object.keys(expect).forEach(function (k) {
     const r = S4.getRule(Number(k.split(':')[0]), k.split(':')[1]);
     eq(INF.combinations(r.maxNumber, 4).length, expect[k], k);
@@ -278,7 +279,7 @@ test('CPUが選ぶ操作はすべてエンジンに受理される（全レベ�
     const d = startAll(m);
     const r = d.runToEnd(); // 拒否された操作があれば例外
     ok(r.finished, 'seed ' + seed + ' 未決着');
-    ok(m.g.winnerId != null);
+    ok(n === 4 ? !!m.g.winnerTeamId : m.g.winnerId != null);
     games++;
   }
   eq(games, 120);
@@ -294,6 +295,7 @@ test('めくるカード：空き位置・表向き・3枚目は選ばない', f
       if (plan.kind === 'flip') {
         const s = m.g.center[plan.slot];
         ok(s && s.card && !s.faceUp, '不正なスロット ' + plan.slot);
+        ok(m.g.getLegalMemorySlots().indexOf(plan.slot) >= 0, '合法手以外');
         ok(m.g.center.filter(function (x) { return x.faceUp; }).length < 2, '3枚目');
       }
       d.stepHeadless();
@@ -301,7 +303,7 @@ test('めくるカード：空き位置・表向き・3枚目は選ばない', f
   }
 });
 
-test('攻撃：自分・脱落者・公開済み・固定外の相手を選ばない', function () {
+test('攻撃：自分・味方・脱落者・公開済みの相手を選ばない（タッグ戦）', function () {
   for (let seed = 1; seed <= 60; seed++) {
     const m = makeGame({ players: 4, levels: ['1', '3', '5', 'MAX'], seed: seed });
     const d = startAll(m);
@@ -313,7 +315,7 @@ test('攻撃：自分・脱落者・公開済み・固定外の相手を選ば�
         ok(plan.target !== plan.actor, '自分を攻撃');
         ok(!t.eliminated, '脱落者を攻撃');
         ok(!t.hand[plan.cardIndex].revealed, '公開済みを攻撃');
-        if (m.g.turn.turnTargetPlayerId != null) eq(plan.target, m.g.turn.turnTargetPlayerId, '固定された相手');
+        ok(!m.g.isTeammate(plan.actor, plan.target), '味方を攻撃');
         ok(plan.number >= 1 && plan.number <= m.g.rule.maxNumber);
       }
       if (plan.kind === 'penalty') ok(!m.g.players[plan.actor].hand[plan.cardIndex].revealed, '公開済みをペナルティ');
@@ -358,7 +360,8 @@ test('CPUに渡すコンテキストは公開情報＋自分の手札だけ（Ga
   const m = makeGame({ players: 3, seed: 2 });
   startAll(m);
   const c = S4.CPU.makeContext(m.g, 1);
-  eq(Object.keys(c).sort(), ['own', 'self', 'view']);
+  eq(Object.keys(c).sort(), ['own', 'self', 'teammateSetupHand', 'view']);
+  eq(c.teammateSetupHand, [], '個人戦では共有なし');
   ok(!(c.view instanceof S4.Game));
   eq(c.own, m.g.getOwnHand(1));
 });
@@ -374,13 +377,16 @@ function scrambleHidden(g, cpuId, r) {
     const hidden = p.hand.map(function (h, i) { return h.revealed ? -1 : i; }).filter(function (i) { return i >= 0; });
     hidden.forEach(function (i) { p.hand[i].value = 1 + Math.floor(r() * g.rule.maxNumber); });
   });
-  const down = g.center.filter(function (s) { return s.card && !s.faceUp; });
-  for (let i = down.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    const t = down[i].card;
-    down[i].card = down[j].card;
-    down[j].card = t;
-  }
+  // 場札の所属（列）は公開情報なので、同じ列の中で裏向きのカードを入れ替える
+  g.players.forEach(function (p) {
+    const down = g.center.filter(function (s) { return s.ownerId === p.id && s.card && !s.faceUp; });
+    for (let i = down.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      const t = down[i].card;
+      down[i].card = down[j].card;
+      down[j].card = t;
+    }
+  });
 }
 
 test('公開情報が同じなら、非公開の手札や中央の配置が違ってもCPUの判断は同じ', function () {
@@ -495,6 +501,7 @@ test('決着後はCPUが操作しない', function () {
   eq(d.plan(), null);
   eq(d.stepHeadless(), false);
   eq(m.g.flipCenter(0, m.g.winnerId).ok, false);
+  eq(m.g.flipCenter(0, 0).ok, false);
 });
 
 test('脱落したCPUには手番が回らない', function () {
@@ -548,6 +555,9 @@ test('結果スキップと通常進行（同じシード）で同じ結果に�
     for (let i = 0; i < 10 && B.g.phase !== P.GAME_OVER; i++) dB.stepHeadless();
     while (B.g.phase !== P.GAME_OVER) dB.runToEnd({ maxSteps: 25 });
     eq(B.g.winnerId, A.g.winnerId, 'winner seed ' + seed);
+    eq(B.g.winnerTeamId, A.g.winnerTeamId, 'winner team seed ' + seed);
+    eq(JSON.stringify(B.g.publicLog), JSON.stringify(A.g.publicLog), 'log seed ' + seed);
+    eq(JSON.stringify(B.g.result.players), JSON.stringify(A.g.result.players), 'stats seed ' + seed);
     eq(B.g.eliminationOrder, A.g.eliminationOrder, 'order seed ' + seed);
     eq(B.g.turnCount, A.g.turnCount);
     eq(B.g.publicLog.length, A.g.publicLog.length);
@@ -572,6 +582,165 @@ test('人間が全員脱落したあと、残りのCPUだけで決着まで進�
     found++;
   }
   ok(found >= 5, 'found ' + found);
+});
+
+console.log('\n[CPU Ver.2.0.0：場札の列・タッグ戦]');
+
+test('CPUは合法な場札だけを選び、タッグ戦で同じチームの2枚をめくらない（全レベル）', function () {
+  let flips = 0;
+  for (let seed = 1; seed <= 80; seed++) {
+    const n = 2 + (seed % 3);
+    const levels = [];
+    for (let i = 0; i < n; i++) levels.push(S4.CPU_LEVELS[(seed + i * 5) % 6]);
+    const m = makeGame({ players: n, levels: levels, seed: seed, rule: seed % 2 ? 'basic' : 'beginner' });
+    const d = startAll(m);
+    let first = null;
+    while (m.g.phase !== P.GAME_OVER) {
+      const plan = d.plan();
+      if (plan.kind === 'flip') {
+        ok(m.g.getLegalMemorySlots(plan.actor).indexOf(plan.slot) >= 0, 'legal');
+        if (m.g.phase === P.MEMORY_SECOND) {
+          const a = m.g.center[first];
+          const b = m.g.center[plan.slot];
+          if (n === 4) ok(a.teamId !== b.teamId, '同じチーム');
+          else ok(a.ownerId !== b.ownerId, '同じ列');
+        } else first = plan.slot;
+        flips++;
+      }
+      d.stepHeadless();
+    }
+  }
+  ok(flips > 500, 'flips ' + flips);
+});
+
+test('CPUは連続攻撃のたびに攻撃相手を選び直し、別の相手に切り替えることがある', function () {
+  let switched = 0;
+  for (let seed = 1; seed <= 150 && switched < 5; seed++) {
+    const n = 3 + (seed % 2);
+    const m = makeGame({ players: n, levels: new Array(n).fill('MAX'), seed: seed });
+    const d = startAll(m);
+    let lastTarget = null;
+    let lastTurn = -1;
+    while (m.g.phase !== P.GAME_OVER) {
+      const plan = d.plan();
+      if (plan.kind === 'attack') {
+        if (m.g.turnCount === lastTurn && m.g.turn.attackCount > 0 && lastTarget != null && plan.target !== lastTarget) switched++;
+        lastTarget = plan.target;
+        lastTurn = m.g.turnCount;
+      }
+      d.stepHeadless();
+    }
+  }
+  ok(switched >= 5, 'switched ' + switched);
+});
+
+test('CPUは相手を脱落させても未決着なら連続攻撃を判断する（強制終了しない）', function () {
+  let after = 0;
+  for (let seed = 1; seed <= 200 && after < 3; seed++) {
+    const m = makeGame({ players: 3, levels: ['MAX', 'MAX', 'MAX'], seed: seed });
+    const d = startAll(m);
+    while (m.g.phase !== P.GAME_OVER) {
+      const plan = d.plan();
+      const r = d.apply(plan);
+      ok(r.ok);
+      if (plan.kind === 'attack' && r.eliminated && r.eliminated.length && !r.gameOver) {
+        d.stepHeadless(); // proceedAttack
+        eq(m.g.phase, P.COMBO_CHOICE);
+        eq(d.plan().kind, 'combo');
+        after++;
+      }
+    }
+  }
+  ok(after >= 3, 'after ' + after);
+});
+
+test('タッグ戦：CPUは味方を攻撃せず、敵チームの勝利条件で決着する', function () {
+  for (let seed = 1; seed <= 60; seed++) {
+    const m = makeGame({ players: 4, levels: [S4.CPU_LEVELS[seed % 6], '3', 'MAX', '1'], seed: seed });
+    const d = startAll(m);
+    while (m.g.phase !== P.GAME_OVER) {
+      const plan = d.plan();
+      if (plan.kind === 'attack') ok(m.g.isEnemy(plan.actor, plan.target) && !m.g.isTeammate(plan.actor, plan.target), 'enemy only');
+      d.stepHeadless();
+    }
+    const res = m.g.result;
+    ok(res.winnerTeamId === 'black' || res.winnerTeamId === 'red');
+    res.players.forEach(function (p) { if (!p.won) eq(p.remaining, 0); });
+  }
+});
+
+test('タッグ戦：味方の手札は作戦タイムの共有分だけ（CPUどうし）。人間の手札・敵の手札は渡さない', function () {
+  const m = makeGame({ players: 4, types: ['human', 'cpu', 'cpu', 'cpu'], levels: [null, '3', '4', '5'], seed: 4 });
+  startAll(m, { 0: [2, 4, 6, 8] });
+  const c2 = S4.CPU.makeContext(m.g, 2); // ♣（味方は人間）
+  eq(c2.teammateSetupHand, []);
+  const c1 = S4.CPU.makeContext(m.g, 1); // ♥（味方は♦のCPU）
+  eq(c1.teammateSetupHand.length, 1);
+  eq(c1.teammateSetupHand[0].playerId, 3);
+  eq(c1.teammateSetupHand[0].values, m.g.players[3].hand.map(function (h) { return h.value; }));
+  // 敵（♠・♣）の裏向きの手札は含まれない
+  ok(c1.view.players[0].hand.every(function (h) { return !('value' in h); }));
+  ok(c1.view.players[2].hand.every(function (h) { return !('value' in h); }));
+});
+
+test('公平性：味方の現在の手札（公開状態）を書き換えても、共有された初期手札以外は判断に影響しない', function () {
+  let checks = 0;
+  for (let seed = 1; seed <= 80; seed++) {
+    const levels = ['5', 'MAX', '4', 'MAX'];
+    const stop = 5 + (seed * 7) % 30;
+    const build = function () {
+      const m = makeGame({ players: 4, levels: levels, seed: seed });
+      const d = startAll(m);
+      for (let i = 0; i < stop && m.g.phase !== P.GAME_OVER; i++) d.stepHeadless();
+      while (m.g.phase !== P.GAME_OVER && S4.CpuDriver.isAuto(d.plan())) d.stepHeadless();
+      return { m: m, d: d };
+    };
+    const A = build();
+    const B = build();
+    if (A.m.g.phase === P.GAME_OVER) continue;
+    const actor = A.m.g.currentPlayer.id;
+    scrambleHidden(B.m.g, actor, rng(seed * 13));
+    eq(JSON.stringify(A.m.g.getPublicView(actor)), JSON.stringify(B.m.g.getPublicView(actor)));
+    eq(A.d.plan(), B.d.plan(), 'seed ' + seed);
+    checks++;
+  }
+  ok(checks > 50, 'checks ' + checks);
+});
+
+test('CPU同士の記憶は統合されない（味方どうしでも別々）', function () {
+  const m = makeGame({ players: 4, levels: ['1', '3', 'MAX', '5'], seed: 9 });
+  const d = startAll(m);
+  for (let i = 0; i < 60 && m.g.phase !== P.GAME_OVER; i++) d.stepHeadless();
+  ok(m.cpus[0].memory !== m.cpus[2].memory);
+  ok(m.cpus[0].memory.centerMemory.length <= 2, 'Lv.1 は MAX の味方でも2枚まで');
+});
+
+test('場札の記憶：所属（持ち主）を記録し、数字だけが容量の制約を受ける', function () {
+  const mem = new S4.CpuMemory(0, S4.cpuProfile('3'));
+  mem.observe([{ type: 'center_flip', player: 0, slot: 7, owner: 1, card: { id: 'heart5', suit: 'heart', value: 5 }, turn: 1 }], { heart: 1 });
+  eq(mem.centerMemory[0].ownerId, 1);
+  eq(mem.valueAt(7), 5);
+  eq(mem.valueAt(8), null);
+});
+
+test('2枚目の推理：自分の列の数字の構成（使用数字−手札）を使う', function () {
+  // ♠の手札が [1,2,3,4] → ♠の列は 5～10。相手の列で 3 を見たら、自分の列にはない
+  const m = makeGame({ players: 2, types: ['cpu', 'cpu'], levels: ['5', '5'], seed: 3 });
+  m.g.players[0].hand = [1, 2, 3, 4].map(function (v) { return { value: v, revealed: false }; });
+  startAll(m);
+  m.g.beginTurn();
+  const cpu = m.cpus[0];
+  const heart = m.g.center.find(function (s) { return s.ownerId === 1 && s.card.value === 3; }) ||
+    m.g.center.find(function (s) { return s.ownerId === 1; });
+  m.g.flipCenter(heart.index, 0);
+  const c = S4.CPU.makeContext(m.g, 0);
+  cpu.observe(c);
+  const own = m.g.center.filter(function (s) { return s.ownerId === 0; });
+  const v = heart.card.value;
+  own.forEach(function (s) {
+    const p = STR.slotValueProb(cpu, c, s.index, v, {});
+    eq(p, v <= 4 ? 0 : 1 / own.length, 'slot ' + s.index);
+  });
 });
 
 console.log('\n[CPU 設定]');

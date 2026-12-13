@@ -26,8 +26,17 @@
    *   alwaysComboIfCertain   確定カードがあれば必ず連続攻撃
    *   handStrategy           初期手札：random / avoidEdges / styles / strategic
    *   penaltyStrategy        ペナルティ：random / edges / guessable / candidates / minInfo / strategic
-   *   flipStrategy           中央：memory（記憶したペア優先） / strategic（情報収集も考慮）
+   *   flipStrategy           場札：memory（記憶したペア優先） / strategic（情報の価値の期待値も評価）
    *   attackSelection        weighted / strategic
+   *   ―― Ver.2.0.0（マーク別の場札）で追加 ――
+   *   flipRandom             場札を記憶・推理を使わずにランダムに選ぶ確率（下位CPU）
+   *   flipRowLogic           自分の列（と共有された味方の列）の数字の構成を使って、2枚目の位置を絞る
+   *   flipRowMin             2枚目でペアを狙う推定確率の下限（これ未満なら情報収集に切り替え）
+   *   flipKnownHalfMin       覚えているカードを1枚目にして2枚目でペアを探す推定確率の下限
+   *   flipEnemyFirst         ペアの記憶がないとき、相手の列を先にめくる（情報を集める）確率
+   *   flipTargetAware        相手の列のうち、手札候補が少ない（攻撃に近い）相手の列を選ぶ
+   *   enemyRowInference      相手の列に数字がある確率を手札候補から推定する
+   *   teamAware              タッグ戦で味方の生存状況に応じて連続攻撃の基準を調整する
    */
   S4.CPU_PROFILE_DEFAULTS = {
     name: 'CPU',
@@ -45,7 +54,15 @@
     handStrategy: 'random',
     penaltyStrategy: 'guessable',
     flipStrategy: 'memory',
-    attackSelection: 'weighted'
+    attackSelection: 'weighted',
+    flipRandom: 0,
+    flipRowLogic: false,
+    flipRowMin: 0.2,
+    flipKnownHalfMin: 0.34,
+    flipEnemyFirst: 0,
+    flipTargetAware: false,
+    enemyRowInference: false,
+    teamAware: false
   };
 
   /**
@@ -69,7 +86,8 @@
       comboJitter: 0.2,
       alwaysComboIfCertain: false,
       handStrategy: 'random',
-      penaltyStrategy: 'random'
+      penaltyStrategy: 'random',
+      flipRandom: 0.6 // 合法手の中からランダムに選ぶことが多い
     },
     2: { // 旧Lv.1
       name: '新人探偵',
@@ -100,7 +118,9 @@
       comboJitter: 0.1,
       alwaysComboIfCertain: false,
       handStrategy: 'random',
-      penaltyStrategy: 'edges'
+      penaltyStrategy: 'edges',
+      flipRowLogic: true,
+      flipEnemyFirst: 0.5
     },
     4: { // 旧Lv.3
       name: '敏腕探偵',
@@ -111,7 +131,11 @@
       attackWeightPower: 1.5,
       comboThreshold: 0.55,
       handStrategy: 'random',
-      penaltyStrategy: 'guessable'
+      penaltyStrategy: 'guessable',
+      flipRowLogic: true,
+      flipEnemyFirst: 0.8,
+      flipTargetAware: true,
+      teamAware: true
     },
     5: { // 旧Lv.4
       name: '名探偵',
@@ -122,7 +146,12 @@
       attackWeightPower: 3,
       comboThreshold: 0.65,
       handStrategy: 'avoidEdges',
-      penaltyStrategy: 'candidates'
+      penaltyStrategy: 'candidates',
+      flipRowLogic: true,
+      flipEnemyFirst: 1,
+      flipTargetAware: true,
+      enemyRowInference: true,
+      teamAware: true
     },
     MAX: { // 旧Lv.5
       name: 'マスターディテクティブ',
@@ -132,8 +161,20 @@
       attackTopK: 1,
       comboThreshold: 0.70,
       handStrategy: 'styles',
-      penaltyStrategy: 'minInfo'
+      penaltyStrategy: 'minInfo',
+      flipStrategy: 'strategic',
+      flipRowLogic: true,
+      flipEnemyFirst: 1,
+      flipTargetAware: true,
+      enemyRowInference: true,
+      teamAware: true
     }
+  };
+
+  /** タッグ戦の連続攻撃の基準の調整（teamAware のレベル） */
+  S4.CPU_TEAM_TUNING = {
+    lastSurvivorCaution: 0.10, // チーム最後の1人で残り1枚 → 基準を上げる
+    teamAggression: 0.05 // 味方が生存し自分の残りが3枚以上 → 基準を下げる
   };
 
   /**

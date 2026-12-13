@@ -4,8 +4,9 @@
  * DOMに依存しない。
  *
  * 公平性：CPUが受け取るのは makeContext() が作る
- *   { view: game.getPublicView(id), own: game.getOwnHand(id), self: id }
- * だけ。Gameインスタンス・相手の手札・未確認の中央カード・他のCPUの記憶は渡さない。
+ *   { view: game.getPublicView(id), own: game.getOwnHand(id), teammateSetupHand: game.getSetupShare(id), self: id }
+ * だけ。Gameインスタンス・相手の手札・未確認の場札・他のCPUの記憶は渡さない。
+ * teammateSetupHand は作戦タイムに正式に共有された味方の初期手札のコピー（タッグ戦のCPUどうしのみ。対戦開始時に確定）。
  * ========================================================= */
 (function (root) {
   'use strict';
@@ -28,7 +29,8 @@
     return {
       self: playerId,
       view: game.getPublicView(playerId),
-      own: game.getOwnHand(playerId)
+      own: game.getOwnHand(playerId),
+      teammateSetupHand: game.getSetupShare ? game.getSetupShare(playerId) : []
     };
   }
 
