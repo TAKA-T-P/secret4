@@ -21,7 +21,8 @@
     driver: null, // CPUの行動計画（CPUがいない対戦では null）
 
     init: function () {
-      this.prefs = S4.Storage.load();
+      // BGM は起動時は毎回OFF（効果音などほかの設定は保存した値のまま）。タイトル右上のスピーカーか設定画面でONにする
+      this.prefs = S4.Storage.save({ bgmEnabled: false });
       this.applyPrefs();
       const pr = this.prefs;
       const names = S4.DEFAULT_SETTINGS.names.slice(0, 4);
@@ -50,6 +51,7 @@
       this.settings = this.modeSettings.versus;
       const self = this;
       UI.renderTitle(function (id) { self.onTitleMenu(id); });
+      UI.initBgmButton(function () { self.setPref({ bgmEnabled: !self.prefs.bgmEnabled }); });
       this.preventZoom();
       this.show('title');
     },
@@ -57,6 +59,7 @@
     /** 保存された設定を効果音・BGM・演出に反映する */
     applyPrefs: function () {
       const pr = this.prefs;
+      if (UI.updateBgmButton) UI.updateBgmButton(pr.bgmEnabled);
       S4.Audio.setEnabled(pr.seEnabled);
       S4.Audio.setVolume(pr.seVolume);
       S4.BGM.setVolume(pr.bgmVolume);
@@ -130,6 +133,7 @@
     setPref: function (partial) {
       this.prefs = S4.Storage.save(partial);
       this.applyPrefs();
+      UI.updateBgmButton(this.prefs.bgmEnabled);
     },
 
     /** 旧名（効果音ON/OFF） */

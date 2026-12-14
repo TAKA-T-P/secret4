@@ -17,10 +17,10 @@
   .title-btn.is-primary { grid-column: auto; min-height: 76px; }
   .title-btn { padding-left: 14px; min-height: 76px; }
   /* 横4列：1行目＝CPU対戦・みんなで対戦・名探偵への道（2列分）、2行目＝あそびかた・設定（2列分ずつ） */
-  .title-btn.is-mission { grid-column: span 2; min-height: 76px; }
+  .title-btn.is-mission { grid-column: span 2; min-height: 68px; }
   .title-btn.is-mission .tb-label { font-size: clamp(16px, 2.4vw, 24px); }
   .tb-mission-case { font-size: clamp(12px, 1.7vw, 17px); }
-  .title-btn[data-menu="howto"], .title-btn[data-menu="settings"] { grid-column: span 2; min-height: 56px; }
+  .title-btn[data-menu="howto"], .title-btn[data-menu="settings"] { grid-column: span 2; min-height: 40px; }
   .is-primary .tb-label { font-size: 19px; }
   .tb-label { font-size: 17px; }
 

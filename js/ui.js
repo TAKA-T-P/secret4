@@ -106,6 +106,30 @@
     });
   }
 
+  /* ---------------- タイトル右上：BGM ON/OFF（スピーカーアイコン） ---------------- */
+
+  const SPEAKER_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const SPEAKER_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+  function initBgmButton(onToggle) {
+    const b = $('title-bgm');
+    if (!b || b._bound) return;
+    b._bound = true;
+    b.addEventListener('click', tap(onToggle));
+  }
+
+  function updateBgmButton(on) {
+    const b = $('title-bgm');
+    if (!b) return;
+    const key = on ? 'on' : 'off';
+    if (b.dataset.state === key) return;
+    b.dataset.state = key;
+    b.innerHTML = on ? SPEAKER_ON : SPEAKER_OFF;
+    b.classList.toggle('is-on', !!on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.setAttribute('aria-label', on ? 'BGM：ON（タップでOFF）' : 'BGM：OFF（タップでON）');
+  }
+
   /* ---------------- 対戦設定 ---------------- */
 
   /**
@@ -1099,6 +1123,8 @@
     showScreen: showScreen,
     rotateInner: rotateInner,
     renderTitle: renderTitle,
+    initBgmButton: initBgmButton,
+    updateBgmButton: updateBgmButton,
     renderSetup: renderSetup,
     renderHowto: renderHowto,
     renderSettings: renderSettings,

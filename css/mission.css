@@ -8,8 +8,8 @@
 /* ---------------- タイトル：名探偵への道 ---------------- */
 .title-btn.is-mission {
   grid-column: 1 / -1;
-  min-height: 96px;
-  padding: 14px 18px;
+  min-height: 72px;
+  padding: 8px 18px;
   gap: 1px;
   border: 2px solid rgba(255, 225, 122, 0.95);
   background:

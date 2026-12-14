@@ -508,10 +508,10 @@ function freshStorage(obj) {
   if (obj) ctx.localStorage.setItem(S4.Storage.KEY, JSON.stringify(obj));
 }
 
-test('設定: 既定値（BGM ON 40%・効果音 ON 70%・標準演出・セリフON）', function () {
+test('設定: 既定値（BGM OFF 40%・効果音 ON 70%・標準演出・セリフON）', function () {
   freshStorage();
   const p = S4.Storage.load();
-  eq([p.bgmEnabled, p.bgmVolume, p.seEnabled, p.seVolume, p.effectMode, p.cpuSpeechEnabled], [true, 0.4, true, 0.7, 'standard', true]);
+  eq([p.bgmEnabled, p.bgmVolume, p.seEnabled, p.seVolume, p.effectMode, p.cpuSpeechEnabled], [false, 0.4, true, 0.7, 'standard', true]);
 });
 
 test('設定: BGM・効果音・音量・演出モード・セリフを保存・復元できる', function () {
@@ -526,7 +526,7 @@ test('設定: BGM・効果音・音量・演出モード・セリフを保存・
 test('設定: 旧バージョンの保存データ（soundEnabled）を引き継ぐ', function () {
   freshStorage({ soundEnabled: false, lastDifficulty: 'beginner', lastPlayerCount: 3, cpuSpeed: 'fast' });
   const p = S4.Storage.load();
-  eq([p.seEnabled, p.bgmEnabled, p.bgmVolume, p.effectMode, p.lastDifficulty, p.lastPlayerCount, p.cpuSpeed], [false, true, 0.4, 'standard', 'beginner', 3, 'fast']);
+  eq([p.seEnabled, p.bgmEnabled, p.bgmVolume, p.effectMode, p.lastDifficulty, p.lastPlayerCount, p.cpuSpeed], [false, false, 0.4, 'standard', 'beginner', 3, 'fast']);
   S4.Storage.save({ bgmVolume: 0.5 });
   const raw = JSON.parse(ctx.localStorage.getItem(S4.Storage.KEY));
   eq([raw.seEnabled, 'soundEnabled' in raw], [false, false], 'migrated to seEnabled');
@@ -535,7 +535,7 @@ test('設定: 旧バージョンの保存データ（soundEnabled）を引き継
 test('設定: 不正な値は補正する（音量の範囲外・数値以外・未定義の演出モード・真偽値以外）', function () {
   freshStorage({ bgmVolume: 5, seVolume: 'loud', effectMode: 'ultra', cpuSpeechEnabled: 'yes', bgmEnabled: 1, seEnabled: null });
   const p = S4.Storage.load();
-  eq([p.bgmVolume, p.seVolume, p.effectMode, p.cpuSpeechEnabled, p.bgmEnabled, p.seEnabled], [1, 0.7, 'standard', true, true, true]);
+  eq([p.bgmVolume, p.seVolume, p.effectMode, p.cpuSpeechEnabled, p.bgmEnabled, p.seEnabled], [1, 0.7, 'standard', true, false, true]);
   freshStorage({ bgmVolume: -2 });
   eq(S4.Storage.load().bgmVolume, 0);
   freshStorage();

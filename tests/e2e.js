@@ -250,6 +250,23 @@ async function run() {
     await page.waitForSelector('#screen-title.is-active .title-btn');
     await shot(page, vp, '01-title');
     check(!(await page.locator('.title-btn[data-menu="cpu"]').isDisabled()), 'CPU battle enabled (stage 3)');
+    // Ver.2.0.2：タイトル右上のスピーカーで BGM ON/OFF。起動時は毎回 OFF（効果音は ON）
+    {
+      const sp = await page.evaluate(() => {
+        const b = document.getElementById('title-bgm');
+        const r = b.getBoundingClientRect();
+        return { off: b.getAttribute('aria-pressed') === 'false' && !S4.BGM.isEnabled() && S4.Audio.isEnabled(), topRight: r.right > innerWidth - 80 && r.top < 80, svg: !!b.querySelector('svg') };
+      });
+      check(sp.off && sp.topRight && sp.svg, 'title speaker (top right, BGM off at launch) ' + JSON.stringify(sp));
+      await page.locator('#title-bgm').click();
+      check(await page.evaluate(() => S4.BGM.isEnabled() && document.getElementById('title-bgm').getAttribute('aria-pressed') === 'true'), 'speaker turns BGM on');
+      await page.locator('.title-btn[data-menu="settings"]').click();
+      check(await page.locator('#screen-settings .toggle[data-setting="bgm"]').getAttribute('aria-checked') === 'true', 'settings shows BGM on');
+      await page.locator('#settings-back').click();
+      await page.reload();
+      await page.waitForSelector('#screen-title.is-active .title-btn');
+      check(await page.evaluate(() => !S4.BGM.isEnabled() && !S4.App.prefs.bgmEnabled && document.getElementById('title-bgm').getAttribute('aria-pressed') === 'false'), 'BGM off again after reload');
+    }
 
     // あそびかた
     await page.locator('.title-btn[data-menu="howto"]').click();

@@ -15,7 +15,7 @@
   const KEY = 'secret4.settings.v1';
   const LV = function () { return S4.CPU_DEFAULT_LEVEL || '3'; };
 
-  const AD = (S4.AUDIO_CONFIG && S4.AUDIO_CONFIG.defaults) || { bgmEnabled: true, bgmVolume: 0.4, seEnabled: true, seVolume: 0.7 };
+  const AD = (S4.AUDIO_CONFIG && S4.AUDIO_CONFIG.defaults) || { bgmEnabled: false, bgmVolume: 0.4, seEnabled: true, seVolume: 0.7 };
   const EFFECT_MODES = ['standard', 'simple'];
 
   const DEFAULTS = {

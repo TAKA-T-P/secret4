@@ -115,7 +115,8 @@ const FAST = `
   Object.assign(S4.CPU_TIMING, { FIRST_FLIP_MS: 120, SECOND_FLIP_MS: 120, PICK_HIGHLIGHT_MS: 100, TARGET_MS: 200, DECLARE_MS: 600, COMBO_MS: 120, PENALTY_MS: 120 });
   S4.CPU_SPEECH_RATE.thinking = 1; S4.CPU_SPEECH_RATE.attack = 1; S4.CPU_SPEECH_RATE.turnEnd = 1;
   Object.keys(S4.AUDIO_CONFIG.bgm).forEach(function (k) { S4.AUDIO_CONFIG.bgm[k].enabled = true; });
-  S4.BGM.refreshTracks();`;
+  S4.BGM.refreshTracks();
+  if (!S4.App.prefs.bgmEnabled) document.getElementById('title-bgm').click(); // 起動時はBGM OFF → スピーカーでON`;
 
 /** ページ内に演出の監視を仕込む（初めて表示された瞬間の確認・記録） */
 function installObserver() {
@@ -284,7 +285,12 @@ async function checkSoundMenu(page, label, vp, shot) {
       });
       await page.goto(URL);
       await page.waitForSelector('#screen-title.is-active .title-btn');
+      // Ver.2.0.2：起動時は毎回BGM OFF（前回ONで保存していても）・効果音はON。タイトル右上のスピーカーで切り替える
+      check(await page.evaluate(() => !S4.BGM.isEnabled() && !S4.App.prefs.bgmEnabled && S4.Audio.isEnabled() &&
+        document.getElementById('title-bgm').getAttribute('aria-pressed') === 'false'), label + 'BGM off at launch, SE on');
       await page.evaluate(FAST);
+      check(await page.evaluate(() => S4.BGM.isEnabled() && JSON.parse(localStorage.getItem('secret4.settings.v1')).bgmEnabled === true &&
+        document.getElementById('title-bgm').classList.contains('is-on')), label + 'speaker button turns BGM on');
       await page.evaluate(installObserver);
       if (cfg.key === 'solo2') {
         await page.waitForTimeout(900);
@@ -504,7 +510,7 @@ async function checkSoundMenu(page, label, vp, shot) {
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await page.goto('file:///' + path.join(ROOT, 'index.html').replace(/\\/g, '/'));
     await page.waitForSelector('#screen-title.is-active .title-btn');
-    await page.mouse.click(5, 5);
+    await page.locator('#title-bgm').click(); // BGM ON（最初の操作）
     await page.waitForTimeout(600);
     const ac = await page.evaluate(() => !!(window.AudioContext || window.webkitAudioContext));
     const s = await page.evaluate(() => S4.BGM.getState());

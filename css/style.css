@@ -1129,3 +1129,47 @@ button {
 .rt-note { color: var(--silver); font-size: 12px; white-space: nowrap; }
 .rt-stats { display: flex; flex-direction: column; gap: 1px; font-size: 13px; font-weight: 800; color: var(--silver); }
 .spec-tag { font-weight: 800; color: #9fe7ff; }
+
+/* ---------- タイトル：ボタンの強弱（Ver.2.0.2） ----------
+ * CPU対戦・みんなで対戦：明るい青で目立たせる／あそびかた・設定：低いボタン */
+.title-btn[data-menu="cpu"],
+.title-btn[data-menu="versus"] {
+  border: 2px solid rgba(132, 170, 255, 0.85);
+  background:
+    radial-gradient(ellipse at 85% 0%, rgba(160, 196, 255, 0.35), transparent 55%),
+    linear-gradient(160deg, rgba(66, 112, 230, 0.95), rgba(28, 52, 140, 0.95) 60%, rgba(16, 30, 84, 0.95));
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 0 18px rgba(91, 140, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.title-btn[data-menu="cpu"] .tb-label,
+.title-btn[data-menu="versus"] .tb-label { color: #fff; text-shadow: 0 1px 6px rgba(10, 20, 60, 0.6); }
+.title-btn[data-menu="cpu"] .tb-sub,
+.title-btn[data-menu="versus"] .tb-sub { color: #dbe6ff; }
+.title-btn[data-menu="cpu"]:hover:not(:disabled),
+.title-btn[data-menu="versus"]:hover:not(:disabled) { border-color: var(--gold); }
+.title-btn[data-menu="howto"],
+.title-btn[data-menu="settings"] { min-height: 46px; padding-top: 6px; padding-bottom: 6px; }
+.title-btn[data-menu="howto"] .tb-label,
+.title-btn[data-menu="settings"] .tb-label { font-size: 17px; }
+
+/* ---------- タイトル右上：BGM ON/OFF（スピーカーアイコン） ---------- */
+.title-bgm {
+  position: absolute;
+  top: calc(10px + var(--safe-t));
+  right: calc(10px + var(--safe-r));
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(200, 208, 228, 0.3);
+  background: rgba(10, 18, 44, 0.55);
+  color: rgba(200, 208, 228, 0.7);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.title-bgm svg { width: 22px; height: 22px; }
+.title-bgm.is-on { color: var(--gold); border-color: rgba(242, 201, 76, 0.7); background: rgba(242, 201, 76, 0.14); }
+.title-bgm:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
