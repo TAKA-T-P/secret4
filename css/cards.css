@@ -95,6 +95,31 @@
 }
 .card-front .pip { font-size: calc(var(--cw) * 0.3); margin-top: calc(var(--cw) * 0.02); }
 
+/* ---------- シンプルな表面（3～4人対戦の場札：小さいマーク＋大きい数字。向きは考慮しない） ---------- */
+.card-front.front-simple { --fs: var(--cw); }
+.card.square .card-front.front-simple { --fs: var(--sq); }
+.front-simple .s-mark {
+  position: absolute;
+  left: 8%;
+  top: 6%;
+  font-size: calc(var(--fs) * 0.24);
+  font-weight: 900;
+  line-height: 1;
+}
+.front-simple .s-num {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: calc(var(--fs) * 0.06);
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: calc(var(--fs) * 0.68);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
 /* ---------- 裏面 ---------- */
 .card-back {
   --bk1: #1d2f68;

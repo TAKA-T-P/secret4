@@ -79,22 +79,22 @@
     st(2, 1, '秘密を見破れ', 'basic', ['1'], { type: 'maxCombo', target: 2 }, 'こんどはもっと数字が多いよ。負けないぞ！'),
     st(3, 1, '見習い探偵トリオ', 'basic', ['1', '1'], { type: 'hits', target: 3 }, 'みんなで推理バトルだ！ わくわくするね！', { rewardItemId: 'clue_spade' }),
     st(4, 2, '小さな手がかり', 'beginner', ['2'], { type: 'pairs', target: 1 }, '小さなヒントも見のがさないでね。'),
-    st(5, 2, '記憶の勝負', 'basic', ['2'], { type: 'accuracy', target: 60 }, 'めくったカード、ちゃんと覚えてる？'),
+    st(5, 2, '記憶の勝負', 'basic', ['2'], { type: 'accuracy', target: 50 }, 'めくったカード、ちゃんと覚えてる？'),
     st(6, 2, '三つ巴の推理戦', 'basic', ['1', '2'], { type: 'hits', target: 4 }, '3人の勝負、だれが勝つかな？', { rewardItemId: 'clue_heart' }),
-    st(7, 3, '知恵比べ', 'beginner', ['3'], { type: 'accuracy', target: 75 }, 'さて、君の推理力を見せてもらおうか。'),
+    st(7, 3, '知恵比べ', 'beginner', ['3'], { type: 'accuracy', target: 55 }, 'さて、君の推理力を見せてもらおうか。'),
     st(8, 3, 'ベテランの実力', 'basic', ['3'], { type: 'maxCombo', target: 2 }, '面白い勝負になりそうだ。'),
-    tagSt(9, 3, '探偵たちの集い', '1', ['2', '3'], { type: 'teamHits', target: 5 }, 'ぼくもいっしょに戦うよ！ 2人で力を合わせよう！', { rewardItemId: 'clue_club' }),
+    tagSt(9, 3, '探偵たちの集い', '1', ['2', '3'], { type: 'teamHits', target: 4 }, 'ぼくもいっしょに戦うよ！ 2人で力を合わせよう！', { rewardItemId: 'clue_club' }),
     st(10, 4, '鋭い観察眼', 'beginner', ['4'], { type: 'pairs', target: 1 }, 'わずかな手がかりも見逃すな。'),
-    st(11, 4, '冷静なる判断', 'basic', ['4'], { type: 'accuracy', target: 75 }, '焦りは推理を曇らせる。冷静にいこう。'),
+    st(11, 4, '冷静なる判断', 'basic', ['4'], { type: 'accuracy', target: 60 }, '焦りは推理を曇らせる。冷静にいこう。'),
     st(12, 4, '敏腕探偵バトル', 'basic', ['3', '4'], { type: 'knockouts', target: 1 }, '油断はしない。全力で来い。', { rewardItemId: 'clue_diamond' }),
-    st(13, 5, '完全記憶への挑戦', 'beginner', ['5'], { type: 'maxCombo', target: 3 }, '一度見たものは、忘れないよ。'),
-    st(14, 5, '名探偵との対決', 'basic', ['5'], { type: 'accuracy', target: 75 }, '君の推理、楽しみにしていたよ。'),
+    st(13, 5, '完全記憶への挑戦', 'beginner', ['5'], { type: 'maxCombo', target: 2 }, '一度見たものは、忘れないよ。'),
+    st(14, 5, '名探偵との対決', 'basic', ['5'], { type: 'accuracy', target: 65 }, '君の推理、楽しみにしていたよ。'),
     tagSt(15, 5, '強者たちの推理戦', '3', ['4', '5'], { type: 'teamKnockouts', target: 2 }, '今回は君の味方だ。2人の推理で強者たちを打ち破ろう。', { rewardItemId: 'secret_key' }),
-    st(16, 6, '最強のライバル', 'beginner', ['MAX'], { type: 'accuracy', target: 80 }, 'ようこそ。君の力を確かめさせてもらおう。'),
+    st(16, 6, '最強のライバル', 'beginner', ['MAX'], { type: 'accuracy', target: 70 }, 'ようこそ。君の力を確かめさせてもらおう。'),
     st(17, 6, '究極の一騎打ち', 'basic', ['MAX'], { type: 'maxCombo', target: 3 }, '手加減はしない。これが最後の一騎打ちだ。'),
     tagSt(18, 6, 'シークレットマスター', '5', ['MAX', 'MAX'], { type: 'teamMaxCombo', target: 3 }, '最後の推理バトルだね。一緒に真実へたどり着こう。', { rewardItemId: 'case_solved' }),
     // EX（Ver.2.0.1）：3人個人戦。1P ♠ YOU、2P ♥ ファントム Lv.MAX、3P ♦ ファントム Lv.MAX（CPUどうしも攻撃し合う）
-    st(EX_ID, 'EX', '最強探偵決定戦', 'basic', ['MAX', 'MAX'], { type: 'maxCombo', target: 4 }, '2人の最強探偵を相手に、究極の推理バトルに挑め！', { rewardItemId: 'extra_trophy' })
+    st(EX_ID, 'EX', '最強探偵決定戦', 'basic', ['MAX', 'MAX'], { type: 'knockouts', target: 2 }, '2人の最強探偵を相手に、究極の推理バトルに挑め！', { rewardItemId: 'extra_trophy' })
   ];
   S4.MISSION_EX_ID = EX_ID;
 

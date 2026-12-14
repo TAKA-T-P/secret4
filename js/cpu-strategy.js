@@ -391,7 +391,7 @@
     const prof = cpu.profile;
     const all = legalSlots(view);
     if (!all.length) return null;
-    const first = view.center.find(function (s) { return s.faceUp; });
+    const first = view.center.find(function (s) { return s.faceUp && !s.matched; });
     const v = firstCard ? firstCard.value : (first && first.card ? first.card.value : null);
     const match = cpu.memory.knownCenter(view).filter(function (m) {
       return m.value === v && all.indexOf(m.slotId) >= 0;

@@ -56,7 +56,7 @@
    * 場札を作成する（Ver.2.0.0）。プレイヤーごとに「使用数字 − 手札4枚」をそのプレイヤーの分だけシャッフルし、
    * マークごとの独立した列にする（異なるプレイヤーのカードは混ぜない）。
    * 配列はプレイヤー番号順・列内の位置順で、index は全体の通し番号（スロット番号）。
-   * 位置は以後固定。ペアで獲得された位置は card=null（空欄）になる。
+   * 位置は以後固定。ペアになった場札は card を残したまま matched=true・faceUp=true になる（Ver.2.0.2）。
    */
   function buildField(rule, players, rng) {
     const slots = [];
@@ -73,7 +73,8 @@
           teamId: p.teamId || null,
           column: col,
           card: card,
-          faceUp: false
+          faceUp: false,
+          matched: false
         });
       });
     });

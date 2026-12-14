@@ -190,16 +190,6 @@
   line-height: 1;
   flex: 0 0 auto;
 }
-.pa-lives { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
-.life-pip {
-  font-size: 15px;
-  line-height: 1;
-  color: var(--pc);
-  text-shadow: 0 0 6px var(--pc-soft);
-  transition: color 0.3s, opacity 0.3s;
-}
-.life-pip.is-lost { color: rgba(200, 208, 228, 0.25); text-shadow: none; }
-.lives-text { margin-left: 4px; font-size: 12px; font-weight: 800; color: var(--silver); }
 .pa-guard {
   display: inline-flex;
   align-items: center;
@@ -217,29 +207,6 @@
 }
 .shield { display: inline-flex; width: 18px; height: 18px; color: var(--gold); }
 .shield svg { width: 100%; height: 100%; }
-.pa-pairs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-}
-.mode-row .pa-pairs { flex: 0 0 auto; flex-wrap: wrap; max-width: 100%; }
-.pa-pairs .lbl { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
-.pa-pairs .chips { display: flex; gap: 3px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.mode-row .pa-pairs .chips { flex-wrap: wrap; }
-.pair-chip {
-  display: inline-flex;
-  gap: 1px;
-  padding: 1px 3px;
-  border-radius: 5px;
-  background: #f6f1e4;
-  box-shadow: 0 0 0 1px rgba(242, 201, 76, 0.6);
-  white-space: nowrap;
-}
-.chip-card { font-size: 11px; font-weight: 900; color: var(--pc-2); }
-.chip-none { font-size: 11px; color: rgba(200, 208, 228, 0.4); }
 
 .menu-btn {
   margin-left: auto;
@@ -538,15 +505,8 @@
   .hand-card.is-penalty-selectable:hover .card-face { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85); }
 }
 .slot.is-pair .card-face { box-shadow: 0 0 0 3px var(--gold), 0 0 22px rgba(242, 201, 76, 0.95); animation: pair-glow 0.6s ease-in-out infinite alternate; }
-.slot.is-capturing .card { animation: capture-out 0.5s ease-in forwards; }
-.slot.is-empty .card { visibility: hidden; }
-.slot.is-empty::before {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  border-radius: inherit;
-  border: 2px dashed rgba(200, 208, 228, 0.14);
-}
+/* ペアになった場札：表向きのまま残る（めくれない）。金色の縁で「ペア済み」と分かるようにする */
+.slot.is-matched .card-front { box-shadow: 0 0 0 2px rgba(242, 201, 76, 0.85); }
 
 /* ---------------- 演出レイヤー ---------------- */
 
@@ -712,8 +672,6 @@
   align-self: stretch;
   overflow: hidden;
 }
-.battle.field-in-areas .pa.al-wide .pa-pairs { flex: 0 0 auto; flex-wrap: wrap; max-width: 100%; }
-.battle.field-in-areas .pa.al-wide .pa-pairs .chips { flex-wrap: wrap; }
 .battle.field-in-areas .pa.al-wide .menu-btn { position: absolute; right: 4px; top: 4px; min-height: 30px; }
 .battle.field-in-areas .pa.al-wide .menu-lbl { display: none; }
 
@@ -727,8 +685,6 @@
 .battle.field-in-areas .pa.al-tall .pa-info { gap: 6px; font-size: 12px; overflow: hidden; }
 .battle.field-in-areas .pa.al-tall .pa-name { font-size: 13px; }
 .battle.field-in-areas .pa.al-tall .pa-suit { width: 22px; height: 22px; font-size: 15px; }
-.battle.field-in-areas .pa.al-tall .life-pip { font-size: 13px; }
-.battle.field-in-areas .pa.al-tall .pa-pairs .lbl { display: none; }
 .battle.field-in-areas .pa.al-tall .menu-btn { min-height: 26px; padding: 2px 6px; }
 .battle.field-in-areas .pa.al-tall .menu-lbl { display: none; }
 .battle.field-in-areas .pa.al-tall .pa-guard { padding: 1px 6px 1px 3px; font-size: 10px; }
@@ -755,7 +711,6 @@
 .battle.multi .pa.is-eliminated .pa-hand,
 .battle.multi .pa.is-eliminated .pa-info,
 .battle.multi .pa.is-eliminated .pa-dock { filter: saturate(0.35) brightness(0.72); }
-.battle.multi .pa.is-eliminated .life-pip { text-shadow: none; }
 .elim-tag {
   position: absolute;
   left: 50%;
@@ -924,7 +879,6 @@
 /* 情報欄が狭いとき：メニューボタンを優先して表示し、ほかの項目を縮める */
 .battle.field-in-areas .pa.al-tall .pa-info .menu-btn { order: 9; flex-shrink: 0; }
 .battle.field-in-areas .pa.al-tall .pa-name,
-.battle.field-in-areas .pa.al-tall .pa-lives { flex-shrink: 1; min-width: 0; overflow: hidden; }
 
 /* =========================================================
  * CPU対戦
@@ -942,8 +896,6 @@
 .battle.solo .pa.al-wide .pa-info { grid-column: 1; grid-row: 1; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; align-self: stretch; overflow: hidden; }
 .battle.solo .pa.al-wide .pa-hand { grid-column: 2; grid-row: 1; }
 .battle.solo .pa.al-wide .pa-dock { grid-column: 3; grid-row: 1; padding-top: 30px; }
-.battle.solo .pa.al-wide .pa-pairs { flex: 0 0 auto; flex-wrap: wrap; max-width: 100%; }
-.battle.solo .pa.al-wide .pa-pairs .chips { flex-wrap: wrap; }
 .battle.solo .pa.al-wide .menu-btn { position: absolute; right: 4px; top: 4px; min-height: 30px; }
 .battle.solo .pa.al-wide .menu-lbl { display: none; }
 
@@ -955,10 +907,7 @@
 }
 .battle.solo .pa.al-tall .pa-info { gap: 6px; font-size: 12px; overflow: hidden; }
 .battle.solo .pa.al-tall .pa-name { font-size: 13px; flex-shrink: 1; min-width: 0; overflow: hidden; }
-.battle.solo .pa.al-tall .pa-lives { flex-shrink: 1; min-width: 0; overflow: hidden; }
 .battle.solo .pa.al-tall .pa-suit { width: 22px; height: 22px; font-size: 15px; }
-.battle.solo .pa.al-tall .life-pip { font-size: 13px; }
-.battle.solo .pa.al-tall .pa-pairs .lbl { display: none; }
 .battle.solo .pa.al-tall .menu-btn { min-height: 26px; padding: 2px 6px; order: 9; flex-shrink: 0; }
 .battle.solo .pa.al-tall .menu-lbl { display: none; }
 .battle.solo .pa.al-tall .pa-guard { padding: 1px 6px 1px 3px; font-size: 10px; }

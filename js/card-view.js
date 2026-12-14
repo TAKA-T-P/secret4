@@ -11,6 +11,9 @@
  * 3～4人対戦の場札は .square（正方形）。表面は同じ数字とマークを
  * 4方向（0°/90°/180°/270°）から読めるように配置し、裏面は回転対称の模様にする。
  *
+ * Ver.2.0.2：3～4人対戦の場札（simple を指定）の表面は、向きに配慮しない「小さいマーク＋大きい数字」だけの
+ *   シンプルな表示にする（4方向の小さな数字は読みにくいため）。
+ *
  * Ver.2.0.0：場札（backSuit を指定）は、裏向きでも所属プレイヤーのマークと色が分かる裏面にする。
  *   通常・横向きのカード：プレイヤーの色の裏面＋中央にマーク
  *   正方形カード：プレイヤーの色の裏面＋中央のマーク＋4辺に外向きのマーク（4方向から読める）
@@ -25,11 +28,17 @@
     return String(v); // A相当は「1」と表示
   }
 
-  function frontContent(front, suitKey, value, square) {
+  function frontContent(front, suitKey, value, square, simple) {
     const suit = S4.getSuit(suitKey);
     front.innerHTML = '';
-    front.className = 'card-face card-front suit-' + suit.key + ' color-' + suit.color + (square ? ' front-square' : '');
     const v = displayValue(value);
+    if (simple) {
+      front.className = 'card-face card-front suit-' + suit.key + ' color-' + suit.color + ' front-simple';
+      front.appendChild(h('span', { class: 's-mark', text: suit.symbol }));
+      front.appendChild(h('span', { class: 's-num', text: v }));
+      return;
+    }
+    front.className = 'card-face card-front suit-' + suit.key + ' color-' + suit.color + (square ? ' front-square' : '');
     if (square) {
       // 4方向から読める数字＋マーク。中央に大きなマーク。
       [0, 90, 180, 270].forEach(function (deg) {
@@ -44,7 +53,7 @@
   }
 
   /**
-   * @param {{suit?:string, value?:number, faceUp?:boolean, landscape?:boolean, square?:boolean, backColor?:string, backSuit?:string, extraClass?:string, tag?:string}} o
+   * @param {{suit?:string, value?:number, faceUp?:boolean, landscape?:boolean, square?:boolean, simple?:boolean, backColor?:string, backSuit?:string, extraClass?:string, tag?:string}} o
    */
   function fieldBack(suitKey, square, landscape) {
     const suit = S4.getSuit(suitKey);
@@ -84,7 +93,8 @@
       class: 'card' + (o.landscape ? ' landscape' : '') + (o.square ? ' square' : '') + (o.faceUp ? ' is-up' : '') + (o.extraClass ? ' ' + o.extraClass : '')
     }, orient);
     el._square = !!o.square;
-    if (o.suit && o.value != null) frontContent(front, o.suit, o.value, el._square);
+    el._simple = !!o.simple;
+    if (o.suit && o.value != null) frontContent(front, o.suit, o.value, el._square, el._simple);
     el._front = front;
     return el;
   }
@@ -92,7 +102,7 @@
   function setFront(el, suit, value) {
     if (el._frontKey === suit + value) return;
     el._frontKey = suit + value;
-    frontContent(el._front, suit, value, el._square);
+    frontContent(el._front, suit, value, el._square, el._simple);
   }
 
   function clearFront(el) {

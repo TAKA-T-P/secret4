@@ -84,7 +84,7 @@ function findLegal(g, pair) {
     for (let j = 0; j < g.center.length; j++) {
       const a = g.center[i];
       const b = g.center[j];
-      if (i === j || !a.card || !b.card || g.slotGroup(a) === g.slotGroup(b)) continue;
+      if (i === j || !a.card || !b.card || a.matched || b.matched || g.slotGroup(a) === g.slotGroup(b)) continue;
       if ((a.card.value === b.card.value) === pair) return [i, j];
     }
   }
@@ -128,12 +128,13 @@ function forceNext(g) {
   g.phase = P.TURN_END;
   g.nextTurn();
 }
-/** 場札をすべて取り除く（スキップ条件の確認用。位置は残す） */
+/** 列の場札をすべてペア済み（表向きのまま残る）にする（スキップ条件の確認用。位置は残す） */
 function clearRow(g, owner, keep) {
   let k = keep || 0;
   slotsOf(g, owner).forEach(function (s) {
-    if (k > 0 && s.card) { k--; return; }
-    s.card = null;
+    if (k > 0 && !s.matched) { k--; return; }
+    s.matched = true;
+    s.faceUp = true;
   });
 }
 
@@ -292,19 +293,41 @@ test('それぞれの列は独立してシャッフルされる（列ごとに�
   ok(Object.keys(seenRow0).length > 20 && Object.keys(seenRow1).length > 20, 'shuffled');
   ok(sameOrder < 5, 'rows independent');
 });
-test('ペア獲得後も場札の位置・スロットIDは変わらない（空欄のまま）', function () {
+test('ペアの2枚は取り除かず、表向きのまま同じ位置に残る（Ver.2.0.2）', function () {
   const g = started();
-  const before = g.center.map(function (s) { return s.slotId + ':' + (s.card && s.card.id); });
+  const before = g.center.map(function (s) { return s.slotId + ':' + s.card.id; });
   const pr = findLegal(g, true);
   g.flipCenter(pr[0]); g.flipCenter(pr[1]);
   eq(g.resolveMemory().pair, true);
   g.center.forEach(function (s, i) {
+    eq(s.slotId + ':' + s.card.id, before[i], 'card & slot kept');
     if (i === pr[0] || i === pr[1]) {
-      eq(s.card, null, 'removed');
-      eq(s.slotId, before[i].split(':')[0], 'slot kept');
-    } else eq(s.slotId + ':' + (s.card && s.card.id), before[i], 'unchanged');
+      eq(s.matched, true, 'matched');
+      eq(s.faceUp, true, 'stays face-up');
+    } else {
+      eq(!!s.matched, false);
+      eq(s.faceUp, false);
+    }
   });
   eq(g.center.length, g.rule.fieldCardCount);
+  eq(g.remainingCenterCount(), g.rule.fieldCardCount - 2);
+  // 次のターン：ペア済みの場札はめくれない・公開情報では数字が見える
+  g.phase = P.TURN_END; g.nextTurn(); g.beginTurn();
+  eq(g.canFlipCenter(pr[0]), false, 'matched not flippable');
+  eq(g.getLegalMemorySlots().indexOf(pr[1]), -1);
+  const v = g.getPublicView(1);
+  eq(v.center[pr[0]].matched, true);
+  eq(v.center[pr[0]].present, false);
+  eq(v.center[pr[0]].card.value, g.center[pr[0]].card.value, 'matched card visible');
+});
+test('ペア不成立の2枚は裏向きに戻る', function () {
+  const g = started();
+  const pr = findLegal(g, false);
+  g.flipCenter(pr[0]); g.flipCenter(pr[1]);
+  eq(g.resolveMemory().pair, false);
+  eq(g.center[pr[0]].faceUp, false);
+  eq(g.center[pr[1]].faceUp, false);
+  eq(!!g.center[pr[0]].matched, false);
 });
 
 /* ======================= 神経衰弱：2人 ======================= */
@@ -389,7 +412,7 @@ test('ペアが存在しなくても合法手があればめくるフェーズ�
   const g = started({}, [1, 2, 3, 4], [5, 6, 7, 8]); // ♠列 5～10、♥列 1～4,9,10
   g.phase = P.TURN_START;
   // 共通の数字（9,10）を取り除く → ペアは存在しない
-  g.center.forEach(function (s) { if (s.card && s.card.value >= 9) s.card = null; });
+  g.center.forEach(function (s) { if (s.card.value >= 9) { s.matched = true; s.faceUp = true; } });
   eq(findLegal(g, true), null, 'no pair exists');
   eq(g.beginTurn().memorySkipped, false);
   eq(g.getLegalMemorySlots().length, 8);
@@ -1126,8 +1149,13 @@ test('攻撃・脱落が公開ログに記録される', function () {
 function checkCards(g) {
   g.players.forEach(function (p) {
     const vals = p.hand.map(function (h) { return h.value; });
-    g.center.forEach(function (s) { if (s.ownerId === p.id && s.card) { eq(s.card.suit, p.suit); vals.push(s.card.value); } });
-    g.players.forEach(function (q) { q.capturedPairs.forEach(function (pr) { pr.forEach(function (c) { if (c.suit === p.suit) vals.push(c.value); }); }); });
+    // ペアになった場札も場に残る（Ver.2.0.2）ので、手札＋場札で全数字がそろう
+    g.center.forEach(function (s) {
+      if (s.ownerId !== p.id) return;
+      eq(s.card.suit, p.suit);
+      if (s.matched) ok(s.faceUp, 'matched face-up');
+      vals.push(s.card.value);
+    });
     eq(vals.sort(function (a, b) { return a - b; }), g.rule.numbers, 'card conservation ' + p.suit);
   });
 }
@@ -1215,7 +1243,7 @@ function randomPlay(n, diff, seed) {
       ok(p.eliminated === (S4.Player.faceDownCount(p) === 0), 'eliminated flag consistent');
       if (p.guardActive) ok(p.id === g.currentPlayerIndex, 'guard only current');
     });
-    ok(g.center.filter(function (s) { return s.faceUp; }).length <= 2, '<=2 face up');
+    ok(g.center.filter(function (s) { return s.faceUp && !s.matched; }).length <= 2, '<=2 face up (ペア済みを除く)');
     checkCards(g);
   }
   eq(g.center.map(function (s) { return s.slotId + '/' + s.ownerId; }).join(), slotIds, 'slots fixed');

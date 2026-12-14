@@ -294,9 +294,9 @@ test('めくるカード：空き位置・表向き・3枚目は選ばない', f
       const plan = d.plan();
       if (plan.kind === 'flip') {
         const s = m.g.center[plan.slot];
-        ok(s && s.card && !s.faceUp, '不正なスロット ' + plan.slot);
+        ok(s && s.card && !s.matched && !s.faceUp, '不正なスロット ' + plan.slot);
         ok(m.g.getLegalMemorySlots().indexOf(plan.slot) >= 0, '合法手以外');
-        ok(m.g.center.filter(function (x) { return x.faceUp; }).length < 2, '3枚目');
+        ok(m.g.center.filter(function (x) { return x.faceUp && !x.matched; }).length < 2, '3枚目');
       }
       d.stepHeadless();
     }

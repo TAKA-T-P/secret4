@@ -14,6 +14,7 @@
  *
  * Ver.2.0.0 のルール
  *  - 場札はマーク（プレイヤー）ごとの列。位置は対戦終了まで固定。
+ *    ペアになった2枚は取り除かず、表向き（matched）のまま残る（Ver.2.0.2）。
  *  - 神経衰弱の2枚目は「1枚目と異なる列」（タッグ戦は「1枚目と異なるチームの列」）から選ぶ。
  *    合法的に2枚めくれないときはめくるフェーズを省略する（裏向きの数字は判定に使わない）。
  *  - 攻撃相手の固定はない。連続攻撃のたびに合法的な相手の誰でも選べる（相手を脱落させても未決着なら続行可）。
@@ -137,8 +138,9 @@
       return actorId == null || actorId === cur.id;
     }
 
+    /** まだペアになっていない（めくれる可能性のある）場札の枚数 */
     remainingCenterCount() {
-      return this.center.filter(function (s) { return s.card; }).length;
+      return this.center.filter(function (s) { return s.card && !s.matched; }).length;
     }
 
     /* ---------- チーム ---------- */
@@ -194,17 +196,17 @@
     hasLegalMemoryPair() {
       const self = this;
       const groups = {};
-      this.center.forEach(function (s) { if (s.card) groups[self.slotGroup(s)] = true; });
+      this.center.forEach(function (s) { if (s.card && !s.matched) groups[self.slotGroup(s)] = true; });
       return Object.keys(groups).length >= 2;
     }
 
     _slotSelectable(slot) {
-      if (!slot || !slot.card || slot.faceUp) return false;
+      if (!slot || !slot.card || slot.matched || slot.faceUp) return false;
       const self = this;
       if (this.phase === PHASE.MEMORY_FIRST) {
         const g = this.slotGroup(slot);
         // 選んだ後に合法的な2枚目が少なくとも1枚あること
-        return this.center.some(function (o) { return o !== slot && o.card && !o.faceUp && self.slotGroup(o) !== g; });
+        return this.center.some(function (o) { return o !== slot && o.card && !o.matched && !o.faceUp && self.slotGroup(o) !== g; });
       }
       if (this.phase === PHASE.MEMORY_SECOND) {
         const first = this.center[this.turn.firstSlot];
@@ -334,13 +336,16 @@
         p.capturedPairs.push(cards);
         p.stats.pairs++;
         p.guardActive = true;
-        // 位置は詰めずに空欄にする
-        s1.card = null;
-        s2.card = null;
+        // Ver.2.0.2：ペアの2枚は場札から取り除かず、表向きのまま対戦終了まで同じ位置に残す（以後めくれない）
+        s1.matched = true;
+        s2.matched = true;
+        s1.matchedBy = p.id;
+        s2.matchedBy = p.id;
         this._log({ type: 'pair', player: p.id, slots: [s1.index, s2.index], cards: cards.map(cloneCard) });
+      } else {
+        s1.faceUp = false;
+        s2.faceUp = false;
       }
-      s1.faceUp = false;
-      s2.faceUp = false;
       this.phase = PHASE.ATTACK_TARGET;
       return { ok: true, pair: pair, cards: cards, slots: [s1.index, s2.index] };
     }
@@ -751,10 +756,11 @@
           };
         }),
         // 場札：所属（列・マーク・チーム）と位置は公開情報。裏向きの数字は含めない
+        // present＝まだペアになっていない場札、matched＝ペア成立で表向きのまま残っている場札
         center: this.center.map(function (s) {
           return {
             index: s.index, slotId: s.slotId, ownerId: s.ownerId, suit: s.suit, teamId: s.teamId, column: s.column,
-            present: !!s.card, faceUp: s.faceUp, card: s.faceUp ? cloneCard(s.card) : null
+            present: !!s.card && !s.matched, matched: !!s.matched, faceUp: s.faceUp, card: s.faceUp ? cloneCard(s.card) : null
           };
         }),
         log: self.publicLog.slice()

@@ -101,7 +101,7 @@ async function memory(page, pair) {
     const c = S4.App.game.center;
     for (let i = 0; i < c.length; i++)
       for (let j = i + 1; j < c.length; j++)
-        if (c[i].card && c[j].card && c[i].ownerId !== c[j].ownerId && (c[i].card.value === c[j].card.value) === wantPair) return [i, j];
+        if (c[i].card && c[j].card && !c[i].matched && !c[j].matched && c[i].ownerId !== c[j].ownerId && (c[i].card.value === c[j].card.value) === wantPair) return [i, j];
     return null;
   }, pair);
   if (!slots) return false;
@@ -120,7 +120,7 @@ async function memory(page, pair) {
     check(await page.evaluate((i) => document.querySelector(`.slot[data-slot="${i}"]`).classList.contains('is-dim'), same), 'same-row slot dimmed');
     await page.locator(`.slot[data-slot="${same}"]`).click({ force: true });
     check((await phase(page)) === 'memory_second', 'same row ignored');
-    check(await page.evaluate(() => S4.App.game.center.filter((x) => x.faceUp).length === 1), 'same row: nothing flipped');
+    check(await page.evaluate(() => S4.App.game.center.filter((x) => x.faceUp && !x.matched).length === 1), 'same row: nothing flipped');
     check((await page.locator('.field-hint').count()) === 1, 'hint shown for same row');
     check((await page.locator('.field-hint').textContent()) === '同じ列の場札は選べません。', 'hint text');
   }
@@ -133,9 +133,9 @@ async function memory(page, pair) {
   check((await page.locator('.pa.is-active .pa-dock .guide').first().textContent()) === '反対側の列から1枚選んでください。', '2nd flip guide');
   await clickSel(page, `.slot[data-slot="${slots[1]}"]`);
   // 3枚目（連打）は無効
-  const third = await page.evaluate((s) => S4.App.game.center.findIndex((x, i) => x.card && i !== s[0] && i !== s[1]), slots);
+  const third = await page.evaluate((s) => S4.App.game.center.findIndex((x, i) => x.card && !x.matched && i !== s[0] && i !== s[1]), slots);
   await page.locator(`.slot[data-slot="${third}"]`).click({ force: true }).catch(() => {});
-  const up = await page.evaluate(() => S4.App.game.center.filter((s) => s.faceUp).length);
+  const up = await page.evaluate(() => S4.App.game.center.filter((s) => s.faceUp && !s.matched).length);
   check(up <= 2, 'never more than 2 face-up center cards');
   await waitUnlocked(page);
   return slots;
@@ -331,7 +331,8 @@ async function run() {
     const s = await memory(page, true);
     check(!!s, 'pair found');
     check(await page.evaluate(() => S4.App.game.players[0].guardActive), 'guard after pair');
-    check(await page.waitForFunction((x) => x.every((i) => document.querySelector(`.slot[data-slot="${i}"]`).classList.contains('is-empty')), s, { timeout: 3000 }).then(() => true, () => false), 'pair slots empty');
+    check(await page.waitForFunction((x) => x.every((i) => { const el = document.querySelector(`.slot[data-slot="${i}"]`); return el.classList.contains('is-matched') && el.querySelector('.card').classList.contains('is-up'); }), s, { timeout: 3000 }).then(() => true, () => false), 'pair slots stay face-up (matched)');
+    check(await page.evaluate(() => !document.querySelector('.pa-lives, .pa-pairs')), 'no lives / pair chips');
     await shot(page, vp, '07-guard');
     await page.evaluate(() => { window.__menuTest = true; });
     // メニュー → ゲームに戻る
@@ -348,7 +349,7 @@ async function run() {
 
     // ---- T2 (2P): 非ペア → 命中 → 連続攻撃 → ミス → ペナルティ
     await memory(page, false);
-    check(await page.evaluate(() => S4.App.game.center.every((c) => !c.faceUp)), 'non-pair flipped back');
+    check(await page.evaluate(() => S4.App.game.center.every((c) => !c.faceUp || c.matched)), 'non-pair flipped back');
     await attack(page, 0, 0, true, { vp, shot: '10-attack-panel-p2' });
     await waitUnlocked(page);
     check((await phase(page)) === 'combo_choice', 'combo choice after hit');

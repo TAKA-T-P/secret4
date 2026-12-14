@@ -163,7 +163,7 @@ async function probeIllegal(page, label) {
   if (st.same < 0) return false;
   check(st.dim, label + 'same-group slot dimmed');
   await page.locator(`.slot[data-slot="${st.same}"]`).click({ force: true });
-  check(await G(page, () => S4.App.game.phase === 'memory_second' && S4.App.game.center.filter((x) => x.faceUp).length === 1), label + 'tap on same-group slot changes nothing');
+  check(await G(page, () => S4.App.game.phase === 'memory_second' && S4.App.game.center.filter((x) => x.faceUp && !x.matched).length === 1), label + 'tap on same-group slot changes nothing');
   const hint = await G(page, () => Array.from(document.querySelectorAll('.field-hint')).map((e) => e.textContent));
   check(hint.length === 1 && hint[0] === SAME_HINT[st.bt], label + 'hint for same-group slot: ' + hint);
   return true;

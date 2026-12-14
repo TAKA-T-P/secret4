@@ -83,7 +83,8 @@
       case 'maxCombo': return sm.target + ' COMBO以上を達成して勝利する';
       case 'pairs': return 'ペアを' + sm.target + '組以上獲得して勝利する';
       case 'accuracy': return '攻撃を' + S4.MISSION_ACCURACY_MIN_ATTACKS + '回以上行い、成功率' + sm.target + '％以上で勝利する';
-      case 'knockouts': return '自分の攻撃でCPUを' + sm.target + '人以上撃破して勝利する';
+      // 2人以上は「2人撃破」（EX：3人対戦の相手2人をどちらも自分で撃破）。1人は「1人以上」
+      case 'knockouts': return '自分の攻撃でCPUを' + sm.target + (sm.target >= 2 ? '人撃破して勝利する' : '人以上撃破して勝利する');
       case 'perfectWin': return 'PERFECT WIN（手札を1枚も公開されずに勝利）';
       case 'teamHits': return 'チームで攻撃に' + sm.target + '回以上成功して勝利する';
       case 'teamMaxCombo': return 'チームで' + sm.target + ' COMBO以上を達成して勝利する';

@@ -62,8 +62,6 @@
 @media (max-width: 520px), (max-height: 520px) {
   .pa-name { font-size: 13px; }
   .pa-suit { width: 22px; height: 22px; font-size: 15px; }
-  .life-pip { font-size: 13px; }
-  .pa-pairs .lbl { display: none; }
   .pa-dock .guide { font-size: 15px; }
   .num-btn { font-size: 18px; min-height: 40px; }
   .ap-pick-value { font-size: 20px; }

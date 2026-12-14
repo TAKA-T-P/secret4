@@ -45,21 +45,16 @@
     return card(suitKey, value, { backSuit: suitKey, cls: cls });
   }
 
-  /** ペアで取られたあとの空欄 */
-  function emptySlot() {
-    return h('div', { class: 'illus-slot-empty' });
-  }
-
   /**
    * 場札の1列。o.count 枚、o.up = { 列内の位置: 数字 } で表向きのカード、
-   * o.pick = 1枚目にめくったカードの位置、o.empty = 空欄の位置、o.state = 'legal' | 'dim'
+   * o.pick = 1枚目にめくったカードの位置、o.matched = { 列内の位置: 数字 } でペア済み（表向きのまま残る）、o.state = 'legal' | 'dim'
    */
   function fieldRow(suitKey, o) {
     o = o || {};
     const n = o.count || 5;
     const cards = [];
     for (let i = 0; i < n; i++) {
-      if (o.empty && o.empty.indexOf(i) >= 0) cards.push(emptySlot());
+      if (o.matched && o.matched[i] != null) cards.push(field(suitKey, o.matched[i], 'illus-matched'));
       else if (o.up && o.up[i] != null) cards.push(field(suitKey, o.up[i], o.pick === i ? 'glow-gold' : ''));
       else cards.push(field(suitKey, null));
     }
@@ -327,7 +322,7 @@
       },
       text: [
         '2枚が同じ数字なら<b>ペア獲得</b>！ そのターンは<b>「ガード」</b>がつきます（くわしくは「推理アタック」の「ガードの消滅」）。',
-        '取られたカードの場所は<b>空欄のまま</b>。ほかのカードが動いたり、詰められたりはしません。',
+        'ペアになった2枚は<b>表向きのまま、その場所に残ります</b>（ゲーム終了まで）。もうめくることはできませんが、推理の手がかりになります。',
         'ペアを取っても、続けてめくることはできません。'
       ]
     },
@@ -336,8 +331,8 @@
       illus: function () {
         return h('div', { class: 'illus' }, [
           fieldBox([
-            fieldRow('heart', { count: 4, up: { 1: 8 }, empty: [3] }),
-            fieldRow('spade', { count: 4, up: { 2: 5 }, empty: [0] })
+            fieldRow('heart', { count: 4, up: { 1: 8 }, matched: { 3: 6 } }),
+            fieldRow('spade', { count: 4, up: { 2: 5 }, matched: { 0: 6 } })
           ]),
           tag('約2秒後に、その場所で裏向きに戻る', '')
         ]);

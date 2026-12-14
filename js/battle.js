@@ -195,23 +195,10 @@
         area.cards.push(c);
       });
 
-      area.lives = h('div', { class: 'pa-lives' });
-      area.livesText = h('span', { class: 'lives-text' });
-      area.livePips = p.hand.map(function () {
-        const pip = h('span', { class: 'life-pip', text: p.symbol });
-        area.lives.appendChild(pip);
-        return pip;
-      });
-      area.lives.appendChild(area.livesText);
-
       area.guard = h('div', { class: 'pa-guard', hidden: true }, [
         h('span', { class: 'shield', html: FX.ICONS.shield }),
         h('span', { text: 'GUARD' })
       ]);
-      area.pairs = h('div', { class: 'pa-pairs' }, [h('span', { class: 'lbl', text: '獲得ペア' })]);
-      area.pairChips = h('span', { class: 'chips' });
-      area.pairCount = -1;
-      area.pairs.appendChild(area.pairChips);
 
       const cpu = p.type === 'cpu';
       const ch = cpu && S4.cpuCharacter ? S4.cpuCharacter(p.level) : null;
@@ -226,10 +213,8 @@
           h('span', { class: 'pa-name-text', text: p.name }),
           cpu ? h('span', { class: 'pa-lv', text: S4.cpuLevelLabel(p.level), title: (ch ? ch.title : S4.CPU.levelName(p.level)) }) : null
         ]),
-        area.lives,
         area.teamChip,
         area.guard,
-        area.pairs,
         // 名探偵への道：ミッション確認（人間のエリアのMENUの隣）
         !cpu && this.missionInfo ? h('button', { class: 'mission-btn', type: 'button', 'aria-label': 'ミッション確認', dataset: { action: 'mission', player: p.id } }, [
           h('span', { class: 'mb-star', 'aria-hidden': 'true', text: '★' }),
@@ -322,6 +307,7 @@
         const card = S4.CardView.create({
           square: !!o.square,
           landscape: !!o.landscape,
+          simple: g.players.length >= 3, // 3～4人：小さいマーク＋大きい数字（向きに配慮しない）
           backSuit: slot.suit,
           extraClass: 'center-card'
         });
@@ -677,7 +663,7 @@
       const sideColOf = function (cw) { return Math.max(112, Math.round(cw * 1.3)); };
       function areaH(mode, cw) {
         const ch = Math.round(cw * 1.4);
-        // wide：情報欄（名前・レベル・残り枚数・獲得ペア）が収まる高さは確保する
+        // wide：情報欄（名前・レベル・ガードなど）が収まる高さは確保する
         return mode === 'wide' ? Math.max(ch + areaPad + 16, 88) : ch + 26 + 20 + 2 * gap + areaPad + 12;
       }
       /** エリアに必要な幅（CPUのエリアはMENUがないので少し狭くてよい） */
@@ -887,7 +873,6 @@
         }
 
         // 手札
-        let down = 0;
         p.hand.forEach(function (card, ci) {
           const el = a.cards[ci];
           const up = card.revealed || self.revealAll;
@@ -901,28 +886,11 @@
           const penSel = self._inputOpen() && ph === P.PENALTY_SELECT && pi === cur && !card.revealed;
           el.classList.toggle('is-penalty-selectable', penSel);
           el.classList.toggle('is-penalty-selected', ph === P.PENALTY_SELECT && pi === cur && g.turn.penaltyCard === ci);
-          if (!card.revealed) down++;
-          a.livePips[ci].classList.toggle('is-lost', card.revealed);
         });
-        a.livesText.textContent = '残り ' + down;
-        a.lives.setAttribute('aria-label', '残りの裏向きカード ' + down + '枚');
 
         // ガード（盾アイコン・青いバリア。エンジンの guardActive に基づいて表示）
         a.guard.hidden = !p.guardActive;
         a.root.classList.toggle('has-guard', p.guardActive && !over);
-
-        // 獲得ペア
-        if (a.pairCount !== p.capturedPairs.length) {
-          a.pairCount = p.capturedPairs.length;
-          a.pairChips.innerHTML = '';
-          p.capturedPairs.forEach(function (pair) {
-            a.pairChips.appendChild(h('span', { class: 'pair-chip' }, pair.map(function (c) {
-              const s = S4.getSuit(c.suit);
-              return h('span', { class: 'chip-card color-' + s.color, text: s.symbol + c.value });
-            })));
-          });
-          if (!p.capturedPairs.length) a.pairChips.appendChild(h('span', { class: 'chip-none', text: 'なし' }));
-        }
 
         self._renderDock(a, p, isCur);
         if (!self.multi) self._renderPanel(a.panel, a.root, p, isCur);
@@ -951,10 +919,8 @@
         el.classList.toggle('is-legal', memPhase && !!legal[i]);
         el.classList.toggle('is-dim', memPhase && !legal[i] && !!slot.card && !slot.faceUp);
         el.setAttribute('aria-disabled', selectable ? 'false' : 'true');
-        if (!slot.card) {
-          if (!el.classList.contains('is-empty') && !el.classList.contains('is-capturing')) el.classList.add('is-empty');
-          return;
-        }
+        // ペアになった場札は表向きのまま同じ位置に残す（Ver.2.0.2）
+        el.classList.toggle('is-matched', !!slot.matched);
         if (slot.faceUp) {
           S4.CardView.setFront(card, slot.card.suit, slot.card.value);
           card.classList.add('is-up');
@@ -1362,7 +1328,7 @@
     _illegalFlipHint(i) {
       const g = this.game;
       const slot = g.center[i];
-      if (!slot || !slot.card || slot.faceUp) return;
+      if (!slot || !slot.card || slot.matched || slot.faceUp) return;
       let text = null;
       if (g.phase === P.MEMORY_SECOND) {
         const first = g.center[g.turn.firstSlot];
@@ -1552,26 +1518,14 @@
         const b = S4.BattleFX.centerOf(this.fx, els[1]);
         S4.BattleFX.link(this.fx, a, b, { ms: T.PAIR_SHOW_MS + 200, scheduler: this.sch });
         this._say(cur, 'pair');
-        await this._banner({ title: 'PAIR GET！', sub: '2枚獲得！', kind: 'pair', ms: T.PAIR_SHOW_MS });
-        // 獲得ペアがプレイヤーエリアへ移動する演出（コピーを使う）
-        els.forEach(function (el) { S4.BattleFX.fly(this.fx, el._card, this.areas[cur].pairs, { ms: 520, scheduler: this.sch }); }, this);
+        await this._banner({ title: 'PAIR GET！', sub: 'ペア成立！', kind: 'pair', ms: T.PAIR_SHOW_MS });
+        // ペアの2枚は取り除かず、表向きのまま場札に残る（Ver.2.0.2）
         g.resolveMemory();
-        els.forEach(function (el) {
-          el.classList.remove('is-pair');
-          el.classList.add('is-capturing');
-        });
+        els.forEach(function (el) { el.classList.remove('is-pair'); });
         this.render();
-        FX.pulse(this.areas[cur].pairs, 'pair-in', 900);
         S4.Audio.play('guardGet');
         FX.pulse(this.areas[cur].guard, 'guard-in', 900);
         FX.pulse(this.areas[cur].root, 'barrier-in', 900);
-        const sch = this.sch;
-        sch.set(function () {
-          els.forEach(function (el) {
-            el.classList.remove('is-capturing');
-            el.classList.add('is-empty');
-          });
-        }, 500);
         await this._banner({
           title: 'GUARD GET！',
           sub: '最初の攻撃はミスしてもノーダメージ！',
@@ -2118,7 +2072,7 @@
           self.skipping = false;
           S4.Audio.setSuppressed(false);
           self.fx.innerHTML = '';
-          self.centerEls.forEach(function (el) { el.classList.remove('is-pair', 'is-capturing', 'cpu-pick'); });
+          self.centerEls.forEach(function (el) { el.classList.remove('is-pair', 'cpu-pick'); });
           self.revealAll = true;
           self.render();
           S4.Audio.play(S4.Audio.endSound(g.result, { solo: self.solo }));

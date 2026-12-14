@@ -367,7 +367,7 @@ async function flipMemory(page, cfg, wantPair, probe, label) {
     let fallback = null;
     for (let i = 0; i < c.length; i++)
       for (let j = i + 1; j < c.length; j++) {
-        if (!c[i].card || !c[j].card || g.slotGroup(c[i]) === g.slotGroup(c[j])) continue;
+        if (!c[i].card || !c[j].card || c[i].matched || c[j].matched || g.slotGroup(c[i]) === g.slotGroup(c[j])) continue;
         if (!fallback) fallback = [i, j];
         if ((c[i].card.value === c[j].card.value) === pair) return [i, j];
       }
@@ -395,6 +395,11 @@ async function flipMemory(page, cfg, wantPair, probe, label) {
   await tapSafe(page, `.slot[data-slot="${slots[0]}"]`);
   if (probe) {
     check((await phase(page)) === 'memory_second', label + 'after 1st flip -> memory_second');
+    // Ver.2.0.2：3～4人の場札の表面は「小さいマーク＋大きい数字」だけのシンプルな表示
+    check(await G(page, (i) => {
+      const f = document.querySelector(`.slot[data-slot="${i}"] .card-front`);
+      return f.classList.contains('front-simple') && !!f.querySelector('.s-mark') && !!f.querySelector('.s-num') && !f.querySelector('.q-idx');
+    }, slots[0]), label + 'field card front is simple (mark + big number)');
     await page.locator(`.slot[data-slot="${slots[0]}"]`).click({ force: true });
     check((await phase(page)) === 'memory_second', label + 'same card twice ignored');
     // 同じグループ（3人：同じマークの列／タッグ戦：同じチームの列）は選べない。状態は変わらず、短い案内が出る
@@ -410,7 +415,7 @@ async function flipMemory(page, cfg, wantPair, probe, label) {
       check(await G(page, (i) => document.querySelector(`.slot[data-slot="${i}"]`).classList.contains('is-dim'), same), label + 'same-group slot dimmed');
       await page.locator(`.slot[data-slot="${same}"]`).click({ force: true });
       check((await phase(page)) === 'memory_second', label + 'same-group slot ignored');
-      check(await G(page, () => S4.App.game.center.filter((x) => x.faceUp).length === 1), label + 'same group: nothing flipped');
+      check(await G(page, () => S4.App.game.center.filter((x) => x.faceUp && !x.matched).length === 1), label + 'same group: nothing flipped');
       check((await page.locator('.field-hint').count()) === 1, label + 'hint shown for same group');
       check((await page.locator('.field-hint').first().textContent()) === SAME_HINT[cfg.bt], label + 'hint text ' + SAME_HINT[cfg.bt]);
     }

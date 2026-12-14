@@ -1030,7 +1030,7 @@ button {
 .illus-frow-cards { display: flex; gap: 3px; }
 .illus-frow.is-legal { border-color: var(--gold); box-shadow: 0 0 10px rgba(242, 201, 76, 0.45); }
 .illus-frow.is-dim .illus-frow-cards > .card:not(.glow-gold), .illus-frow.is-dim .illus-frow-label { opacity: 0.35; }
-.illus-slot-empty { flex: 0 0 auto; width: var(--cw); height: var(--ch); border-radius: calc(var(--cw) * 0.12); border: 1.5px dashed rgba(200, 208, 228, 0.35); box-sizing: border-box; }
+.illus-matched .card-front { box-shadow: 0 0 0 2px rgba(242, 201, 76, 0.85); }
 .illus-teams { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .illus-team { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 6px 6px; border-radius: 10px; }
 .illus-team-name { font-family: var(--font-display); font-weight: 900; font-size: 12px; letter-spacing: 0.08em; }

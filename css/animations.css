@@ -136,7 +136,6 @@
   40% { transform: scale(1.25); filter: brightness(1.5); }
   100% { transform: scale(1); }
 }
-.pa-pairs.pair-in .chips { animation: pair-in 0.7s ease-out; transform-origin: left center; }
 @keyframes guard-in {
   0% { transform: scale(0); opacity: 0; }
   60% { transform: scale(1.35); opacity: 1; }
