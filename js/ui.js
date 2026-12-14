@@ -56,6 +56,8 @@
   function localSize(el) {
     const app = $('app');
     const deg = Number(el.dataset.rot || 0);
+    // 0°／180°：要素そのものの大きさ（チュートリアルの説明パネルの分だけ狭くなる場合がある）。非表示中は画面の大きさ
+    if (deg % 180 === 0 && el.clientWidth && el.clientHeight) return { w: el.clientWidth, h: el.clientHeight };
     return deg % 180 === 0 ? { w: app.clientWidth, h: app.clientHeight } : { w: app.clientHeight, h: app.clientWidth };
   }
   root.addEventListener('resize', function () {
@@ -390,7 +392,11 @@
    * あそびかた：最初に項目の一覧（S4.HOWTO_CATEGORIES）を表示し、選んだ項目のページだけを順に読む。
    * ページの中身は S4.HOWTO_SLIDES（項目は slides の番号を並べたもの）。
    */
-  function renderHowto(onClose) {
+  /**
+   * あそびかた。opts（Ver.2.1.0）：{ onTutorial（チュートリアルを始める）, tutorialDone（クリア済みか）, openCat（最初に開く項目ID） }
+   */
+  function renderHowto(onClose, opts) {
+    opts = opts || {};
     const slides = S4.HOWTO_SLIDES;
     const cats = S4.HOWTO_CATEGORIES;
     const stage = $('howto-stage');
@@ -405,6 +411,28 @@
       $('howto-close').textContent = '‹ 閉じる';
       $('howto-view').hidden = true;
       $('howto-menu').hidden = false;
+      // チュートリアル（実際に遊んで覚える）：6つの項目の上に置く（28ページの1つとしては扱わない）
+      const tut = $('howto-tutorial');
+      if (tut) {
+        tut.innerHTML = '';
+        tut.hidden = !opts.onTutorial;
+        if (opts.onTutorial) {
+          const done = typeof opts.tutorialDone === 'function' ? opts.tutorialDone() : !!opts.tutorialDone;
+          const b = h('button', { class: 'howto-tut-btn' + (done ? ' is-done' : ''), type: 'button' }, [
+            h('span', { class: 'howto-tut-kicker', text: '実際に遊んで覚えよう！' }),
+            h('span', { class: 'howto-tut-main' }, [
+              h('span', { class: 'howto-tut-icon', text: '🐣', 'aria-hidden': 'true' }),
+              h('span', { class: 'howto-tut-body' }, [
+                h('span', { class: 'howto-tut-title', text: 'チュートリアル' }),
+                h('span', { class: 'howto-tut-desc', text: 'ピコと一緒に、基本ルールを練習！' })
+              ]),
+              h('span', { class: 'howto-tut-state', text: done ? 'クリア済み・もう一度練習する' : 'はじめての人におすすめ！' })
+            ])
+          ]);
+          b.addEventListener('click', tap(function () { opts.onTutorial(); }));
+          tut.appendChild(b);
+        }
+      }
       const list = $('howto-cats');
       list.innerHTML = '';
       cats.forEach(function (c) {
@@ -495,6 +523,10 @@
       draw();
     };
     showMenu();
+    if (opts.openCat) {
+      const c = cats.filter(function (x) { return x.id === opts.openCat; })[0];
+      if (c) openCat(c);
+    }
   }
 
   /* ---------------- 設定 ---------------- */
@@ -671,8 +703,15 @@
 
   /* ---------------- 手札選択 ---------------- */
 
+  /**
+   * 手札選択（作戦タイム）。
+   * o.tutorial（Ver.2.1.0）：{ canPick(n) → bool, onPicked(n), canConfirm() → bool, target() → 数字|'confirm'|null, onWrong(el) }
+   *   チュートリアルでは指定の数字だけを選べ、選んだカードは外せない。ランダム・リセット・戻るは表示しない。
+   * 戻り値：{ refresh() }（強調表示を更新する）
+   */
   function renderHandSelect(o) {
     const inner = $('hand-inner');
+    const tut = o.tutorial || null;
     const rule = o.rule;
     const player = o.player;
     const selected = new Set();
@@ -705,6 +744,15 @@
       c.appendChild(h('span', { class: 'hs-check', text: '✓' }));
       c.addEventListener('click', function () {
         S4.Audio.unlock();
+        if (tut) {
+          // チュートリアル：指定の数字だけ（選んだカードは外せない）
+          if (selected.has(n) || !tut.canPick(n)) { if (tut.onWrong) tut.onWrong(c); return; }
+          selected.add(n);
+          S4.Audio.play('tap');
+          update();
+          tut.onPicked(n);
+          return;
+        }
         if (selected.has(n)) selected.delete(n);
         else if (selected.size < rule.handSize) selected.add(n);
         else return; // 5枚目は選べない
@@ -738,6 +786,7 @@
     let done = false;
     confirm.addEventListener('click', function () {
       if (done || selected.size !== rule.handSize) return;
+      if (tut && !tut.canConfirm()) { if (tut.onWrong) tut.onWrong(confirm); return; }
       done = true;
       S4.Audio.play('tap');
       const values = Array.from(selected).sort(function (a, b) { return a - b; });
@@ -764,6 +813,11 @@
       count.textContent = selected.size + '/' + rule.handSize + '枚';
       count.classList.toggle('is-full', selected.size === rule.handSize);
       confirm.disabled = selected.size !== rule.handSize;
+      if (tut) {
+        const t = tut.target();
+        rule.numbers.forEach(function (n) { cardEls[n].classList.toggle('tut-target', t === n); });
+        confirm.classList.toggle('tut-target', t === 'confirm');
+      }
     }
 
     // タッグ戦の作戦情報：すでに確定した味方の手札（作戦タイム中だけ表示。対戦開始後は見られない）
@@ -792,10 +846,11 @@
       grid,
       h('div', { class: 'hs-bottom' }, [
         h('div', { class: 'hs-preview-box' }, [h('div', { class: 'hs-preview-label' }, ['あなたの手札（小さい順）', count]), preview]),
-        h('div', { class: 'hs-actions' }, [h('div', { class: 'hs-sub-actions' }, [random, reset, quit]), confirm])
+        h('div', { class: 'hs-actions' }, [tut ? null : h('div', { class: 'hs-sub-actions' }, [random, reset, quit]), confirm])
       ])
     ]));
     update();
+    return { refresh: update, selected: function () { return Array.from(selected).sort(function (a, b) { return a - b; }); } };
   }
 
   /* ---------------- リザルト ---------------- */
@@ -1005,10 +1060,10 @@
   }
 
   /** 確認ダイアログ。Promise<boolean> */
-  function confirmDialog(message, rotation, okLabel) {
+  function confirmDialog(message, rotation, okLabel, noLabel) {
     return new Promise(function (resolve) {
       const yes = h('button', { class: 'btn btn-danger', type: 'button', text: okLabel || 'はい' });
-      const no = h('button', { class: 'btn btn-ghost', type: 'button', text: 'いいえ' });
+      const no = h('button', { class: 'btn btn-ghost', type: 'button', text: noLabel || 'いいえ' });
       yes.addEventListener('click', tap(function () { closeModal(); resolve(true); }));
       no.addEventListener('click', tap(function () { closeModal(); resolve(false); }));
       openModal([
@@ -1026,7 +1081,9 @@
    * @param {function():object|object} prefs 最新の設定（関数なら呼んで取得）
    */
   function openMenu(rotation, prefs, handlers) {
-    const back = h('button', { class: 'btn btn-gold menu-item', type: 'button', text: 'ゲームに戻る' });
+    // labels（Ver.2.1.0 チュートリアル）：{ back, restart, title, restartOk, titleOk, titleNo }
+    const L = handlers.labels || {};
+    const back = h('button', { class: 'btn btn-gold menu-item', type: 'button', text: L.back || 'ゲームに戻る' });
     back.addEventListener('click', tap(function () {
       closeModal();
       if (handlers.onClose) handlers.onClose();
@@ -1048,9 +1105,9 @@
         handlers.onMission();
       }));
     }
-    const restart = h('button', { class: 'btn btn-ghost menu-item menu-restart', type: 'button', text: '最初からやり直す' });
+    const restart = h('button', { class: 'btn btn-ghost menu-item menu-restart', type: 'button', text: L.restart || '最初からやり直す' });
     restart.addEventListener('click', tap(function () {
-      confirmDialog(ct.restart || '対戦を最初からやり直しますか？\n（手札選択からやり直します）', rotation, 'やり直す').then(function (ok) {
+      confirmDialog(ct.restart || '対戦を最初からやり直しますか？\n（手札選択からやり直します）', rotation, L.restartOk || 'やり直す').then(function (ok) {
         if (ok) handlers.onRestart();
         else openMenu(rotation, prefs, handlers);
       });
@@ -1065,9 +1122,9 @@
         });
       }));
     }
-    const title = h('button', { class: 'btn btn-ghost menu-item menu-title', type: 'button', text: 'タイトルに戻る' });
+    const title = h('button', { class: 'btn btn-ghost menu-item menu-title', type: 'button', text: L.title || 'タイトルに戻る' });
     title.addEventListener('click', tap(function () {
-      confirmDialog(ct.title || '対戦を中断してタイトルに戻りますか？', rotation, '戻る').then(function (ok) {
+      confirmDialog(ct.title || '対戦を中断してタイトルに戻りますか？', rotation, L.titleOk || '戻る', L.titleNo).then(function (ok) {
         if (ok) handlers.onTitle();
         else openMenu(rotation, prefs, handlers);
       });

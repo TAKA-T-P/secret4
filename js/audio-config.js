@@ -43,6 +43,9 @@
       hand: 'setup',
       battle: 'battle',
       result: 'result',
+      // チュートリアル（Ver.2.1.0）：導入は setup、クリア画面は result（手札選択・対戦は通常と同じ）
+      tutorial: 'setup',
+      'tutorial-clear': 'result',
       // 名探偵への道（ストーリー画面の曲は story-data.js の S4.STORY_BGM で指定）
       mission: 'title',
       'mission-detail': 'title',

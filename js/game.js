@@ -72,6 +72,8 @@
       this.turnOrder = S4.getTurnOrder(o.playerCount);
       this.teamLastActor = {}; // タッグ戦：チームID → そのチームで最後に行動したプレイヤー
       this.setupShares = {}; // 作戦タイムで共有された味方の手札（対戦開始時に確定）
+      // チュートリアル専用（Ver.2.1.0）：固定の場札 { プレイヤーID: [列の左から順の数字] }。通常対戦では null（シャッフル）
+      this.fixedField = o.fixedField || null;
 
       this.settings = {
         playerCount: o.playerCount,
@@ -247,7 +249,14 @@
     startBattle() {
       if (this.phase !== PHASE.HAND_SELECTION) return fail('phase');
       if (!this.allHandsSet()) return fail('hands');
-      this.center = S4.Cards.buildField(this.rule, this.players, this.rng);
+      if (this.fixedField) {
+        // 固定の場札は手札と合わせて検証してから使う（不一致なら開始しない。開始後に正解データを書き換えることはしない）
+        const fixed = S4.Cards.buildFixedField(this.rule, this.players, this.fixedField);
+        if (!fixed) return fail('fixed_field');
+        this.center = fixed;
+      } else {
+        this.center = S4.Cards.buildField(this.rule, this.players, this.rng);
+      }
       this._fixSetupShares();
       this.currentPlayerIndex = this.firstPlayerIndex;
       this.turnCount = 1;

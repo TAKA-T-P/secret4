@@ -86,6 +86,9 @@
       this.solo = !!opts.solo; // 人間が1人
       this.speed = opts.speed || 1; // CPUの待ち時間の倍率
       this.missionInfo = opts.mission || null; // 名探偵への道：{ label:'STAGE 08' }（ミッション確認ボタンを表示）
+      // チュートリアル（Ver.2.1.0）：S4.TutorialController。指定操作だけを受け付け、説明の表示中は進行を止める
+      this.tutorial = opts.tutorial || null;
+      this.cpuLabels = opts.cpuLabels || null; // CPUのレベル表示の代わりの文字（チュートリアルのピコ：「練習相手」）
       this.cpuToken = 0;
       this.paused = false;
       this._resumeWaiters = [];
@@ -127,6 +130,7 @@
       this.root.classList.toggle('solo', this.solo);
       this.root.classList.toggle('tag', this.tag);
       this.root.classList.toggle('field-in-areas', this.fieldInAreas);
+      this.root.classList.toggle('is-tutorial', !!this.tutorial);
       this.root.dataset.players = g.players.length;
       this.root.dataset.battleType = g.rule.battleType;
       this.centerEls = [];
@@ -177,7 +181,7 @@
       this.blocker.hidden = true;
       if (this.skipping && S4.Audio.setSuppressed) S4.Audio.setSuppressed(false);
       this.skipping = false;
-      this.root.classList.remove('multi', 'solo', 'tag', 'field-in-areas', 'lay-wide', 'lay-tall', 'is-spectating', 'is-climax', 'is-over');
+      this.root.classList.remove('multi', 'solo', 'tag', 'field-in-areas', 'lay-wide', 'lay-tall', 'is-spectating', 'is-climax', 'is-over', 'is-tutorial');
       delete this.root.dataset.arr;
       delete this.root.dataset.battleType;
     }
@@ -214,7 +218,7 @@
           h('span', { class: 'pa-suit', text: p.symbol }),
           ch ? S4.charAvatar(ch, 'pa-avatar') : null,
           h('span', { class: 'pa-name-text', text: p.name }),
-          cpu ? h('span', { class: 'pa-lv', text: S4.cpuLevelLabel(p.level), title: (ch ? ch.title : S4.CPU.levelName(p.level)) }) : null
+          cpu ? h('span', { class: 'pa-lv' + (this._cpuLabel(p) !== S4.cpuLevelLabel(p.level) ? ' is-label' : ''), text: this._cpuLabel(p), title: (ch ? ch.title : S4.CPU.levelName(p.level)) }) : null
         ]),
         area.teamChip,
         area.guard,
@@ -953,6 +957,7 @@
           }, T.FLIP_MS + 50);
         }
       });
+      if (this.tutorial) this._tutDecorate();
     }
 
     /** タッグ戦（人間1人）：チームの生存人数・行動中のチーム */
@@ -1299,6 +1304,11 @@
         return;
       }
       if (!this._inputOpen() || t.disabled) return;
+      // チュートリアル：指定された操作だけを受け付ける（1段階目）。合法性は通常どおりエンジンが判定する（2段階目）
+      if (this.tutorial && !this.tutorial.allow(this._tutOp(action, t), this.game)) {
+        this._tutWrong(t);
+        return;
+      }
       // 操作ボタンは、置かれているエリア（または操作ボックス）の持ち主による操作として扱う
       const ownerEl = t.closest('.co-box[data-owner], .pa[data-player]');
       const actor = action === 'center' || action === 'hand' || !ownerEl
@@ -1326,15 +1336,19 @@
     onCenter(i) {
       const r = this.game.flipCenter(i);
       if (!r.ok) {
+        if (this.tutorial) return this.tutorial.reject(r.reason);
         this._illegalFlipHint(i);
         return;
       }
+      this._tutDone();
       S4.Audio.play('flip');
       FX.pulse(this.centerEls[i], 'tap-glow', 500);
       if (r.step === 2) {
         this.lock();
         this.render();
         this._afterSecondFlip(r);
+      } else if (this.tutorial) {
+        this._awaitInput();
       } else {
         this.render();
       }
@@ -1378,12 +1392,12 @@
       if (g.phase === P.ATTACK_TARGET || g.phase === P.ATTACK_NUMBER) {
         if (g.selectTarget(pi, ci).ok) {
           S4.Audio.play('cardSelect');
-          this.render();
+          this._tutNext();
         }
       } else if (g.phase === P.PENALTY_SELECT && pi === g.currentPlayerIndex) {
         if (g.selectPenaltyCard(ci).ok) {
           S4.Audio.play('tap');
-          this.render();
+          this._tutNext();
         }
       }
     }
@@ -1391,7 +1405,7 @@
     onNumber(n, actor) {
       if (this.game.selectNumber(n, actor).ok) {
         S4.Audio.play('tap');
-        this.render();
+        this._tutNext();
       }
     }
 
@@ -1405,13 +1419,14 @@
     onContinue(actor) {
       if (this.game.continueAttack(actor).ok) {
         S4.Audio.play('tap');
-        this.render();
+        this._tutNext();
       }
     }
 
     onEndTurn(actor) {
       if (this.game.endTurn(actor).ok) {
         S4.Audio.play('tap');
+        this._tutDone();
         this._toNextTurn();
       }
     }
@@ -1419,6 +1434,7 @@
     onAttack(actor) {
       const r = this.game.confirmAttack(actor);
       if (!r.ok) return;
+      this._tutDone();
       this.lock();
       this.render();
       this._attackSequence(r);
@@ -1427,9 +1443,85 @@
     onPenaltyConfirm(actor) {
       const r = this.game.confirmPenalty(actor);
       if (!r.ok) return;
+      this._tutDone();
       this.lock();
       this.render();
       this._penaltySequence(r);
+    }
+
+    /* =================== チュートリアル（Ver.2.1.0） =================== */
+
+    /** CPUのレベル表示（チュートリアルのピコは「練習相手」） */
+    _cpuLabel(p) {
+      return this.cpuLabels && this.cpuLabels[p.id] ? this.cpuLabels[p.id] : S4.cpuLevelLabel(p.level);
+    }
+
+    /** タップされた要素をチュートリアルの操作の形にする */
+    _tutOp(action, t) {
+      switch (action) {
+        case 'center': return { kind: 'flip', slot: Number(t.dataset.slot) };
+        case 'hand': return this.game.phase === P.PENALTY_SELECT
+          ? { kind: 'penaltyCard', player: Number(t.dataset.player), card: Number(t.dataset.card) }
+          : { kind: 'target', player: Number(t.dataset.player), card: Number(t.dataset.card) };
+        case 'num': return { kind: 'number', n: Number(t.dataset.n) };
+        case 'attack': return { kind: 'attack' };
+        case 'cancel': return { kind: 'cancel' };
+        case 'continue': return { kind: 'continue' };
+        case 'endturn': return { kind: 'endturn' };
+        case 'penalty': return { kind: 'penaltyConfirm' };
+      }
+      return null;
+    }
+
+    /** 指定外の操作：ゲームの状態は変えず、短い案内だけを表示する（減点・ペナルティはない） */
+    _tutWrong(el) {
+      const s = this.tutorial.activeAction();
+      const W = S4.TUTORIAL_WRONG || {};
+      let text = W.wait;
+      if (s) text = s.wrong || W[s.op.kind] || W.other;
+      this._hint(text, el);
+    }
+
+    /** 指定操作がエンジンに受理された（次のステップへ） */
+    _tutDone() {
+      if (this.tutorial) this.tutorial.done();
+    }
+
+    /** 同じフェーズの中の操作（相手の手札・数字・連続攻撃・公開するカード）の後：チュートリアルでは説明を確認してから次へ */
+    _tutNext() {
+      if (!this.tutorial) return this.render();
+      this._tutDone();
+      this.lock();
+      this._awaitInput();
+    }
+
+    /** チュートリアルの説明（「つぎへ」）を待つ。続けられないとき（中止・停止）は false */
+    async _tutGate(kind) {
+      if (!this.tutorial) return true;
+      const ok = await this.tutorial.checkpoint(this.game.phase, kind, { game: this.game });
+      return ok && !this.destroyed;
+    }
+
+    /** 指定操作の対象（カード・数字・ボタン）を強調する。位置は毎回DOM上の実際の要素から決める */
+    _tutDecorate() {
+      this.root.querySelectorAll('.tut-target').forEach(function (el) { el.classList.remove('tut-target'); });
+      this.root.classList.remove('tut-pick-number');
+      if (!this.tutorial || this.destroyed) return;
+      const s = this.tutorial.activeAction();
+      if (!s || !this._inputOpen()) return;
+      const g = this.game;
+      const op = s.op;
+      const box = this.board.querySelector('.co-box:not([hidden])');
+      let el = null;
+      if (op.kind === 'flip') el = this.centerEls[S4.Tutorial.slotIndexOf(g, op.owner, op.col)];
+      else if (op.kind === 'target') el = this.areas[op.player].cards[op.card];
+      else if (op.kind === 'penaltyCard') el = this.areas[g.currentPlayerIndex].cards[op.card];
+      else if (box && op.kind === 'number') { el = box.querySelector('.num-btn[data-n="' + op.n + '"]'); this.root.classList.add('tut-pick-number'); }
+      else if (box && op.kind === 'attack') el = box.querySelector('.btn-attack');
+      else if (box && op.kind === 'continue') el = box.querySelector('[data-action="continue"]');
+      else if (box && op.kind === 'endturn') el = box.querySelector('[data-action="endturn"]');
+      else if (box && op.kind === 'penaltyConfirm') el = box.querySelector('[data-action="penalty"]');
+      if (el) el.classList.add('tut-target');
     }
 
     /* =================== 進行シーケンス =================== */
@@ -1476,13 +1568,13 @@
       const me = g.players.find(function (p) { return p.type === 'human'; });
       const cpus = g.players.filter(function (p) { return p.type === 'cpu'; });
       const simple = S4.FxPrefs.isSimple();
-      const vsList = h('div', { class: 'vi-cpus n' + cpus.length }, cpus.map(function (p) {
+      const vsList = h('div', { class: 'vi-cpus n' + cpus.length }, cpus.map((p) => {
         const ch = S4.cpuCharacter(p.level);
         return h('div', { class: 'vi-cpu color-' + p.color }, [
           S4.charAvatar(ch, 'vi-avatar'),
           h('div', { class: 'vi-cpu-text' }, [
             h('b', { text: p.symbol + ' ' + p.name }),
-            h('small', { text: S4.cpuLevelLabel(p.level) + ' ' + ch.title })
+            h('small', { text: this._cpuLabel(p) + ' ' + ch.title })
           ])
         ]);
       }));
@@ -1706,6 +1798,8 @@
 
     async _toNextTurn() {
       this.lock();
+      // チュートリアル：ターンが切り替わる前の説明（ガード・ペナルティの振り返りなど）
+      if (this.tutorial && !await this._tutGate('turnEnd')) return;
       if (!this.game.nextTurn().ok) return;
       if (this._allHumansOut()) {
         // 人間が全員脱落（決着はまだ）：観戦・スキップ・もう一度対戦 を選ぶ
@@ -1803,7 +1897,7 @@
         if (second) { talker = g.players[second.id]; talkEvent = 'lose'; }
       }
       let speech = null;
-      if (talker && S4.FxPrefs.speech && !this.skipped) {
+      if (talker && S4.FxPrefs.speech && !this.skipped && !this.tutorial) {
         const ch = S4.cpuCharacter(talker.level);
         const line = S4.Dialogue.pick(ch.id, talkEvent, talker.id, true);
         if (line) speech = h('div', { class: 'win-speech', dataset: { event: talkEvent, player: talker.id } }, [S4.charAvatar(ch, 'ws-avatar'), h('span', { class: 'ws-text', text: '「' + line + '」' })]);
@@ -1853,6 +1947,20 @@
       }
       let delay = T.WIN_BUTTON_DELAY_MS + (perfect ? T.PERFECT_EXTRA_MS : 0);
       if (S4.FxPrefs.isSimple()) delay = Math.round(delay * 0.7);
+      const self = this;
+      if (this.tutorial) {
+        // チュートリアル：ピコの最後の説明を読んでから、クリア画面へ進むボタンを表示する
+        btn.textContent = 'クリア画面へ ▶';
+        btn.classList.add('tut-clear-btn');
+        this.sch.set(function () {
+          self._tutGate('over').then(function (ok) {
+            if (!ok || self.destroyed) return;
+            btn.style.visibility = 'visible';
+            btn.classList.add('pop-in', 'tut-target');
+          });
+        }, delay);
+        return;
+      }
       this.sch.set(function () {
         btn.style.visibility = 'visible';
         btn.classList.add('pop-in');
@@ -1866,7 +1974,8 @@
      * 公開されたイベントの種類だけで選び、CPUの内部情報は使わない。演出専用の乱数を使う。
      */
     _say(pid, event) {
-      if (this.destroyed || this.skipping || !S4.FxPrefs.speech) return null;
+      // チュートリアルではランダムなセリフは使わず、専用の説明文を優先する
+      if (this.destroyed || this.skipping || this.tutorial || !S4.FxPrefs.speech) return null;
       const p = this.game.players[pid];
       const a = this.areas[pid];
       if (!p || p.type !== 'cpu' || !a || !a.char) return null;
@@ -1911,6 +2020,17 @@
 
     /** 判断待ちの状態にする。人間なら操作を受け付け、CPUなら次の操作を予約する */
     _awaitInput() {
+      if (this.tutorial) return this._tutAwaitInput();
+      this.unlock();
+      this.render();
+      this._cpuKick();
+    }
+
+    /** チュートリアル：説明を読み終えてから、指定操作の受付（またはピコの固定操作）に進む */
+    async _tutAwaitInput() {
+      this.lock();
+      this.render();
+      if (!await this._tutGate('input')) return;
       this.unlock();
       this.render();
       this._cpuKick();
@@ -1955,6 +2075,7 @@
 
     _cpuFail(plan, r) {
       if (root.console) console.error('CPU action rejected', plan, r);
+      if (this.tutorial) this.tutorial.reject(r && r.reason);
     }
 
     /** CPUの操作を1つ、演出つきで実行する（判断は driver.plan() と同じもの） */
@@ -1978,12 +2099,14 @@
         if (!ok) return;
         const r = g.flipCenter(plan.slot, actor);
         if (!r.ok) return this._cpuFail(plan, r);
+        this._tutDone();
         S4.Audio.play('flip');
         if (r.step === 2) {
           this.lock();
           this.render();
           return this._afterSecondFlip(r);
         }
+        if (this.tutorial) return this._awaitInput();
         this.render();
         return this._cpuKick();
       }
@@ -2017,6 +2140,7 @@
         if (!await this._cpuWait(0, tok)) return;
         const r = g.confirmAttack(actor);
         if (!r.ok) return this._cpuFail(plan, r);
+        this._tutDone();
         this.render();
         return this._attackSequence(r);
       }
@@ -2035,10 +2159,12 @@
         if (plan.cont) {
           const r = g.continueAttack(actor);
           if (!r.ok) return this._cpuFail(plan, r);
+          this._tutDone();
           return this._awaitInput();
         }
         const r = g.endTurn(actor);
         if (!r.ok) return this._cpuFail(plan, r);
+        this._tutDone();
         return this._toNextTurn();
       }
 

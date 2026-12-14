@@ -81,7 +81,47 @@
     return slots;
   }
 
+  /**
+   * 固定の場札（Ver.2.1.0：チュートリアル専用）。fixed = { プレイヤーID: [列の左から順の数字] }。
+   * 各プレイヤーの「使用数字 − 手札4枚」とちょうど一致する（重複・欠落・範囲外がない）場合だけ場札を作り、
+   * 一致しなければ null を返す（通常対戦は buildField でシャッフルする）。スロットの形は buildField と同じ。
+   */
+  function buildFixedField(rule, players, fixed) {
+    if (!fixed) return null;
+    const slots = [];
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
+      const values = fixed[p.id];
+      if (!Array.isArray(values) || !p.hand || p.hand.length !== rule.handSize) return null;
+      const inHand = {};
+      p.hand.forEach(function (h) { inHand[h.value] = true; });
+      const expect = rule.numbers.filter(function (n) { return !inHand[n]; });
+      if (values.length !== expect.length) return null;
+      const seen = {};
+      for (let k = 0; k < values.length; k++) {
+        const v = values[k];
+        if (!Number.isInteger(v) || v < 1 || v > rule.maxNumber || inHand[v] || seen[v]) return null;
+        seen[v] = true;
+      }
+      values.forEach(function (v, col) {
+        slots.push({
+          index: slots.length,
+          slotId: 'p' + (p.id + 1) + '-slot' + (col + 1),
+          ownerId: p.id,
+          suit: p.suit,
+          teamId: p.teamId || null,
+          column: col,
+          card: createCard(p.suit, v),
+          faceUp: false,
+          matched: false
+        });
+      });
+    }
+    return slots;
+  }
+
   S4.Cards = {
+    buildFixedField: buildFixedField,
     createCard: createCard,
     shuffle: shuffle,
     createFullDeck: createFullDeck,

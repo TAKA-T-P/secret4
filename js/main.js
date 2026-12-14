@@ -5,6 +5,8 @@
  *   CPUの手札は手札選択の前に自動で決定する。人間が1人だけなら交代画面は表示しない。
  *   名探偵への道（ミッションモード）：S4.MissionMode（mission-ui.js）が画面を進め、
  *   対戦は startMission() で既存のCPU対戦と同じ仕組みで行う（通常対戦の設定は変更しない）。
+ *   チュートリアル（Ver.2.1.0）：導入 → 作戦タイム（指定操作）→ 対戦（固定シナリオ）→ クリア画面。
+ *   進行は S4.TutorialController、ピコの操作は S4.TutorialDriver。通常対戦の設定・ミッションの記録は変更しない。
  * ========================================================= */
 (function (root) {
   'use strict';
@@ -13,7 +15,9 @@
 
   const App = {
     prefs: null, // 保存される設定
-    mode: 'versus', // 'versus'（みんなで対戦）／'cpu'（CPU対戦）／'mission'（名探偵への道）
+    mode: 'versus', // 'versus'（みんなで対戦）／'cpu'（CPU対戦）／'mission'（名探偵への道）／'tutorial'（チュートリアル）
+    tutorial: null, // チュートリアルの進行（S4.TutorialController）
+    tutorialFrom: 'title', // チュートリアルを始めた画面（'title'／'howto'）。終了したらそこへ戻る
     modeSettings: null, // { versus: {...}, cpu: {...} } モードごとに独立
     settings: null, // 今回のモードの対戦設定（modeSettings のどちらか）
     game: null,
@@ -54,6 +58,20 @@
       UI.initBgmButton(function () { self.setPref({ bgmEnabled: !self.prefs.bgmEnabled }); });
       this.preventZoom();
       this.show('title');
+      this.offerTutorial();
+    },
+
+    /** 初回起動時（Ver.2.1.0 への更新後も一度だけ）：チュートリアルの案内。強制はしない */
+    offerTutorial: function () {
+      const self = this;
+      if (!S4.TutorialStorage || !S4.TutorialUI || S4.TutorialStorage.load().introSeen) return;
+      S4.TutorialUI.offer({
+        onPlay: function () {
+          S4.TutorialStorage.markIntroSeen();
+          self.startTutorial('title');
+        },
+        onLater: function () { S4.TutorialStorage.markIntroSeen(); }
+      });
     },
 
     /** 保存された設定を効果音・BGM・演出に反映する */
@@ -69,6 +87,8 @@
 
     /** 画面を切り替え、その画面のBGMにする（同じBGMの画面どうしでは曲を再生し直さない） */
     show: function (name) {
+      // チュートリアルの説明パネルは、チュートリアルの手札選択・対戦の画面にだけ表示する
+      if (S4.TutorialUI) S4.TutorialUI.panel.show(this.mode === 'tutorial' && !!this.tutorial && (name === 'hand' || name === 'battle'));
       UI.showScreen(name);
       const id = (S4.AUDIO_CONFIG.screenBgm || {})[name];
       if (id) S4.BGM.play(id);
@@ -93,14 +113,24 @@
         return S4.MissionMode.enter(this);
       }
       if (id === 'versus' || id === 'cpu') return this.goSetup(id);
-      if (id === 'howto') {
-        UI.renderHowto(function () { self.goTitle(); });
-        return this.show('howto');
-      }
+      if (id === 'howto') return this.goHowto();
       if (id === 'settings') return this.goSettings();
     },
 
+    /** あそびかた（項目選択の上にチュートリアルへのボタン）。openCat：最初に開く項目 */
+    goHowto: function (openCat) {
+      const self = this;
+      this.stopTutorial();
+      UI.renderHowto(function () { self.goTitle(); }, {
+        onTutorial: function () { self.startTutorial('howto'); },
+        tutorialDone: function () { return S4.TutorialStorage.load().completed; },
+        openCat: openCat || null
+      });
+      this.show('howto');
+    },
+
     goTitle: function () {
+      this.stopTutorial();
       this.endBattle();
       this.game = null;
       if (S4.StoryUI) S4.StoryUI.stop();
@@ -151,6 +181,7 @@
 
     goSetup: function (mode) {
       const self = this;
+      this.stopTutorial();
       if (mode) this.mode = mode;
       this.settings = this.modeSettings[this.mode];
       this.endBattle();
@@ -189,6 +220,7 @@
     startMatch: function () {
       // ミッションモードでは同じステージの新しい挑戦
       if (this.mode === 'mission') return S4.MissionMode.retry();
+      if (this.mode === 'tutorial') return this.startTutorial();
       this.endBattle();
       const s = this.settings;
       for (let i = 0; i < 4; i++) s.names[i] = String(s.names[i] || '').trim().slice(0, S4.NAME_MAX_LENGTH);
@@ -343,6 +375,177 @@
       this.show('pass');
     },
 
+    /* ---------- チュートリアル（Ver.2.1.0） ---------- */
+
+    /** 導入画面から始める（やり直しも同じ。ゲーム・手札・場札・ガード・ピコの操作予定・説明はすべて新しく作る） */
+    startTutorial: function (from) {
+      const self = this;
+      this.stopTutorial();
+      this.endBattle();
+      this.game = null;
+      this.driver = null;
+      if (from) this.tutorialFrom = from;
+      this.mode = 'tutorial';
+      S4.TutorialUI.renderIntro({
+        onStart: function () { self.tutorialHand(); },
+        onBack: function () { self.exitTutorial(); }
+      });
+      this.show('tutorial');
+    },
+
+    /** 進行中のチュートリアルを片付ける（古い説明・タイマー・コールバックが次の対戦に影響しないように） */
+    stopTutorial: function () {
+      if (this.tutorial) this.tutorial.dispose();
+      this.tutorial = null;
+      if (S4.TutorialUI) {
+        S4.TutorialUI.panel.clear();
+        S4.TutorialUI.panel.show(false);
+      }
+    },
+
+    /** チュートリアルを終える：始めた画面（タイトル／あそびかた）へ戻る */
+    exitTutorial: function () {
+      const from = this.tutorialFrom;
+      this.stopTutorial();
+      this.endBattle();
+      this.game = null;
+      this.mode = 'versus';
+      if (from === 'howto') return this.goHowto();
+      this.goTitle();
+    },
+
+    /** 説明パネルの「終了」：確認してから終える（対戦中はピコの次の操作を止める） */
+    quitTutorial: function () {
+      const self = this;
+      const battle = this.battle;
+      if (battle) battle.pause();
+      S4.TutorialUI.confirmQuit().then(function (ok) {
+        if (ok) return self.exitTutorial();
+        if (self.battle === battle && battle) battle.resume();
+      });
+    },
+
+    /** シナリオどおりに進められないとき：安全に止めて、やり直しを案内する */
+    tutorialError: function (info) {
+      const self = this;
+      if (this.battle) this.battle.pause();
+      if (root.console) console.error('[tutorial] cannot continue', info);
+      S4.TutorialUI.errorDialog({
+        onAgain: function () { self.startTutorial(); },
+        onTitle: function () { self.exitTutorial(); }
+      });
+    },
+
+    /** STEP 1：作戦タイム（指定の4枚を選ぶ） */
+    tutorialHand: function () {
+      const self = this;
+      this.stopTutorial();
+      const ctrl = new S4.TutorialController({
+        ui: S4.TutorialUI.panel,
+        onError: function (info) { if (self.tutorial === ctrl) self.tutorialError(info); }
+      });
+      this.tutorial = ctrl;
+      S4.TutorialUI.panel.onQuit = function () { self.quitTutorial(); };
+      const game = S4.Tutorial.createGame();
+      this.game = game;
+      this.driver = new S4.TutorialDriver(game, ctrl);
+      this.humanIds = [0];
+      this.solo = true;
+      const p = game.players[0];
+      let view = null;
+      const ctx = function () { return { game: game, hand: view ? view.selected() : [] }; };
+      const step = function () {
+        return ctrl.checkpoint(game.phase, 'input', ctx()).then(function () { if (view && self.tutorial === ctrl) view.refresh(); });
+      };
+      view = UI.renderHandSelect({
+        player: p,
+        index: 0,
+        total: 1,
+        rule: game.rule,
+        rotation: 0,
+        onQuit: null,
+        tutorial: {
+          canPick: function (n) { return ctrl.allow({ kind: 'pickHand', n: n }, game); },
+          onPicked: function () { ctrl.done(); view.refresh(); step(); },
+          canConfirm: function () { return ctrl.allow({ kind: 'confirmHand' }, game); },
+          target: function () {
+            const s = ctrl.activeAction();
+            if (!s) return null;
+            return s.op.kind === 'pickHand' ? s.op.n : (s.op.kind === 'confirmHand' ? 'confirm' : null);
+          },
+          onWrong: function () {}
+        },
+        onConfirm: function (values) {
+          if (self.tutorial !== ctrl || self.game !== game) return;
+          const r = game.setHand(p.id, values);
+          if (!r.ok) return ctrl.reject(r.reason);
+          ctrl.done();
+          self.tutorialBattle();
+        }
+      });
+      this.show('hand');
+      const inner = document.getElementById('hand-inner');
+      if (inner && inner._onRotate) inner._onRotate();
+      step();
+    },
+
+    /** STEP 2～7：固定シナリオの対戦（通常の対戦画面とゲームエンジンを使う） */
+    tutorialBattle: function () {
+      const game = this.game;
+      const r = game.startBattle();
+      if (!r.ok) return this.tutorial.reject(r.reason);
+      this.show('battle');
+      const labels = {};
+      game.players.forEach(function (p) { if (p.type === 'cpu') labels[p.id] = S4.TUTORIAL_CONFIG.partnerLabel; });
+      this.battle = new S4.Battle(this, game, {
+        driver: this.driver,
+        solo: true,
+        speed: S4.CPU_SPEEDS[this.prefs.cpuSpeed].factor,
+        tutorial: this.tutorial,
+        cpuLabels: labels
+      });
+      this.battle.mount();
+      this.battle.start();
+    },
+
+    /** クリア画面（通常のリザルト・対戦記録・ミッションの記録には反映しない） */
+    tutorialClear: function (game) {
+      const self = this;
+      const done = this.tutorial && this.tutorial.isFinished() && game.result && game.result.winnerId === 0;
+      if (done) S4.TutorialStorage.markCompleted();
+      this.stopTutorial();
+      this.endBattle();
+      S4.TutorialUI.renderClear({
+        onCpu: function () { self.goCpuFromTutorial(); },
+        onMission: function () {
+          self.mode = 'mission';
+          S4.MissionMode.enter(self);
+        },
+        onAgain: function () { self.startTutorial(); },
+        onTitle: function () { self.mode = 'versus'; self.goTitle(); },
+        onHowto: function (cat) { self.mode = 'versus'; self.goHowto(cat); }
+      });
+      this.show('tutorial-clear');
+    },
+
+    /**
+     * クリア画面の「CPU対戦に挑戦する」：2人対戦・初心者ルール・CPU Lv.1 を初期表示した対戦設定へ（自動では始めない）。
+     * 保存済みの設定はここでは変更しない（対戦を始めたときに、選んだ内容が通常どおり保存される）。
+     */
+    goCpuFromTutorial: function () {
+      const cur = this.modeSettings.cpu;
+      const levels = cur.levels.slice();
+      levels[1] = '1';
+      this.modeSettings.cpu = Object.assign({}, cur, {
+        playerCount: 2,
+        difficulty: 'beginner',
+        levels: levels,
+        names: cur.names.slice(),
+        types: cur.types.slice()
+      });
+      this.goSetup('cpu');
+    },
+
     /* ---------- 対戦 ---------- */
 
     beginBattle: function () {
@@ -380,6 +583,17 @@
       const ph = this.prefHandlers();
       const mission = this.mode === 'mission';
       const quitMsg = '今回の挑戦を終了しますか？\nすでに獲得した★やストーリーは失われません。';
+      if (this.mode === 'tutorial') {
+        // チュートリアルのMENU：練習に戻る／最初からやり直す／チュートリアルを終了する／サウンド・演出設定
+        return UI.openMenu(rotation, function () { return self.prefs; }, Object.assign(ph, {
+          onSpeed: null,
+          onRestart: function () { self.startTutorial(); },
+          onTitle: function () { self.exitTutorial(); },
+          onClose: resume,
+          labels: { back: '練習に戻る', restart: '最初からやり直す', title: 'チュートリアルを終了する', titleOk: '終了する', titleNo: '練習を続ける' },
+          confirmText: { restart: 'チュートリアルを最初からやり直しますか？', title: 'チュートリアルを終了しますか？\n次に遊ぶときは、最初からになります。' }
+        }));
+      }
       UI.openMenu(rotation, function () { return self.prefs; }, Object.assign(ph, {
         onSpeed: this.driver ? ph.onSpeed : null,
         onSkip: battle && battle.spectating ? function () { battle.skipToResult(); } : null,
@@ -424,6 +638,7 @@
     showResult: function (game, info) {
       const self = this;
       if (this.mode === 'mission') return S4.MissionMode.showResult(game, info);
+      if (this.mode === 'tutorial') return this.tutorialClear(game);
       const solo = this.solo;
       this.endBattle();
       UI.renderResult(game, {

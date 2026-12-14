@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="css/characters.css">
   <link rel="stylesheet" href="css/mission.css">
   <link rel="stylesheet" href="css/story.css">
+  <link rel="stylesheet" href="css/tutorial.css">
   <link rel="stylesheet" href="css/responsive.css">
 </head>
 <body>
@@ -46,7 +47,7 @@
           <p class="logo-catch">記憶 × 推理 × 駆け引き ― 相手の秘密を見破れ！</p>
         </div>
         <nav id="title-menu" class="title-menu" aria-label="メニュー"></nav>
-        <div class="title-foot">ver 2.0.2 ・ 名探偵への道・CPU対戦・2～4人対戦</div>
+        <div class="title-foot">ver 2.1.0 ・ チュートリアル・名探偵への道・CPU対戦・2～4人対戦</div>
       </div>
     </section>
 
@@ -93,6 +94,7 @@
           <span id="howto-page" class="howto-page"></span>
         </header>
         <div id="howto-menu" class="howto-menu">
+          <div id="howto-tutorial" class="howto-tutorial" hidden></div>
           <p class="howto-menu-lead">知りたい項目を選んでください。</p>
           <div id="howto-cats" class="howto-cats"></div>
         </div>
@@ -162,6 +164,14 @@
     <!-- ============ 名探偵への道：ストーリー ============ -->
     <section id="screen-story" class="screen story-screen" aria-label="ストーリー"></section>
 
+    <!-- ============ チュートリアル：導入（Ver.2.1.0） ============ -->
+    <section id="screen-tutorial" class="screen page tutorial-screen" aria-label="チュートリアル">
+      <div id="tutorial-inner" class="tutorial-inner"></div>
+    </section>
+    <!-- ============ チュートリアル：クリア ============ -->
+    <section id="screen-tutorial-clear" class="screen page tutorial-screen" aria-label="チュートリアルクリア">
+      <div id="tutorial-clear-inner" class="tutorial-inner"></div>
+    </section>
     <!-- ============ リザルト ============ -->
     <section id="screen-result" class="screen page" aria-label="リザルト">
       <div id="result-inner" class="screen-inner result-inner"></div>
@@ -183,6 +193,9 @@
   <script src="js/cpu-strategy.js"></script>
   <script src="js/cpu.js"></script>
   <script src="js/cpu-controller.js"></script>
+  <script src="js/tutorial-config.js"></script>
+  <script src="js/tutorial-data.js"></script>
+  <script src="js/tutorial-controller.js"></script>
   <script src="js/cpu-characters.js"></script>
   <script src="js/cpu-dialogue.js"></script>
   <script src="js/special-results.js"></script>
@@ -191,6 +204,7 @@
   <script src="js/story-data.js"></script>
   <script src="js/mission-storage.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/tutorial-storage.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/bgm.js"></script>
   <script src="js/effects.js"></script>
@@ -198,6 +212,7 @@
   <script src="js/card-view.js"></script>
   <script src="js/howto.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/tutorial-ui.js"></script>
   <script src="js/story-ui.js"></script>
   <script src="js/mission-ui.js"></script>
   <script src="js/battle.js"></script>

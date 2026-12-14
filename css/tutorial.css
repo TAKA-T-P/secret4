@@ -1,0 +1,243 @@
+/* =========================================================
+ * SECRET 4 - tutorial.css（Ver.2.1.0）
+ * チュートリアル：説明パネル・操作対象の強調・導入画面・クリア画面・初回の案内・あそびかたの入口。
+ * 説明パネルは縦長の画面では下、横に余裕のある画面では右に置き、その分だけ対戦画面・手札選択画面を狭くする
+ * （カードや操作ボタンに重ねない）。通常の対戦には影響しない（#app.tut-on のときだけ有効）。
+ * ========================================================= */
+
+#app { --tut-h: 0px; --tut-w: 0px; }
+#app.tut-on { --tut-h: clamp(160px, 23vh, 200px); }
+#app.tut-on #screen-battle .battle { bottom: calc(var(--safe-b) + var(--tut-h)); }
+#app.tut-on #screen-hand .hand-inner { bottom: var(--tut-h); }
+
+/* ---------------- 説明パネル ---------------- */
+.tut-panel {
+  position: absolute;
+  left: var(--safe-l);
+  right: var(--safe-r);
+  bottom: var(--safe-b);
+  height: var(--tut-h);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 12px 8px;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, rgba(28, 45, 99, 0.98), rgba(8, 16, 41, 0.98));
+  border-top: 2px solid var(--gold);
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
+  color: var(--text);
+}
+.tut-panel[hidden] { display: none; }
+.tp-head { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 12px; }
+.tp-badge {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--gold);
+  color: var(--navy-900);
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+.tp-step { flex: none; font-family: var(--font-display); font-weight: 900; color: var(--gold-3); letter-spacing: 0.04em; }
+.tp-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; font-size: 13px; }
+.tp-quit { flex: none; min-height: 28px; padding: 2px 12px; font-size: 12px; }
+.tp-progress { flex: none; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.tp-progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold-2), var(--gold)); transition: width 0.4s ease; }
+.tp-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 10px; align-items: flex-start; }
+.tp-avatar { width: 42px; height: 42px; font-size: 26px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); border: 2px solid var(--gold); }
+.tp-msg { flex: 1 1 auto; min-width: 0; max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.tp-name { font-size: 11px; font-weight: 800; color: var(--silver); }
+.tp-text { margin: 2px 0 0; font-size: clamp(13px, 3.7vw, 16px); line-height: 1.5; font-weight: 700; color: #fff; }
+.tp-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 40px; }
+.tp-next { min-height: 40px; padding: 4px 22px; font-size: 15px; }
+.tp-do { margin-right: auto; font-size: 12px; font-weight: 800; color: var(--gold-3); }
+.tp-do::before { content: "👆 "; }
+.tut-panel.is-pico .tp-text { color: var(--silver); }
+
+/* 教材表示 */
+.tp-visual { margin-top: 4px; }
+.tp-visual[hidden] { display: none; }
+.tv-row { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+.tv-lbl { flex: none; width: 2.6em; font-size: 11px; font-weight: 800; color: var(--silver); }
+.tv-cards { display: flex; gap: 4px; }
+.tv-cards .tv-card { --cw: 22px; --ch: 31px; width: 22px; height: 31px; font-size: 11px; }
+.tv-cards.is-field .tv-card { opacity: 0.85; }
+.tv-cap { font-size: 11px; font-weight: 800; color: var(--gold-3); }
+.tv-nums { display: flex; gap: 4px; margin-top: 3px; flex-wrap: wrap; }
+.tv-num {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(200, 208, 228, 0.4);
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 14px;
+}
+.tv-num.is-out { color: var(--text-dim); background: rgba(0, 0, 0, 0.25); }
+.tv-num.is-out::after { content: "✕"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--danger); font-size: 20px; }
+.tv-num.is-left { background: var(--gold); color: var(--navy-900); border-color: var(--gold-3); box-shadow: 0 0 10px rgba(242, 201, 76, 0.6); }
+
+/* 横に余裕のある画面（iPad横・PC・スマートフォン横）：説明パネルを右に置く */
+@media (min-aspect-ratio: 5/4) and (min-width: 700px) {
+  #app.tut-on { --tut-h: 0px; --tut-w: clamp(230px, 27vw, 340px); }
+  #app.tut-on #screen-battle .battle { bottom: var(--safe-b); right: calc(var(--safe-r) + var(--tut-w)); }
+  #app.tut-on #screen-hand .hand-inner { bottom: 0; right: var(--tut-w); }
+  .tut-panel {
+    left: auto;
+    top: var(--safe-t);
+    width: var(--tut-w);
+    height: auto;
+    border-top: 0;
+    border-left: 2px solid var(--gold);
+    box-shadow: -6px 0 24px rgba(0, 0, 0, 0.45);
+    padding: 10px 12px 12px;
+    gap: 8px;
+  }
+  .tp-head { flex-wrap: wrap; row-gap: 4px; }
+  .tp-title { flex-basis: 100%; order: 3; white-space: normal; font-size: 14px; }
+  .tp-body { flex-direction: column; align-items: stretch; }
+  .tp-avatar { width: 52px; height: 52px; font-size: 32px; }
+  .tp-text { font-size: clamp(14px, 1.6vw, 17px); }
+  .tp-foot { flex-direction: column; align-items: stretch; }
+  .tp-do { margin-right: 0; }
+  .tp-next { min-height: 46px; }
+}
+@media (min-aspect-ratio: 5/4) and (min-width: 700px) and (max-height: 540px) {
+  .tut-panel { padding: 6px 10px 8px; gap: 5px; }
+  .tp-avatar { width: 34px; height: 34px; font-size: 22px; }
+  .tp-text { font-size: 13px; line-height: 1.4; }
+  .tp-next { min-height: 40px; }
+}
+
+/* ---------------- 操作対象の強調（ゆるやかな発光。高速点滅はしない） ---------------- */
+.tut-target {
+  position: relative;
+  z-index: 6;
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(242, 201, 76, 0.3), 0 0 22px rgba(242, 201, 76, 0.75);
+  animation: tut-glow 1.8s ease-in-out infinite;
+}
+@keyframes tut-glow {
+  50% { box-shadow: 0 0 0 5px rgba(242, 201, 76, 0.2), 0 0 32px rgba(242, 201, 76, 0.95); }
+}
+.slot.tut-target, .hand-card.tut-target { border-radius: calc(var(--cw, 60px) * 0.12); }
+/* 数字を選ぶ場面：指定の数字以外を少し暗くする */
+.battle.tut-pick-number .co-box .num-btn:not(.tut-target) { opacity: 0.45; }
+/* シンプル演出・動きを減らす設定：静止した枠線で強調 */
+.fx-simple .tut-target, .fx-reduced .tut-target { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tut-target { animation: none; }
+  .tp-progress i { transition: none; }
+}
+/* チュートリアル中の作戦タイム：指定の数字以外は少し暗く（選べないことが分かるように） */
+#app.tut-on .hs-card:not(.tut-target):not(.is-selected) { opacity: 0.55; }
+#app.tut-on .hs-card.is-dim { opacity: 0.55; }
+
+/* 練習相手の表示（レベルの代わり） */
+.pa-lv.is-label { color: var(--gold-3); border-color: rgba(242, 201, 76, 0.55); }
+
+/* ---------------- 導入画面・クリア画面 ---------------- */
+.tutorial-inner {
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(16px + var(--safe-t)) calc(16px + var(--safe-r)) calc(16px + var(--safe-b)) calc(16px + var(--safe-l));
+  box-sizing: border-box;
+}
+.tut-intro, .tut-clear { width: 100%; max-width: 560px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.tut-kicker { font-family: var(--font-display); font-weight: 900; letter-spacing: 0.2em; color: var(--gold); font-size: 14px; }
+.tut-heading { margin: 0; font-size: clamp(24px, 6vw, 34px); font-weight: 900; display: flex; flex-direction: column; gap: 2px; }
+.tut-heading small { font-size: clamp(14px, 3.8vw, 18px); color: var(--gold-3); font-weight: 800; }
+.tut-pico { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tut-pico-avatar { width: 84px; height: 84px; font-size: 52px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); border: 3px solid var(--gold); }
+.tut-pico-name { display: flex; align-items: center; gap: 8px; }
+.tut-pico-name b { font-size: 16px; }
+.tut-pico-name span { font-size: 12px; font-weight: 800; color: var(--gold-3); border: 1px solid rgba(242, 201, 76, 0.55); border-radius: 6px; padding: 1px 6px; }
+.tut-bubble {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgba(250, 247, 236, 0.97);
+  color: #1b2440;
+  font-weight: 800;
+  line-height: 1.6;
+  box-sizing: border-box;
+}
+.tut-bubble p { margin: 0; }
+.tut-facts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: 13px; color: var(--silver); }
+.tut-facts li::before { content: "● "; color: var(--gold); }
+.tut-actions { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+.tut-start { min-width: 240px; }
+
+.tut-clear-title {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(30px, 8vw, 46px);
+  letter-spacing: 0.04em;
+  background: linear-gradient(180deg, #fff8d6, var(--gold) 60%, var(--gold-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.tut-clear-sub { font-size: 18px; font-weight: 900; margin-top: -8px; }
+.tut-pico-row { flex-direction: row; gap: 10px; }
+.tut-pico-row .tut-pico-avatar { width: 56px; height: 56px; font-size: 34px; }
+.tut-clear-msg { margin: 0; font-weight: 800; }
+.tut-learned { width: 100%; text-align: left; padding: 10px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(200, 208, 228, 0.25); box-sizing: border-box; }
+.tut-learned-cap { font-size: 12px; font-weight: 900; color: var(--gold-3); margin-bottom: 4px; }
+.tut-learned ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 14px; font-weight: 700; }
+.tl-check { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 50%; background: var(--ok); color: var(--navy-900); font-size: 12px; font-weight: 900; }
+.tut-clear-actions { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.tut-clear-act { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 58px; padding: 6px 12px; }
+.tca-label { font-size: 17px; font-weight: 900; }
+.tca-sub { font-size: 12px; font-weight: 700; opacity: 0.9; }
+.btn-mission { background: linear-gradient(180deg, #3b2a6b, #1d1440); color: #fff; border: 1px solid rgba(242, 201, 76, 0.7); }
+.tut-clear-row { display: flex; gap: 8px; width: 100%; }
+.tut-clear-row .btn { flex: 1 1 0; min-width: 0; padding: 6px 8px; }
+.tut-more { width: 100%; font-size: 13px; color: var(--silver); line-height: 1.6; }
+.tut-more p { margin: 0; }
+.tut-more .tut-clear-row { margin-top: 8px; }
+
+/* ---------------- 初回の案内 ---------------- */
+.tut-offer-pico { display: flex; justify-content: center; margin: 2px 0 4px; }
+.tut-offer-avatar { width: 64px; height: 64px; font-size: 40px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); border: 3px solid var(--gold); }
+
+/* ---------------- あそびかた：チュートリアルの入口 ---------------- */
+.howto-tutorial { margin-bottom: 12px; }
+.howto-tutorial[hidden] { display: none; }
+.howto-tut-btn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--gold);
+  background: linear-gradient(160deg, rgba(242, 201, 76, 0.22), rgba(28, 45, 99, 0.9));
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 0 18px rgba(242, 201, 76, 0.25);
+}
+.howto-tut-kicker { font-size: 12px; font-weight: 900; color: var(--gold-3); }
+.howto-tut-main { display: flex; align-items: center; gap: 10px; }
+.howto-tut-icon { font-size: 30px; flex: none; }
+.howto-tut-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.howto-tut-title { font-size: 18px; font-weight: 900; }
+.howto-tut-desc { font-size: 13px; color: var(--silver); }
+.howto-tut-state { flex: none; max-width: 9em; font-size: 11px; font-weight: 900; color: var(--navy-900); background: var(--gold); border-radius: 8px; padding: 3px 7px; text-align: center; }
+.howto-tut-btn.is-done .howto-tut-state { background: var(--ok); }
+@media (max-width: 420px) {
+  .howto-tut-main { flex-wrap: wrap; }
+  .howto-tut-state { max-width: none; }
+}
