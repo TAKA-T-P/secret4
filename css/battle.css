@@ -916,6 +916,31 @@
 .battle.solo .pa.al-tall .pa-dock .note,
 .battle.solo .pa.al-tall .pa-dock .guard-note { display: none; }
 
+/* side（Ver.2.0.2）：案内・セリフを手札の右に置き、名前などの情報を下の段に置く（エリアを低くして場札の場所を広げる） */
+.battle.solo .pa.al-side .pa-inner {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: var(--ch) 26px;
+  align-content: center;
+  column-gap: calc(var(--gap) * 2);
+  row-gap: var(--gap);
+}
+.battle.solo .pa.al-side .pa-hand { grid-column: 1; grid-row: 1; }
+.battle.solo .pa.al-side .pa-dock { grid-column: 2; grid-row: 1; align-self: stretch; overflow: hidden; gap: 2px; }
+.battle.solo .pa.al-side .pa-info { grid-column: 1 / -1; grid-row: 2; gap: 6px; font-size: 12px; overflow: hidden; }
+.battle.solo .pa.al-side .pa-name { font-size: 13px; flex-shrink: 1; min-width: 0; overflow: hidden; }
+.battle.solo .pa.al-side .pa-suit { width: 22px; height: 22px; font-size: 15px; }
+.battle.solo .pa.al-side .menu-btn { min-height: 26px; padding: 2px 6px; order: 9; flex-shrink: 0; }
+.battle.solo .pa.al-side .menu-lbl { display: none; }
+.battle.solo .pa.al-side .pa-guard { padding: 1px 6px 1px 3px; font-size: 10px; }
+.battle.solo .pa.al-side .pa-guard .shield { width: 14px; height: 14px; }
+.battle.solo .pa.al-side .pa-dock .guide { font-size: 14px; line-height: 1.3; }
+.battle.solo .pa.al-side .pa-dock .guide.muted { font-size: 13px; }
+.battle.solo .pa.al-side .pa-dock .guide.cpu-thinking { font-size: 12px; letter-spacing: 0.02em; }
+.battle.solo .pa.al-side .pa-dock .note { font-size: 10.5px; line-height: 1.3; }
+.battle.solo .pa.al-side .pa-dock .guard-note { font-size: 10px; padding: 2px 6px 2px 4px; line-height: 1.3; }
+.battle.solo .pa.al-side .pa-dock .guard-note .shield { width: 14px; height: 14px; flex-shrink: 0; }
+.battle.solo .pa.al-side .pa-dock.dock-over .guide { font-size: 18px; }
+
 /* 場札：通常のトランプ形式 */
 .battle.solo .field-grid {
   --cw: var(--sw);

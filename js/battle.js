@@ -64,6 +64,9 @@
   const FIELD_ROW_PAD = 10;
   const FIELD_LABEL_W = 22;
   const FIELD_LABEL_W_NAMED = 44;
+  /** 人間1人の対戦の side（案内・セリフを手札の右に置く並べ方）で、案内の欄に必要な幅 */
+  const SIDE_DOCK_CPU = 96;
+  const SIDE_DOCK_ME = 112;
   const TEAM_BAR_H = 24;
 
   function teamInfo(teamId) {
@@ -663,11 +666,15 @@
       function areaH(mode, cw) {
         const ch = Math.round(cw * 1.4);
         // wide：情報欄（名前・レベル・ガードなど）が収まる高さは確保する
-        return mode === 'wide' ? Math.max(ch + areaPad + 16, 88) : ch + 26 + 20 + 2 * gap + areaPad + 12;
+        if (mode === 'wide') return Math.max(ch + areaPad + 16, 88);
+        // side：案内・セリフを手札の右に置くので、案内の段（20px）がいらない
+        if (mode === 'side') return ch + 26 + gap + areaPad + 12;
+        return ch + 26 + 20 + 2 * gap + areaPad + 12;
       }
       /** エリアに必要な幅（CPUのエリアはMENUがないので少し狭くてよい） */
       function needW(mode, cw, cpu) {
         const handW = 4 * cw + 3 * gap;
+        if (mode === 'side') return handW + 2 * gap + (cpu ? SIDE_DOCK_CPU : SIDE_DOCK_ME) + areaPad;
         return mode === 'wide' ? handW + 2 * sideColOf(cw) + 2 * gap + areaPad : Math.max(handW + areaPad, cpu ? 168 : 190);
       }
 
@@ -677,40 +684,55 @@
        */
       function attempt(arr, mode, cw, scale) {
         const cc = Math.max(28, Math.round(cw * scale));
-        const Ah = areaH(mode, cw);
-        const Ac = areaH(mode, cc);
         const full = W - boardPad;
         const half = (W - boardPad - gap) / 2;
+        // tall：幅に余裕のあるエリアは side（案内・セリフを手札の右に置き、エリアを低くする）
+        const pick = function (w, x, cpu) { return mode === 'tall' && w >= needW('side', x, cpu) ? 'side' : mode; };
+        const pm = {};
         let midH;
         let regW = full;
         let S = 0;
         if (arr.type === 'tag') {
           const topRows = arr.k === 2 ? 1 : 2;
-          if ((arr.k === 2 ? half : full) < needW(mode, cc, true)) return null;
+          const topW = arr.k === 2 ? half : full;
+          if (topW < needW(mode, cc, true)) return null;
+          pm.top = pick(topW, cc, true);
           if (arr.ally === 'side') {
             if (half < needW(mode, cw) || half < needW(mode, cc, true)) return null;
-            midH = H - boardPad - topRows * Ac - Math.max(Ah, Ac) - (topRows + 1) * gap;
+            pm.me = pick(half, cw);
+            pm.ally = pick(half, cc, true);
+            midH = H - boardPad - topRows * areaH(pm.top, cc) - Math.max(areaH(pm.me, cw), areaH(pm.ally, cc)) - (topRows + 1) * gap;
           } else {
             if (full < needW(mode, cw)) return null;
-            midH = H - boardPad - topRows * Ac - Ac - Ah - (topRows + 2) * gap;
+            pm.me = pick(full, cw);
+            pm.ally = pick(full, cc, true);
+            midH = H - boardPad - topRows * areaH(pm.top, cc) - areaH(pm.ally, cc) - areaH(pm.me, cw) - (topRows + 2) * gap;
           }
         } else if (arr.type === 'stack') {
           if (full < needW(mode, cw)) return null;
           const rc = Math.ceil(n / arr.k);
-          if ((W - boardPad - (arr.k - 1) * gap) / arr.k < needW(mode, cc, true)) return null;
-          midH = H - boardPad - rc * Ac - Ah - (rc + 1) * gap;
+          const colW = (W - boardPad - (arr.k - 1) * gap) / arr.k;
+          if (colW < needW(mode, cc, true)) return null;
+          pm.top = pick(colW, cc, true);
+          pm.me = pick(full, cw);
+          midH = H - boardPad - rc * areaH(pm.top, cc) - areaH(pm.me, cw) - (rc + 1) * gap;
         } else {
           if (full < needW(mode, cw)) return null;
           S = needW('tall', cc, true);
           if (n === 3 && full < needW(mode, cc, true)) return null;
-          midH = H - boardPad - Ah - gap - (n === 3 ? Ac + gap : 0);
+          pm.top = pick(full, cc, true);
+          pm.me = pick(full, cw);
+          midH = H - boardPad - areaH(pm.me, cw) - gap - (n === 3 ? areaH(pm.top, cc) + gap : 0);
           if (midH < areaH('tall', cc)) return null;
           regW = W - boardPad - 2 * (S + gap);
         }
         if (regW < 150 || midH < 110) return null;
         const c = fitField(regW, midH, cw);
         if (c.sw < Math.max(24, cw * 0.5)) return null;
-        return { arr: arr, mode: mode, cw: cw, cc: cc, Ah: Ah, Ac: Ac, S: S, midH: midH, field: c, score: cw + 0.9 * c.sw + 0.5 * cc };
+        const Ah = areaH(pm.me, cw);
+        const Ac = areaH(pm.top, cc);
+        const Aa = pm.ally ? areaH(pm.ally, cc) : Ac;
+        return { arr: arr, mode: mode, pm: pm, cw: cw, cc: cc, Ah: Ah, Ac: Ac, Aa: Aa, S: S, midH: midH, field: c, score: cw + 0.9 * c.sw + 0.5 * cc };
       }
 
       const arrs = [];
@@ -740,7 +762,7 @@
         const A = areaH('tall', cw);
         const arr = tag ? { type: 'tag', k: 1, ally: 'row' } : { type: 'stack', k: 1 };
         const midH = Math.max(100, H - boardPad - (n + 1) * (A + gap));
-        best = { arr: arr, mode: 'tall', cw: cw, cc: cw, Ah: A, Ac: A, S: 0, midH: midH, field: fitField(W - boardPad, midH, cw) };
+        best = { arr: arr, mode: 'tall', pm: { top: 'tall', ally: 'tall', me: 'tall' }, cw: cw, cc: cw, Ah: A, Ac: A, Aa: A, S: 0, midH: midH, field: fitField(W - boardPad, midH, cw) };
         best.field.sw = Math.max(20, best.field.sw);
       }
       if (!this.fieldCols) this.fieldCols = best.field.f;
@@ -779,7 +801,9 @@
       const b = this.board.style;
       const names = {};
       const modes = {};
-      g.players.forEach(function (p) { modes[p.id] = best.mode; });
+      g.players.forEach(function (p) { modes[p.id] = best.pm.top; });
+      allies.forEach(function (id) { modes[id] = best.pm.ally; });
+      modes[me.id] = best.pm.me;
       names[me.id] = 'me';
       let rows;
       let areas;
@@ -793,10 +817,10 @@
         rows.push('minmax(0, 1fr)');
         if (best.arr.ally === 'side') {
           areas.push('me a0');
-          rows.push(Math.max(best.Ah, best.Ac) + 'px');
+          rows.push(Math.max(best.Ah, best.Aa) + 'px');
         } else {
           areas.push('a0 a0', 'me me');
-          rows.push(best.Ac + 'px', best.Ah + 'px');
+          rows.push(best.Aa + 'px', best.Ah + 'px');
         }
       } else if (best.arr.type === 'stack') {
         others.forEach(function (id, i) { names[id] = 'c' + i; });
@@ -832,6 +856,7 @@
         a.root.style.gridArea = names[p.id];
         a.root.classList.toggle('al-wide', modes[p.id] === 'wide');
         a.root.classList.toggle('al-tall', modes[p.id] === 'tall');
+        a.root.classList.toggle('al-side', modes[p.id] === 'side');
       });
       if (this.overlay && !this.overlay.box.hidden) this._placeOverlay();
     }

@@ -230,6 +230,9 @@ async function snapshot(page) {
         menus: el.querySelectorAll('.menu-btn').length,
         wide: el.classList.contains('al-wide'),
         tall: el.classList.contains('al-tall'),
+        side: el.classList.contains('al-side'),
+        dock: rect(el.querySelector('.pa-dock')),
+        hand: rect(el.querySelector('.pa-hand')),
         lv: (el.querySelector('.pa-lv') || {}).textContent || ''
       })),
       center: rect(document.querySelector('.center-area')),
@@ -297,6 +300,9 @@ function layoutChecks(r, cfg, label) {
     check(/\bsolo\b/.test(r.cls) && !/\bfield-in-areas\b/.test(r.cls), label + 'solo layout');
     check(r.areas.every((a) => matrixDeg(a.t2) === 0), label + 'all areas 0deg (solo)');
     check(r.squareCards === 0, label + 'center cards are normal (not square) in solo');
+    // 各エリアの並べ方は wide／tall／side のどれか1つ。side は案内・セリフの欄が手札の右（エリアの中）
+    check(r.areas.every((a) => (a.wide ? 1 : 0) + (a.tall ? 1 : 0) + (a.side ? 1 : 0) === 1), label + 'each area exactly one of al-wide / al-tall / al-side');
+    check(r.areas.every((a) => !a.side || (a.dock.l >= a.hand.r - 1 && a.dock.r <= a.r + 1 && a.dock.t >= a.t - 1 && a.dock.b <= a.b + 1 && a.dock.w >= 60)), label + 'side areas: dock right of hand, inside area ' + JSON.stringify(r.areas.filter((a) => a.side).map((a) => [a.p, a.hand.r, a.dock.l, a.dock.w])));
     // 場札はすべて中央の .field-grid（CPUの列が上、自分の列が一番下。タッグ戦は敵チームの列が上）
     check(r.rows.every((row) => row.inGrid && row.area === null), label + 'all field rows in the centre grid (solo)');
     const mine = r.rows.find((row) => row.owner === 0);

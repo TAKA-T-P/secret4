@@ -95,6 +95,9 @@
 .al-tall .speech-bubble, .lay-tall .speech-bubble, .mode-stack .speech-bubble { padding: 0 8px; font-size: 12px; line-height: 1.4; border-radius: 8px; }
 .al-tall .speech-bubble .sb-text, .lay-tall .speech-bubble .sb-text, .mode-stack .speech-bubble .sb-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .al-tall .speech-bubble::before, .lay-tall .speech-bubble::before, .mode-stack .speech-bubble::before { display: none; }
+/* side（案内・セリフを手札の右に置くエリア）：手札の右の欄に収まるよう折り返し、しっぽは左（手札側）に向ける */
+.al-side .speech-bubble { left: 6px; right: 0; padding: 3px 7px; font-size: 12px; line-height: 1.35; border-radius: 10px; max-height: 100%; overflow: hidden; }
+.al-side .speech-bubble::before { left: -5px; top: 50%; margin-top: -4.5px; border-top: 0; border-bottom: 1px solid var(--pc, var(--gold)); }
 
 /* ---------------- 対戦開始演出（人間1人の対戦） ---------------- */
 .vs-intro {
