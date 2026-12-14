@@ -308,7 +308,7 @@ async function runViewport(browser, vp) {
 
   /* ---- タイトル ---- */
   const menu = await G(page, () => Array.from(document.querySelectorAll('.title-btn')).map((b) => b.dataset.menu + (b.classList.contains('is-mission') ? '*' : '')));
-  check(menu.join() === 'mission*,cpu,versus,howto,settings', L + 'title menu order ' + menu.join());
+  check(menu.join() === 'cpu,versus,mission*,howto,settings', L + 'title menu order ' + menu.join());
   check(await within(page, '.title-btn[data-menu="mission"]'), L + 'mission button visible');
   if (vp.shots) { await page.waitForTimeout(900); await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-title.png`) }); }
 

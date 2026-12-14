@@ -203,7 +203,7 @@
       const cpu = p.type === 'cpu';
       const ch = cpu && S4.cpuCharacter ? S4.cpuCharacter(p.level) : null;
       area.char = ch;
-      // タッグ戦：所属チームと、チームの残り手札（○/8）・生存人数
+      // タッグ戦：所属チーム（BLACK／RED）と行動中のチーム。チームの残り手札は表示しない（Ver.2.0.2）
       const team = this.tag ? teamInfo(p.teamId) : null;
       area.teamChip = team ? h('span', { class: 'pa-team team-' + team.id, title: team.label }) : null;
       const info = h('div', { class: 'pa-info' }, [
@@ -361,7 +361,7 @@
       return area;
     }
 
-    /** タッグ戦（人間1人）：チームごとの残り手札・生存人数・行動中のチーム */
+    /** タッグ戦（人間1人）：チームごとの生存人数・行動中のチーム（残り手札は表示しない） */
     _buildTeamBar() {
       const g = this.game;
       const me = g.players.find(function (p) { return p.type === 'human'; });
@@ -372,10 +372,9 @@
       this.teamBar = teams.map(function (t) {
         const members = g.players.filter(function (p) { return p.teamId === t.id; });
         const el = h('div', { class: 'tb-team team-' + t.id + (t.id === me.teamId ? ' is-mine' : ''), dataset: { team: t.id }, title: t.label }, [
-          // 「BLACK TEAM ♠♣　残り5 / 8」（狭い画面では TEAM を省略）
+          // 「BLACK TEAM ♠♣　生存2人」（狭い画面では TEAM を省略）
           h('b', { class: 'tb-name' }, [t.id === 'black' ? 'BLACK' : 'RED', h('span', { class: 'tb-word', text: ' TEAM' })]),
           h('span', { class: 'tb-suits', text: members.map(function (p) { return p.symbol; }).join('') }),
-          h('span', { class: 'tb-rest' }),
           h('span', { class: 'tb-alive' })
         ]);
         el._team = t;
@@ -861,13 +860,11 @@
           a.elimTag.hidden = !p.eliminated;
         }
         if (a.teamChip) {
-          // タッグ戦：チームの残り手札（○/8）と、行動中のチーム
+          // タッグ戦：所属チームと、行動中のチーム（チームの残り手札は表示しない）
           const t = teamInfo(p.teamId);
-          const members = g.players.filter(function (q) { return q.teamId === p.teamId; });
-          const rest = g.teamRemaining(p.teamId);
-          const txt = (p.teamId === 'black' ? 'BLACK' : 'RED') + ' ' + rest + '/' + members.length * 4;
+          const txt = p.teamId === 'black' ? 'BLACK' : 'RED';
           if (a.teamChip.textContent !== txt) a.teamChip.textContent = txt;
-          a.teamChip.setAttribute('aria-label', t.label + ' 残り手札 ' + rest + '/' + members.length * 4);
+          a.teamChip.setAttribute('aria-label', t.label);
           a.teamChip.classList.toggle('is-turn', curTeam === p.teamId);
           a.root.classList.toggle('is-team-turn', curTeam === p.teamId && !isCur && !p.eliminated);
         }
@@ -933,18 +930,15 @@
       });
     }
 
-    /** タッグ戦（人間1人）：チームの残り手札・生存人数・行動中のチーム */
+    /** タッグ戦（人間1人）：チームの生存人数・行動中のチーム */
     _renderTeamBar(curTeam) {
       const g = this.game;
       this.teamBar.forEach(function (el) {
         const t = el._team;
         const members = g.players.filter(function (p) { return p.teamId === t.id; });
         const alive = members.filter(function (p) { return !p.eliminated; }).length;
-        const rest = '残り' + g.teamRemaining(t.id) + ' / ' + members.length * S4.HAND_SIZE;
         const al = '生存' + alive + '人';
-        const r = el.querySelector('.tb-rest');
         const a = el.querySelector('.tb-alive');
-        if (r.textContent !== rest) r.textContent = rest;
         if (a.textContent !== al) a.textContent = al;
         el.classList.toggle('is-turn', curTeam === t.id);
         el.classList.toggle('is-winner', g.phase === P.GAME_OVER && g.result && g.result.winnerTeamId === t.id);

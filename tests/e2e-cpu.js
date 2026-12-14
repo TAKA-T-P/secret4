@@ -244,7 +244,7 @@ async function snapshot(page) {
         suit: (el.querySelector('.fr-suit') || {}).textContent
       })),
       backs: Array.from(document.querySelectorAll('.slot .card-back')).map((el) => ({ owner: +el.closest('.slot').dataset.owner, suit: el.dataset.suit })),
-      teamBar: Array.from(document.querySelectorAll('.team-bar .tb-team')).map((el) => ({ team: el.dataset.team, mine: el.classList.contains('is-mine'), rest: el.querySelector('.tb-rest').textContent, alive: el.querySelector('.tb-alive').textContent })),
+      teamBar: Array.from(document.querySelectorAll('.team-bar .tb-team')).map((el) => ({ team: el.dataset.team, mine: el.classList.contains('is-mine'), rest: !!el.querySelector('.tb-rest'), alive: el.querySelector('.tb-alive').textContent })),
       squareCards: document.querySelectorAll('.slot .card.square').length,
       cls: document.getElementById('battle').className,
       rule: { per: g.rule.fieldCardsPerPlayer, total: g.rule.fieldCardCount, bt: g.rule.battleType },
@@ -310,7 +310,7 @@ function layoutChecks(r, cfg, label) {
       // チームバー：敵チームが先（上・左）、自分のチームに is-mine
       const tb = r.teamBar.map((t) => t.team + ':' + t.mine).join();
       check(tb === 'red:false,black:true', label + 'team bar (enemy first, own team marked) ' + tb);
-      check(r.teamBar.every((t) => /^残り\d+ \/ 8$/.test(t.rest) && /^生存[012]人$/.test(t.alive)), label + 'team bar remaining/alive ' + JSON.stringify(r.teamBar));
+      check(r.teamBar.every((t) => !t.rest && /^生存[012]人$/.test(t.alive)), label + 'team bar: no remaining count, alive ' + JSON.stringify(r.teamBar));
       // エリア：敵チームは中央より上、自分と味方は中央より下
       check(r.areas.every((a) => (TEAM_OF[a.p] === 'red' ? a.b <= r.center.t + 1 : a.t >= r.center.b - 1)), label + 'enemy areas above centre, own team below');
     } else {

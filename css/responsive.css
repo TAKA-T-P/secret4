@@ -16,7 +16,11 @@
   .title-menu { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(860px, 100%); }
   .title-btn.is-primary { grid-column: auto; min-height: 76px; }
   .title-btn { padding-left: 14px; min-height: 76px; }
-  .tb-num { display: none; }
+  /* 横4列：1行目＝CPU対戦・みんなで対戦・名探偵への道（2列分）、2行目＝あそびかた・設定（2列分ずつ） */
+  .title-btn.is-mission { grid-column: span 2; min-height: 76px; }
+  .title-btn.is-mission .tb-label { font-size: clamp(16px, 2.4vw, 24px); }
+  .tb-mission-case { font-size: clamp(12px, 1.7vw, 17px); }
+  .title-btn[data-menu="howto"], .title-btn[data-menu="settings"] { grid-column: span 2; min-height: 56px; }
   .is-primary .tb-label { font-size: 19px; }
   .tb-label { font-size: 17px; }
 
@@ -47,11 +51,18 @@
 
 /* ---------- 狭い画面（スマートフォン縦向き） ---------- */
 @media (max-width: 480px) {
-  .choice-cards { grid-template-columns: 1fr; }
   .page-head h2 { font-size: 19px; }
   .head-spacer, .back-btn, .howto-page { min-width: 72px; }
-  .title-btn { padding-left: 46px; }
+  .title-btn { padding-left: 14px; padding-right: 14px; }
+  .tb-sub { font-size: clamp(10px, 2.9vw, 12px); }
   .tb-label { font-size: 18px; }
+  /* 人数ボタンの対戦形式（三つ巴の推理バトル など）を1行に収める */
+  .seg-counts .seg-btn { padding-left: 4px; padding-right: 4px; }
+  .seg-counts .seg-btn .seg-btype { font-size: 9.5px; letter-spacing: -0.04em; }
+  .choice-card { padding-left: 8px; padding-right: 8px; }
+  .cc-title { font-size: 15px; }
+  .cc-line { font-size: 12px; }
+  .cc-comment { font-size: clamp(10px, 2.9vw, 12px); letter-spacing: -0.02em; }
   .hs-actions { width: 100%; }
   .res-table { font-size: 13px; }
   .res-table th, .res-table td { padding: 7px 6px; }

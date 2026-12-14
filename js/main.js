@@ -310,7 +310,8 @@
           team: team,
           ally: self.allyShare(p),
           onQuit: humans.length === 1 ? quit : null,
-          quitLabel: mission ? 'ステージ詳細に戻る' : null,
+          quitLabel: mission ? '詳細に戻る' : null,
+          quitAria: mission ? 'ステージ詳細に戻る' : null,
           onConfirm: function (values) {
             if (self.game !== game) return;
             const r = game.setHand(index, values);

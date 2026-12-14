@@ -82,6 +82,13 @@ async function chooseHand(page, values, vp, tag) {
   check((await page.locator('.hs-count').textContent()) === '4/4枚', 'cannot select 5th');
   const prev = await page.locator('.hs-preview .big').allTextContents();
   check(JSON.stringify(prev.map(Number)) === JSON.stringify(values.slice().sort((a, b) => a - b)), 'preview ascending: ' + prev);
+  // Ver.2.0.2：「ランダム」「リセット」（「設定に戻る」）が1行に並び、文字が折り返さない
+  const sub = await page.evaluate(() => Array.from(document.querySelectorAll('.hs-sub-actions .btn')).map((e) => {
+    const r = e.getBoundingClientRect();
+    return { t: e.textContent, y: Math.round(r.top), one: e.scrollWidth <= e.clientWidth + 1 && r.height < 60 };
+  }));
+  check(sub[0].t === 'ランダム' && sub[1].t === 'リセット' && (!sub[2] || sub[2].t === '設定に戻る') &&
+    sub.every((b) => b.y === sub[0].y && b.one), 'hand-select sub buttons in one row ' + JSON.stringify(sub));
   // ランダムも試す（その後、指定の手札に戻す）
   await page.locator('.hs-sub-actions .btn-ghost').click();
   check((await page.locator('.hs-count').textContent()) === '4/4枚', 'random selects 4');
@@ -395,10 +402,10 @@ async function run() {
     check(row('攻撃回数') === '4回|2回', 'attacks: ' + row('攻撃回数'));
     check(row('攻撃成功数') === '3回|1回', 'hits: ' + row('攻撃成功数'));
     check(row('攻撃成功率') === '75%|50%', 'rate: ' + row('攻撃成功率'));
-    check(row('最大連続攻撃成功数') === '3 COMBO|1 COMBO', 'maxcombo: ' + row('最大連続攻撃成功数'));
+    check(row('コンボ数') === '3 COMBO|1 COMBO', 'maxcombo: ' + row('コンボ数'));
     check(row('獲得ペア数') === '1ペア|0ペア', 'pairs: ' + row('獲得ペア数'));
-    check(row('ガード成功回数') === '1回|0回', 'guard: ' + row('ガード成功回数'));
-    check(row('残りカード枚数') === '3枚|0枚', 'remaining: ' + row('残りカード枚数'));
+    check(row('ガード成功回数') === '', 'no guard-success row (Ver.2.0.2)');
+    check(row('残りカード') === '3枚|0枚', 'remaining: ' + row('残りカード'));
     check((await page.locator('.res-perfect').count()) === 0, 'not perfect');
     await tapTargets(page);
 

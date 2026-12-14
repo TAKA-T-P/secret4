@@ -281,7 +281,7 @@ button {
   justify-content: center;
   gap: 2px;
   min-height: 76px;
-  padding: 12px 16px 12px 54px;
+  padding: 12px 18px;
   border-radius: 16px;
   border: 1px solid rgba(200, 208, 228, 0.22);
   background: linear-gradient(160deg, rgba(42, 63, 126, 0.75), rgba(12, 23, 56, 0.9));
@@ -300,17 +300,6 @@ button {
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 0 24px rgba(242, 201, 76, 0.18);
 }
 .title-btn.is-disabled { opacity: 0.55; cursor: not-allowed; }
-.tb-num {
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-size: 22px;
-  color: var(--gold);
-  opacity: 0.85;
-}
 .tb-label { font-size: 20px; font-weight: 800; }
 .is-primary .tb-label { font-size: 24px; color: var(--gold-3); }
 .tb-sub { font-size: 12px; color: var(--text-dim); }
@@ -792,7 +781,8 @@ button {
 }
 .hs-actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: min(300px, 100%); }
 .hs-sub-actions { display: flex; gap: 8px; }
-.hs-sub-actions .btn-ghost { flex: 1; }
+/* ランダム／リセット／設定に戻る：1行に3つ、同じ幅で並べる（文字は改行しない） */
+.hs-sub-actions .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 
 /* ---------------- リザルト ---------------- */
 
@@ -1059,7 +1049,7 @@ button {
 /* =========================================================
  * Ver.2.0.0：対戦形式・タッグ戦（対戦設定・交代画面・手札選択・リザルト・観戦）
  * ========================================================= */
-.seg-counts .seg-btn .seg-btype { display: block; font-size: 11px; font-weight: 800; color: var(--silver); line-height: 1.3; }
+.seg-counts .seg-btn .seg-btype { display: block; font-size: 11px; font-weight: 800; color: var(--silver); line-height: 1.3; white-space: nowrap; letter-spacing: -0.02em; }
 .seg-counts .seg-btn.is-selected .seg-btype { color: #fff; }
 
 /* 4人対戦（タッグバトル）のチーム構成 */

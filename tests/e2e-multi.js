@@ -400,6 +400,9 @@ async function flipMemory(page, cfg, wantPair, probe, label) {
       const f = document.querySelector(`.slot[data-slot="${i}"] .card-front`);
       return f.classList.contains('front-simple') && !!f.querySelector('.s-mark') && !!f.querySelector('.s-num') && !f.querySelector('.q-idx');
     }, slots[0]), label + 'field card front is simple (mark + big number)');
+    // Ver.2.0.2：チームの残り手札（BLACK 5/8 など）・「残り」表示・獲得ペアは表示しない
+    check(await G(page, () => Array.from(document.querySelectorAll('.pa-team')).every((e) => /^(BLACK|RED)$/.test(e.textContent)) &&
+      !document.querySelector('.pa-lives, .pa-pairs, .tb-rest')), label + 'no remaining-count displays');
     await page.locator(`.slot[data-slot="${slots[0]}"]`).click({ force: true });
     check((await phase(page)) === 'memory_second', label + 'same card twice ignored');
     // 同じグループ（3人：同じマークの列／タッグ戦：同じチームの列）は選べない。状態は変わらず、短い案内が出る
@@ -540,8 +543,8 @@ async function runConfig(browser, vp, cfg) {
   check(teams.roles === 0, label + ' no ally/enemy CPU tags without CPUs');
   await page.locator(`.choice-card[data-difficulty="${cfg.diff}"]`).click();
   const info = await page.locator(`.choice-card[data-difficulty="${cfg.diff}"]`).textContent();
-  check(info.indexOf('1～' + cfg.max) >= 0 && info.indexOf('場札：' + cfg.center + '枚（1人' + cfg.per + '枚）') >= 0 &&
-    info.indexOf('使用カード：' + cfg.max * cfg.n + '枚') >= 0 && info.indexOf('1人の手札：4枚') >= 0, label + ' difficulty info ' + info);
+  // Ver.2.0.2：ルールのカードは「使用する数字」とコメントだけ
+  check(info.indexOf('使用する数字：1～' + cfg.max) >= 0 && info.indexOf('場札：') < 0 && info.indexOf('使用カード：') < 0 && info.indexOf('1人の手札：') < 0, label + ' rule card info ' + info);
   // 長い名前・HTMLのような名前も文字として表示される
   await page.locator('.name-input').nth(0).fill('<b>X</b>長い名前のプレイヤー');
   await page.locator('#setup-first .seg-btn').nth(0).click(); // ランダム
@@ -838,7 +841,7 @@ async function winAndResult(page, cfg, label, shot) {
   const rt = await G(page, () => getComputedStyle(document.getElementById('result-inner')).transform);
   check(matrixDeg(rt) === winRot, label + ' result faces winner');
   const head = await page.locator('.res-table').textContent();
-  check(head.indexOf('撃破人数') >= 0 && head.indexOf('生存ターン数') >= 0, label + ' result has knockouts & survival turns');
+  check(head.indexOf('撃破人数') >= 0 && head.indexOf('生存ターン') >= 0 && head.indexOf('ガード成功回数') < 0, label + ' result has knockouts & survival turns');
   if (tag) check(head.indexOf('チーム') >= 0 && head.indexOf('BLACK') >= 0 && head.indexOf('RED') >= 0, label + ' result table has team row');
   await page.waitForTimeout(300);
   await shot('09-result');

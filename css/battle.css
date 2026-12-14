@@ -991,7 +991,7 @@
 /* =========================================================
  * タッグ戦（Ver.2.0.0）
  *   BLACK TEAM（♠1P・♣3P）／RED TEAM（♥2P・♦4P）
- *   各エリアのチーム表示（.pa-team：チームの残り手札 ○/8）、行動中のチーム、
+ *   各エリアのチーム表示（.pa-team：BLACK／RED）、行動中のチーム、
  *   人間1人の対戦のチーム情報（.team-bar）、参謀モード（SUPPORT MODE）
  * ========================================================= */
 .pa-team {
@@ -1044,7 +1044,6 @@
 .tb-team.team-black .tb-name { color: #b9c8ff; }
 .tb-team.team-red .tb-name { color: #ffb3c0; }
 .tb-team .tb-suits { letter-spacing: 0.1em; }
-.tb-team .tb-rest,
 .tb-team .tb-alive { color: var(--silver); }
 .tb-team.is-mine::after { content: "味方"; margin-left: 2px; padding: 0 5px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); font-size: 10px; }
 .tb-team.is-turn { border-color: var(--gold); box-shadow: 0 0 10px rgba(242, 201, 76, 0.45); }

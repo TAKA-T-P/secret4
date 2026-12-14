@@ -82,7 +82,7 @@
   function renderTitle(onSelect) {
     const menu = $('title-menu');
     menu.innerHTML = '';
-    S4.TITLE_MENU.forEach(function (item, i) {
+    S4.TITLE_MENU.forEach(function (item) {
       const special = item.id === 'mission';
       const b = h('button', {
         class: 'title-btn' + (item.enabled ? '' : ' is-disabled') + (special ? ' is-mission' : ''),
@@ -91,16 +91,15 @@
         'aria-disabled': item.enabled ? 'false' : 'true',
         dataset: { menu: item.id }
       }, special ? [
-        // 名探偵への道：ゴールドを基調とした特別なボタン
-        h('span', { class: 'tb-num', text: '0' + (i + 1) }),
+        // 名探偵への道：ゴールドを基調とした特別なボタン。「名探偵への道 ～消えた4つの秘宝」を1行で表示
         h('span', { class: 'tb-mission-kicker', text: 'MISSION MODE' }),
-        h('span', { class: 'tb-label', text: item.label }),
-        h('span', { class: 'tb-mission-case', text: item.caseTitle }),
-        h('span', { class: 'tb-sub', text: item.sub })
+        h('span', { class: 'tb-mission-line' }, [
+          h('span', { class: 'tb-label', text: item.label }),
+          h('span', { class: 'tb-mission-case', text: ' ～' + item.caseTitle })
+        ])
       ] : [
-        h('span', { class: 'tb-num', text: '0' + (i + 1) }),
         h('span', { class: 'tb-label', text: item.label }),
-        h('span', { class: 'tb-sub' + (item.enabled ? '' : ' soon'), text: item.sub })
+        item.sub ? h('span', { class: 'tb-sub' + (item.enabled ? '' : ' soon'), text: item.sub }) : null
       ]);
       if (item.enabled) b.addEventListener('click', tap(function () { onSelect(item.id); }));
       menu.appendChild(b);
@@ -173,12 +172,8 @@
           'aria-pressed': settings.difficulty === d ? 'true' : 'false',
           dataset: { difficulty: d }
         }, [
-          h('span', { class: 'cc-sub', text: settings.playerCount + '人対戦' }),
           h('span', { class: 'cc-title', text: '【' + info.label + '】' }),
           h('span', { class: 'cc-line', text: '使用する数字：1～' + rule.maxNumber }),
-          h('span', { class: 'cc-line', text: '使用カード：' + rule.maxNumber * settings.playerCount + '枚' }),
-          h('span', { class: 'cc-line', text: '1人の手札：' + rule.handSize + '枚' }),
-          h('span', { class: 'cc-line', text: '場札：' + rule.fieldCardCount + '枚（1人' + rule.fieldCardsPerPlayer + '枚）' }),
           h('span', { class: 'cc-comment', text: info.comment })
         ]);
         b.addEventListener('click', tap(function () {
@@ -699,7 +694,7 @@
     const preview = h('div', { class: 'hs-preview' });
     const count = h('div', { class: 'hs-count' });
     const confirm = h('button', { class: 'btn btn-gold btn-lg hs-confirm', type: 'button', text: 'この4枚で決定！' });
-    const random = h('button', { class: 'btn btn-ghost', type: 'button', text: 'ランダムで4枚選ぶ' });
+    const random = h('button', { class: 'btn btn-ghost', type: 'button', text: 'ランダム', 'aria-label': 'ランダムで4枚選ぶ' });
     const reset = h('button', { class: 'btn btn-text', type: 'button', text: 'リセット' });
 
     random.addEventListener('click', tap(function () {
@@ -713,7 +708,7 @@
     }));
     let quit = null;
     if (o.onQuit) {
-      quit = h('button', { class: 'btn btn-text hs-quit', type: 'button', text: o.quitLabel || '対戦設定に戻る' });
+      quit = h('button', { class: 'btn btn-text hs-quit', type: 'button', text: o.quitLabel || '設定に戻る', 'aria-label': o.quitAria || '対戦設定に戻る' });
       quit.addEventListener('click', tap(o.onQuit));
     }
     let done = false;
@@ -921,13 +916,12 @@
     row('攻撃成功率', function (p) {
       return p.stats.attacks === 0 ? '－' : Math.round((p.stats.hits / p.stats.attacks) * 100) + '%';
     });
-    row('最大連続攻撃成功数', function (p) { return p.stats.maxCombo + ' COMBO'; });
+    row('コンボ数', function (p) { return p.stats.maxCombo + ' COMBO'; });
     row('獲得ペア数', function (p) { return p.pairs + 'ペア'; });
-    row('ガード成功回数', function (p) { return p.stats.guardSuccesses + '回'; });
-    row('残りカード枚数', function (p) { return p.remaining + '枚'; });
+    row('残りカード', function (p) { return p.remaining + '枚'; });
     if (multi) {
       row('撃破人数', function (p) { return p.stats.knockouts + '人'; });
-      row('生存ターン数', function (p) { return p.stats.turnsPlayed + 'ターン'; });
+      row('生存ターン', function (p) { return p.stats.turnsPlayed + 'ターン'; });
     }
     if (tag) row('状態', function (p) { return p.eliminated ? '脱落' : '生存'; });
     table.appendChild(tbody);
