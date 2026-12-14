@@ -330,9 +330,9 @@ async function checkSoundMenu(page, label, vp, shot) {
         const vsText = await page.evaluate(() => (document.querySelector('.vs-intro') || {}).textContent || '');
         check(/YOU/.test(vsText) && /VS/.test(vsText), label + 'VS intro text ' + vsText.slice(0, 40));
       }
-      // 対戦画面：CPUのアイコン・名前・Lv
+      // 対戦画面：CPUのアイコン・名前（レベルのバッジは表示しない）
       const areas = await page.evaluate(() => Array.from(document.querySelectorAll('.pa.is-cpu')).map((a) => ({ av: !!a.querySelector('.pa-avatar'), name: (a.querySelector('.pa-name') || {}).textContent || '' })));
-      check(areas.every((a) => a.av && /Lv\./.test(a.name)), label + 'CPU avatar/name/Lv in battle ' + areas.map((a) => a.name).join('/'));
+      check(areas.every((a) => a.av && a.name.length > 2 && !/Lv\./.test(a.name)), label + 'CPU avatar/name (no Lv) in battle ' + areas.map((a) => a.name).join('/'));
 
       let menuDone = false;
       let restarted = false;

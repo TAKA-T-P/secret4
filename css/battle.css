@@ -462,7 +462,6 @@
   font-weight: 800;
   color: var(--silver);
 }
-.battle.solo .fr-label { width: 44px; }
 /* 2枚目としてめくれる列（ゴールドの枠）／めくれない列・場札（減光） */
 .field-row.is-legal-row {
   border-color: var(--gold);

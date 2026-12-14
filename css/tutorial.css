@@ -49,8 +49,7 @@
 .tp-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 10px; align-items: flex-start; }
 .tp-avatar { width: 42px; height: 42px; font-size: 26px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); border: 2px solid var(--gold); }
 .tp-msg { flex: 1 1 auto; min-width: 0; max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-.tp-name { font-size: 11px; font-weight: 800; color: var(--silver); }
-.tp-text { margin: 2px 0 0; font-size: clamp(13px, 3.7vw, 16px); line-height: 1.5; font-weight: 700; color: #fff; }
+.tp-text { margin: 0; font-size: clamp(13px, 3.7vw, 16px); line-height: 1.5; font-weight: 700; color: #fff; }
 .tp-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 40px; }
 .tp-next { min-height: 40px; padding: 4px 22px; font-size: 15px; }
 .tp-do { margin-right: auto; font-size: 12px; font-weight: 800; color: var(--gold-3); }

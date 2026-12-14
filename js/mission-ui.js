@@ -45,9 +45,6 @@
       return h('span', { class: 'ms-star' + (on ? ' is-on' : '') + (isNew ? ' is-new' : ''), dataset: { mission: k }, text: on ? '★' : '☆' });
     }));
   }
-  function ruleLabel(d) {
-    return d === 'beginner' ? '初心者ルール' : '基本ルール';
-  }
   function lineupOf(st) {
     return S4.buildLineup({ mode: 'cpu', playerCount: st.playerCount, names: [S4.MISSION_PLAYER_NAME], levels: M().levelsOf(st) })
       .map(function (p, i) { p.seatId = i; return p; }); // プレイヤー番号（1P=0）
@@ -90,11 +87,6 @@
   }
   function pct(hits, attacks) {
     return attacks ? Math.round(hits * 100 / attacks) + '%' : '－';
-  }
-  function dateText(ms) {
-    if (!ms) return '－';
-    const d = new Date(ms);
-    return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate();
   }
 
   /* ---------------- お知らせ（保存できない場合など） ---------------- */
@@ -606,8 +598,6 @@
         h('span', { class: 'md-mstate', text: got ? '達成済み' : '未達成' })
       ]);
     });
-    const b = rec.bestRecords;
-    const played = rec.attempts > 0;
     wrap.appendChild(h('div', { class: 'md-wrap', style: { '--char': lead.themeColor }, dataset: { stage: st.id } }, [
       h('header', { class: 'md-head' }, [back, h('span', { class: 'md-chapter', text: chapter ? '第' + chapter.id + '章　' + chapter.title : 'EXTRA STAGE' }), h('span', { class: 'head-spacer' })]),
       h('div', { class: 'md-title' }, [h('span', { class: 'md-no', text: 'STAGE ' + M().stageLabel(st.id) }), h('h2', { text: st.name }), starsEl(rec.missions, { cls: 'is-large' })]),
@@ -622,23 +612,10 @@
       h('div', { class: 'md-msg' }, [S4.charAvatar(lead, 'md-msg-avatar'), h('span', { text: '「' + st.message + '」' })]),
       h('dl', { class: 'md-info' }, [
         h('div', {}, [h('dt', { text: '対戦形式' }), h('dd', { text: tag ? '2対2のタッグ戦' : st.playerCount + '人対戦（あなた＋CPU ' + lu.length + '人）' })]),
-        h('div', {}, [h('dt', { text: '使用する数字' }), h('dd', { text: '1～' + rule.maxNumber })]),
-        h('div', {}, [h('dt', { text: 'ルール' }), h('dd', { text: ruleLabel(st.difficulty) + '（場札 ' + rule.fieldCardCount + '枚）' })]),
-        h('div', {}, [h('dt', { text: '先攻' }), h('dd', { text: st.firstPlayer === 0 ? 'あなた' : 'ランダム' })])
+        h('div', {}, [h('dt', { text: '使用する数字' }), h('dd', { text: '1～' + rule.maxNumber })])
+        // 「ルール」「先攻」・プレイ記録は表示しない
       ]),
       h('div', { class: 'md-missions-box' }, [h('div', { class: 'md-sub', text: 'クリアミッション' }), h('ul', { class: 'md-missions' }, missions)]),
-      h('div', { class: 'md-record' }, [
-        h('div', { class: 'md-sub', text: 'プレイ記録' }),
-        played ? h('div', { class: 'md-rec-grid' }, [
-          h('span', { text: '挑戦 ' + rec.attempts + '回' }),
-          h('span', { text: '勝利 ' + rec.wins + '回・敗北 ' + rec.losses + '回' }),
-          h('span', { text: '勝利時の最少ターン：' + (b.minTurnsOnWin != null ? b.minTurnsOnWin + 'ターン' : '－') }),
-          h('span', { text: '勝利時の最大残り手札' + (tag ? '（チーム）' : '') + '：' + (b.maxRemainingOnWin != null ? b.maxRemainingOnWin + '枚' : '－') }),
-          h('span', { text: '勝利時の最高成功率' + (tag ? '（チーム）' : '') + '：' + (b.bestAccuracyOnWin ? pct(b.bestAccuracyOnWin.hits, b.bestAccuracyOnWin.attacks) + '（' + b.bestAccuracyOnWin.hits + '／' + b.bestAccuracyOnWin.attacks + '）' : '－') }),
-          h('span', { text: '最大コンボ' + (tag ? '（チーム）' : '') + '：' + (b.maxCombo || 0) }),
-          h('span', { text: '初回クリア：' + dateText(rec.firstClearedAt) })
-        ]) : h('p', { class: 'md-norec', text: 'まだ挑戦していません。' })
-      ]),
       h('div', { class: 'md-foot' }, [start])
     ]));
   }

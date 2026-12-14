@@ -143,7 +143,7 @@ async function startStage(page, id, label, shot) {
     check(md.teams.join() === 'black=0♠/2♣,red=1♥/3♦', label + 'detail team lineup ' + md.teams.join());
     check(/BLACK TEAM/.test(md.text) && /RED TEAM/.test(md.text) && /VS/.test(md.text) && /YOU/.test(md.text), label + 'detail team labels');
     check(md.missions[0] === 'チームで勝利する' && /チームの手札を3枚以上/.test(md.missions[1]), label + 'detail team missions ' + md.missions.join('|'));
-    check(/場札 20枚/.test(md.text) && !/中央カード/.test(md.text), label + 'detail rule uses 場札');
+    check(!/中央カード/.test(md.text) && !/プレイ記録/.test(md.text) && !/先攻/.test(md.text), label + 'detail: no play record / rule / first player rows');
     check(await within(page, '.md-teams'), label + 'team lineup within viewport');
     if (shot) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(outDir, `${engineName}-${shot}-detail-tag.png`), fullPage: true }); }
   } else {
@@ -574,7 +574,7 @@ async function runViewport(browser, vp) {
     if (id === '14') check(d.missions[2] === '攻撃を3回以上行い、成功率65％以上で勝利する', L + 'stage14 special ' + d.missions[2]);
     if (id === 'EX') {
       check(d.teams === 0 && d.opps.join('/') === '♥ ファントム①/♦ ファントム②', L + 'EX lineup (3p individual) ' + d.opps.join('/'));
-      check(/3人対戦/.test(d.text) && /基本ルール/.test(d.text) && /Lv\.MAX/.test(d.text) && /2人の最強探偵を相手に、究極の推理バトルに挑め！/.test(d.text), L + 'EX detail text');
+      check(/3人対戦/.test(d.text) && !/基本ルール/.test(d.text) && /Lv\.MAX/.test(d.text) && /2人の最強探偵を相手に、究極の推理バトルに挑め！/.test(d.text), L + 'EX detail text');
       check(d.missions.join('|') === '勝利する|手札を2枚以上残して勝利する|自分の攻撃でCPUを2人撃破して勝利する', L + 'EX missions ' + d.missions.join('|'));
     }
     check(await page.locator('.md-start').isVisible(), L + 'detail ' + id + ' start visible');

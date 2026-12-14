@@ -287,10 +287,10 @@ function layoutChecks(r, cfg, label) {
     }
   }
   check(!/\blay-(wide|tall)\b/.test(r.cls), label + 'no old lay-wide/lay-tall class');
-  // CPUのエリア：レベル表示あり・MENUなし／人間のエリア：MENUあり
+  // CPUのエリア：レベル表示なし・MENUなし／人間のエリア：MENUあり
   r.areas.forEach((a) => {
     if (a.type === 'cpu') {
-      check(/^Lv\.(1|2|3|4|5|MAX)$/.test(a.lv), label + 'CPU level badge P' + (a.p + 1) + ' ' + a.lv);
+      check(a.lv === '', label + 'no CPU level badge P' + (a.p + 1) + ' ' + a.lv);
       check(a.menus === 0, label + 'no MENU on CPU area P' + (a.p + 1));
     } else {
       check(a.menus === 1, label + 'MENU on human area P' + (a.p + 1));
@@ -306,7 +306,7 @@ function layoutChecks(r, cfg, label) {
     // 場札はすべて中央の .field-grid（CPUの列が上、自分の列が一番下。タッグ戦は敵チームの列が上）
     check(r.rows.every((row) => row.inGrid && row.area === null), label + 'all field rows in the centre grid (solo)');
     const mine = r.rows.find((row) => row.owner === 0);
-    check(!!mine && mine.name === 'YOU', label + 'own row labelled YOU');
+    check(r.rows.every((row) => row.name === null && !!row.suit), label + 'field rows show only the suit (no name)');
     check(!!mine && r.rows.every((row) => row.owner === 0 || row.t <= mine.t + 1), label + 'own field row at the bottom');
     const me = r.areas.find((a) => a.p === 0);
     if (isTag(cfg)) {

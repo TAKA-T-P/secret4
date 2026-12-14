@@ -63,7 +63,6 @@
   /** 場札の列の枠（余白＋枠線、上下・左右それぞれの合計）とラベルの幅（battle.css と対応） */
   const FIELD_ROW_PAD = 10;
   const FIELD_LABEL_W = 22;
-  const FIELD_LABEL_W_NAMED = 44;
   /** 人間1人の対戦の side（案内・セリフを手札の右に置く並べ方）で、案内の欄に必要な幅 */
   const SIDE_DOCK_CPU = 96;
   const SIDE_DOCK_ME = 112;
@@ -218,7 +217,8 @@
           h('span', { class: 'pa-suit', text: p.symbol }),
           ch ? S4.charAvatar(ch, 'pa-avatar') : null,
           h('span', { class: 'pa-name-text', text: p.name }),
-          cpu ? h('span', { class: 'pa-lv' + (this._cpuLabel(p) !== S4.cpuLevelLabel(p.level) ? ' is-label' : ''), text: this._cpuLabel(p), title: (ch ? ch.title : S4.CPU.levelName(p.level)) }) : null
+          // CPUのレベル（Lv.3 など）は表示しない。チュートリアルの「練習相手」のような役割の表示だけ残す
+          cpu && this.cpuLabels && this.cpuLabels[p.id] ? h('span', { class: 'pa-lv is-label', text: this.cpuLabels[p.id], title: (ch ? ch.title : S4.CPU.levelName(p.level)) }) : null
         ]),
         area.teamChip,
         area.guard,
@@ -359,7 +359,8 @@
             .map(function (p) { return p.id; });
         }
         order.forEach(function (pid) {
-          grid.appendChild(this._buildFieldRow(g.players[pid], { landscape: !this.solo, named: this.solo }));
+          // 列の先頭はマークだけ（名前は表示しない。その分だけ場札を大きくする）
+          grid.appendChild(this._buildFieldRow(g.players[pid], { landscape: !this.solo }));
         }, this);
         if (this.solo && this.tag) area.appendChild(this._buildTeamBar());
         area.appendChild(grid);
@@ -646,7 +647,7 @@
       const areaPad = 12;
       const cpad = 8;
       const rowPad = FIELD_ROW_PAD;
-      const lblW = FIELD_LABEL_W_NAMED;
+      const lblW = FIELD_LABEL_W;
       const teamBarH = tag ? TEAM_BAR_H : 0;
       const self = this;
 
@@ -686,7 +687,7 @@
        * cw：人間の手札のカード幅／cc：CPUの手札のカード幅（人間以下）
        * 評価：人間の手札・場札・CPUの手札の大きさを重みづけして比べる
        */
-      function attempt(arr, mode, cw, scale) {
+      function attempt(arr, mode, cw, scale, relaxed) {
         const cc = Math.max(28, Math.round(cw * scale));
         const full = W - boardPad;
         const half = (W - boardPad - gap) / 2;
@@ -730,13 +731,16 @@
           if (midH < areaH('tall', cc)) return null;
           regW = W - boardPad - 2 * (S + gap);
         }
-        if (regW < 150 || midH < 110) return null;
+        // relaxed：どの候補も収まらない小さい画面（ブラウザのバーで縦が狭いスマートフォンなど）用に条件をゆるめる
+        if (regW < (relaxed ? 100 : 150) || midH < (relaxed ? 60 : 110)) return null;
         const c = fitField(regW, midH, cw);
-        if (c.sw < Math.max(24, cw * 0.5)) return null;
+        if (c.sw < (relaxed ? 14 : Math.max(24, cw * 0.5))) return null;
         const Ah = areaH(pm.me, cw);
         const Ac = areaH(pm.top, cc);
         const Aa = pm.ally ? areaH(pm.ally, cc) : Ac;
-        return { arr: arr, mode: mode, pm: pm, cw: cw, cc: cc, Ah: Ah, Ac: Ac, Aa: Aa, S: S, midH: midH, field: c, score: cw + 0.9 * c.sw + 0.5 * cc };
+        // relaxed：場札が小さくなりやすいので、手札より場札の大きさを優先する
+        const score = relaxed ? 0.5 * cw + 2 * c.sw + 0.3 * cc : cw + 0.9 * c.sw + 0.5 * cc;
+        return { arr: arr, mode: mode, pm: pm, cw: cw, cc: cc, Ah: Ah, Ac: Ac, Aa: Aa, S: S, midH: midH, field: c, score: score };
       }
 
       const arrs = [];
@@ -747,27 +751,34 @@
         if (n >= 2) arrs.push({ type: 'ring' });
       }
       let best = null;
-      arrs.forEach(function (arr) {
-        ['wide', 'tall'].forEach(function (mode) {
-          [1, 0.85, 0.7].forEach(function (scale) {
-            for (let cw = 124; cw >= 28; cw -= 2) {
-              const r = attempt(arr, mode, cw, scale);
-              if (r) {
-                if (!best || r.score > best.score) best = r;
-                break;
+      const search = function (relaxed) {
+        arrs.forEach(function (arr) {
+          ['wide', 'tall'].forEach(function (mode) {
+            [1, 0.85, 0.7].forEach(function (scale) {
+              for (let cw = 124; cw >= 28; cw -= 2) {
+                const r = attempt(arr, mode, cw, scale, relaxed);
+                if (r) {
+                  if (!best || r.score > best.score) best = r;
+                  // relaxed では手札を小さくして場札を大きくする組み合わせも比べる
+                  if (!relaxed) break;
+                }
               }
-            }
+            });
           });
         });
-      });
+      };
+      search(false);
+      // 収まる候補がない：条件をゆるめて探し直す（場札が小さくなっても、ほかのエリアに重ならない配置を優先する）
+      if (!best) search(true);
       if (!best) {
-        // 非常に小さい画面：最小サイズで縦に並べる
+        // 非常に小さい画面：最小サイズで縦に並べる（幅に余裕があれば案内・セリフを手札の右に置き、エリアを低くする）
         const cw = 28;
-        const A = areaH('tall', cw);
+        const md = W - boardPad >= needW('side', cw) ? 'side' : 'tall';
+        const A = areaH(md, cw);
         const arr = tag ? { type: 'tag', k: 1, ally: 'row' } : { type: 'stack', k: 1 };
-        const midH = Math.max(100, H - boardPad - (n + 1) * (A + gap));
-        best = { arr: arr, mode: 'tall', pm: { top: 'tall', ally: 'tall', me: 'tall' }, cw: cw, cc: cw, Ah: A, Ac: A, Aa: A, S: 0, midH: midH, field: fitField(W - boardPad, midH, cw) };
-        best.field.sw = Math.max(20, best.field.sw);
+        const midH = Math.max(60, H - boardPad - (n + 1) * (A + gap));
+        best = { arr: arr, mode: 'tall', pm: { top: md, ally: md, me: md }, cw: cw, cc: cw, Ah: A, Ac: A, Aa: A, S: 0, midH: midH, field: fitField(W - boardPad, midH, cw) };
+        best.field.sw = Math.max(14, best.field.sw);
       }
       if (!this.fieldCols) this.fieldCols = best.field.f;
       this.lay = best;

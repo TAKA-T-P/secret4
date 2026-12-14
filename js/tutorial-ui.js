@@ -67,7 +67,6 @@
         h('div', { class: 'tp-body' }, [
           S4.charAvatar(ch, 'tp-avatar'),
           h('div', { class: 'tp-msg' }, [
-            h('div', { class: 'tp-name', text: ch.icon + ' ' + ch.name + 'のアドバイス' }),
             p.text,
             p.visual
           ])

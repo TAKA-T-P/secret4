@@ -166,8 +166,6 @@
 .md-mtext small { font-size: 11px; color: var(--text-dim); font-weight: 800; }
 .md-mstate { font-size: 12px; font-weight: 900; color: var(--text-dim); white-space: nowrap; }
 .md-mission.is-got .md-mstate { color: var(--gold-3); }
-.md-rec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 12px; font-size: 13px; color: var(--silver); }
-.md-norec { margin: 0; font-size: 13px; color: var(--text-dim); }
 .md-foot { display: flex; justify-content: center; padding-top: 6px; }
 .md-start { width: min(420px, 100%); }
 
