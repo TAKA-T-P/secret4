@@ -125,6 +125,9 @@
       this.busy = true;
       try {
         this.ready = false;
+        // 「もどる」で戻れるのは、この呼び出しの中で表示した説明（操作をはさまずに続く説明）だけ。
+        // 操作したあとの説明には戻らない（ゲームの状態は戻せないため）
+        const first = this.index;
         for (;;) {
           const s = this.current();
           if (!s) {
@@ -136,8 +139,13 @@
               if (kind === 'turnEnd') return true; // 次のターンの説明は、そのフェーズになってから
               return this._fail(s, phase, 'say_phase_mismatch');
             }
-            const ok = this.ui ? await this.ui.say(s, ctx) : true;
+            const canBack = this.index > first;
+            const ok = this.ui ? await this.ui.say(s, ctx, { canBack: canBack }) : true;
             if (this.disposed || !ok) return false;
+            if (ok === 'back') {
+              if (canBack) this.index--; // 1つ前の説明をもう一度表示する
+              continue;
+            }
             this.index++;
             continue;
           }

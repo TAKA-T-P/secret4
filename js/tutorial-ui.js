@@ -54,6 +54,18 @@
         self.pending = null;
         r(true);
       });
+      // 「もどる」：同じ場面の1つ前の説明に戻る（操作をはさんだ説明には戻らない。戻れないときは押せない）
+      p.back = h('button', { class: 'btn btn-ghost tp-back', type: 'button', hidden: true }, [h('span', { class: 'tp-back-arrow', text: '◀ ' }), 'もどる']);
+      p.back.addEventListener('click', function () {
+        if (!self.pending || p.back.disabled) return;
+        S4.Audio.unlock();
+        S4.Audio.play('tap');
+        p.back.disabled = true;
+        p.next.disabled = true;
+        const r = self.pending;
+        self.pending = null;
+        r('back');
+      });
       p.hint = h('span', { class: 'tp-do', hidden: true, text: '光っているところを操作してね' });
       const ch = pico();
       this.el = h('aside', { id: 'tut-panel', class: 'tut-panel', hidden: true, 'aria-label': 'チュートリアルの説明' }, [
@@ -71,7 +83,7 @@
             p.visual
           ])
         ]),
-        h('div', { class: 'tp-foot' }, [p.hint, p.next])
+        h('div', { class: 'tp-foot' }, [p.hint, h('div', { class: 'tp-btns' }, [p.back, p.next])])
       ]);
       this.parts = p;
       $('app').appendChild(this.el);
@@ -95,7 +107,7 @@
     },
 
     /** 説明を表示し「つぎへ」を待つ（Promise<boolean>） */
-    say(step, ctx) {
+    say(step, ctx, opts) {
       this.build();
       this.cancel();
       const p = this.parts;
@@ -105,6 +117,8 @@
       p.hint.hidden = true;
       p.next.hidden = false;
       p.next.disabled = false;
+      p.back.hidden = false;
+      p.back.disabled = !(opts && opts.canBack);
       this.el.classList.add('is-say');
       this.el.classList.remove('is-do');
       const self = this;
@@ -120,6 +134,7 @@
       p.text.textContent = step.text || '';
       renderVisual(p.visual, null, ctx);
       p.next.hidden = true;
+      p.back.hidden = true;
       p.hint.hidden = step.type !== 'do';
       p.hint.textContent = step.type === 'do' ? '光っているところを操作してね' : '';
       this.el.classList.toggle('is-do', step.type === 'do');
@@ -133,6 +148,7 @@
       this.cancel();
       const p = this.parts;
       p.next.hidden = true;
+      p.back.hidden = true;
       p.hint.hidden = false;
       p.hint.textContent = '光っているボタンでクリア画面へ進もう！';
       this.el.classList.remove('is-say', 'is-pico');
@@ -152,6 +168,7 @@
       this.parts.text.textContent = '';
       renderVisual(this.parts.visual, null);
       this.parts.next.hidden = true;
+      this.parts.back.hidden = true;
       this.parts.hint.hidden = true;
     }
   };

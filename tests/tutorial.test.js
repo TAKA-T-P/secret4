@@ -260,6 +260,38 @@ test('操作制限：説明（つぎへ）を待っている間は、人間の�
   eq(s.ctrl.current().id, 't1-flip1');
 });
 
+test('もどる：同じ場面の1つ前の説明に戻れる。最初の説明・操作のあとの説明では戻れない', async function () {
+  const s = await startedGame();
+  const seen = [];
+  let release = null;
+  s.ctrl.ui = { say: function (step, ctx, opts) { seen.push(step.id + ':' + !!(opts && opts.canBack)); return new Promise(function (res) { release = res; }); }, instruct: function () {} };
+  const tick = function () { return new Promise(function (r) { setImmediate(r); }); };
+  const p = s.ctrl.checkpoint(s.game.phase, 'input');
+  await tick();
+  ok(seen.length >= 1 && /:false$/.test(seen[0]), 'first explanation cannot go back ' + seen[0]);
+  const firstId = seen[0].split(':')[0];
+  release('back'); // 戻れないときは同じ説明のまま
+  await tick();
+  eq(seen[1], firstId + ':false', 'back on the first explanation stays');
+  release(true);
+  await tick();
+  if (s.ctrl.current().type === 'say') {
+    const secondId = s.ctrl.current().id;
+    ok(/:true$/.test(seen[seen.length - 1]), 'second explanation can go back');
+    release('back');
+    await tick();
+    eq(seen[seen.length - 1], firstId + ':false', 'went back to the previous explanation');
+    release(true);
+    await tick();
+    eq(s.ctrl.current().id, secondId, 'next again shows the second explanation');
+  }
+  for (let i = 0; i < 20 && s.ctrl.busy; i++) { release(true); await tick(); }
+  ok(await p);
+  eq(s.ctrl.current().id, 't1-flip1');
+  // 操作のあとの最初の説明では戻れない（ゲームの状態は戻せない）
+  ok(seen.every(function (x, i) { return i === 0 || x.indexOf(firstId + ':true') < 0; }), 'the first explanation is never back-able');
+});
+
 test('ピコの固定操作：ピコの番でステップの準備ができたときだけ plan を返し、通常のCPUの思考を使わない', async function () {
   const r = await T.simulate();
   ok(r.ok);

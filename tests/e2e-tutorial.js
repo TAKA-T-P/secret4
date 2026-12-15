@@ -270,6 +270,7 @@ async function runViewport(browser, vp) {
     let handWrongDone = false;
     let fieldWrongDone = false;
     let dblDone = false;
+    let backDone = false;
     let resized = false;
     let handShot = false;
     let battleShot = false;
@@ -298,6 +299,23 @@ async function runViewport(browser, vp) {
           const i1 = await stepIndex(page);
           check(i1 === i0 + 1, label + 'double-click つぎへ advances one step (' + i0 + '→' + i1 + ')');
           return true;
+        }
+        // もどる（Ver.2.1.0）：同じ場面の1つ前の説明に戻る。戻った説明でも「つぎへ」で進める
+        if (!backDone && dblDone && st.next && st.screen === 'screen-battle') {
+          const b = await page.evaluate(() => { const e = document.querySelector('.tp-back'); return { vis: !!e && !e.closest('[hidden]') && e.offsetParent !== null, en: !!e && !e.disabled }; });
+          if (b.vis && b.en) {
+            backDone = true;
+            const i0 = await stepIndex(page);
+            const t0 = st.text;
+            await page.locator('.tp-back').click();
+            await page.waitForTimeout(300);
+            const i1 = await stepIndex(page);
+            const t1 = await page.evaluate(() => document.querySelector('.tp-text').textContent);
+            check(i1 === i0 - 1 && t1 !== t0, label + 'もどる shows the previous explanation (' + i0 + '→' + i1 + ')');
+            const geo = await page.evaluate(() => { const bk = document.querySelector('.tp-back').getBoundingClientRect(); const nx = document.querySelector('.tp-next').getBoundingClientRect(); return { left: bk.right <= nx.left + 1, w: bk.width }; });
+            check(geo.left && geo.w > 0, label + 'もどる is placed left of つぎへ');
+            return true;
+          }
         }
         return false;
       },
