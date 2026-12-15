@@ -459,5 +459,25 @@ test('2.0.1 引き継ぎ：リセット後は改定の案内を表示しない�
   eq(S4.MISSION_STAGES.length * 3 - 54, 3);
 });
 
+test('2.1.0 エンディング演出：EXクリア済みで未視聴のときだけ必要。見た記録は保存され、リセットで消える', function () {
+  const ls = fakeStorage();
+  const a = newStore(ls);
+  a.load();
+  ok(!a.needsEnding(), 'EX未クリアでは不要');
+  const r = S4.Mission.emptyRecord();
+  r.missions.win = true;
+  a.state.stages[S4.MISSION_EX_ID] = r;
+  ok(a.needsEnding());
+  a.markEndingSeen();
+  ok(!a.needsEnding());
+  const b = newStore(ls);
+  b.load();
+  eq([b.state.endingSeen, b.needsEnding()], [true, false]);
+  b.reset();
+  eq(b.state.endingSeen, false);
+  // 2.1.0 より前の記録（endingSeen がない）・不正な値は未視聴
+  eq(S4.MissionStorage.sanitize({ endingSeen: 'yes' }).endingSeen, false);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

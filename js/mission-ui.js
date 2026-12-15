@@ -178,7 +178,10 @@
       this.app.endBattle();
       this.app.game = null;
       if (S4.StoryUI) S4.StoryUI.stop();
+      // EXをクリア済みでエンディング演出をまだ見ていない（リザルトから直接戻った・以前の版でクリアした）なら先に表示する
+      if (store().needsEnding()) return this.playEnding(function () { self.openSelect(opts); });
       renderSelect({
+        onEnding: function () { self.playEnding(function () { self.openSelect(); }); },
         onStage: function (id) { self.openDetail(id); },
         onCaseFile: function () { self.openCaseFile('items'); },
         onTitle: function () { self.app.goTitle(); },
@@ -323,6 +326,7 @@
       const self = this;
       return {
         onStory: function () { self.readNewStories(); },
+        onEnding: function () { self.playEnding(function () { self.backToResult(); }); },
         onNext: function (id) { self.openDetail(id); },
         onRetry: function () { self.retry(); },
         onSelect: function () { self.openSelect({ focus: self.stageId }); },
@@ -341,8 +345,11 @@
       if (!r || !r.outcome) return;
       const ids = r.outcome.diff.newStories.slice();
       const next = this.nextAfterClear(r.outcome);
+      // EXクリアのストーリーのあと（スキップしたときも）、エンディング演出 → リザルト
+      const ending = store().needsEnding();
+      if (ending) S4.BGM.prepare('ending');
       this.playStories(ids, {
-        doneLabel: next ? next.label : 'リザルトに戻る',
+        doneLabel: next ? next.label : (ending ? 'エンディングへ ▶' : 'リザルトに戻る'),
         onDone: function (how) {
           r.storiesDone = true;
           if (next && how === 'read') {
@@ -350,11 +357,23 @@
             self.flushCelebrations();
             return;
           }
-          renderResult(self.stage(), r.game, r.outcome, r.info, self.resultHandlers(), { noAnim: true, storiesDone: true });
-          self.app.show('mission-result');
-          self.flushCelebrations();
+          if (ending) return self.playEnding(function () { self.backToResult(); });
+          self.backToResult();
         }
       });
+    },
+
+    /** ストーリー・エンディングのあと、リザルトに戻る */
+    backToResult: function () {
+      const r = this.resultInfo;
+      renderResult(this.stage(), r.game, r.outcome, r.info, this.resultHandlers(), { noAnim: true, storiesDone: true });
+      this.app.show('mission-result');
+      this.flushCelebrations();
+    },
+
+    /** エンディング演出（ending-ui.js）。見終わった・スキップしたら「見た」と記録し、ステージ選択に王冠を出す */
+    playEnding: function (done) {
+      S4.EndingUI.play({ onDone: function () { store().markEndingSeen(); done(); } });
     },
 
     /** クリア後に進める次のステージ（リザルトの「次のステージへ」「EXステージへ」と同じ条件） */
@@ -513,6 +532,9 @@
     back.addEventListener('click', tap(handlers.onTitle));
     const file = h('button', { class: 'btn btn-ghost ms-file-btn', type: 'button', dataset: { action: 'casefile' } }, [h('span', { class: 'ico', text: '📁' }), '事件ファイル']);
     file.addEventListener('click', tap(handlers.onCaseFile));
+    // 一度エンディング演出を見たら、右上の王冠からもう一度見られる（Ver.2.1.0）
+    const crown = !state.endingSeen ? null : h('button', { class: 'ms-crown', type: 'button', text: '👑', title: 'エンディングを見る', 'aria-label': 'エンディングをもう一度見る', dataset: { action: 'ending' } });
+    if (crown) crown.addEventListener('click', tap(handlers.onEnding));
     const rank = M().rankInfo(pr.rank);
     const summary = h('div', { class: 'ms-summary' }, [
       h('div', { class: 'ms-rank-box' }, [h('span', { class: 'ms-rank-lbl', text: '探偵ランク' }), rankEl(pr.rank, 'is-large')]),
@@ -558,7 +580,7 @@
       h('header', { class: 'ms-head' }, [
         back,
         h('div', { class: 'ms-titles' }, [h('h2', { class: 'ms-title', text: '名探偵への道' }), h('div', { class: 'ms-subtitle', text: '消えた4つの秘宝' })]),
-        h('span', { class: 'head-spacer' })
+        h('span', { class: 'head-spacer ms-head-right' }, [crown])
       ]),
       summary,
       h('div', { class: 'ms-chapters' }, exBlock ? chapters.concat([exBlock]) : chapters),
@@ -738,23 +760,28 @@
       sb.addEventListener('click', tap(handlers.onStory));
       btns.push(sb);
     }
+    if (won && !showStoryBtn && M().isEx(st.id) && store().needsEnding()) {
+      const en = h('button', { class: 'btn btn-gold btn-lg mr-ending', type: 'button', text: 'エンディングを見る', dataset: { action: 'ending' } });
+      en.addEventListener('click', tap(handlers.onEnding));
+      btns.push(en);
+    }
     const next = M().nextStage(st.id);
     if (won && next && after.unlocked[next.id]) {
-      const nb = h('button', { class: 'btn ' + (showStoryBtn ? 'btn-ghost' : 'btn-gold btn-lg') + ' mr-next', type: 'button', text: '次のステージへ ▶', dataset: { action: 'next' } });
+      const nb = h('button', { class: 'btn ' + (showStoryBtn ? 'btn-ghost' : 'btn-gold btn-lg') + ' mr-next', type: 'button', text: '次のステージ ▶', dataset: { action: 'next' } });
       nb.addEventListener('click', tap(function () { handlers.onNext(next.id); }));
       btns.push(nb);
     }
     if (won && st.id === 18 && after.exUnlocked) {
       const ex = M().exStage();
-      const eb = h('button', { class: 'btn btn-ghost mr-ex', type: 'button', text: 'EXステージへ ▶', dataset: { action: 'ex' } });
+      const eb = h('button', { class: 'btn btn-ghost mr-ex', type: 'button', text: 'EXステージ ▶', dataset: { action: 'ex' } });
       eb.addEventListener('click', tap(function () { handlers.onNext(ex.id); }));
       if (!showStoryBtn) btns.push(eb);
     }
     const retry = h('button', { class: 'btn ' + (won ? 'btn-ghost' : 'btn-gold btn-lg') + ' mr-retry', type: 'button', text: 'もう一度挑戦', dataset: { action: 'retry' } });
     retry.addEventListener('click', tap(handlers.onRetry));
-    const sel = h('button', { class: 'btn btn-ghost mr-select', type: 'button', text: 'ステージ選択へ戻る', dataset: { action: 'select' } });
+    const sel = h('button', { class: 'btn btn-ghost mr-select', type: 'button', text: 'ステージ選択', dataset: { action: 'select' } });
     sel.addEventListener('click', tap(handlers.onSelect));
-    const title = h('button', { class: 'btn btn-text mr-title-btn', type: 'button', text: 'タイトルに戻る', dataset: { action: 'title' } });
+    const title = h('button', { class: 'btn btn-ghost mr-title-btn', type: 'button', text: 'タイトル', dataset: { action: 'title' } });
     title.addEventListener('click', tap(handlers.onTitle));
     btns.push(retry, sel, title);
 

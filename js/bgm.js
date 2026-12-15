@@ -2,6 +2,8 @@
  * SECRET 4 - bgm.js
  * BGMの再生管理（Web Audio API の AudioBufferSourceNode を使用）。
  *   S4.BGM.play('title')        指定したBGMへ（同じ曲なら最初から再生し直さない。違う曲ならクロスフェード）
+ *   S4.BGM.play('ending', { at }) at()：曲が鳴り始める時点の再生位置（秒）。映像に合わせる曲で使う
+ *   S4.BGM.prepare('ending')    先に読み込んでおく（OFF・失敗でもエラーにしない）
  *   S4.BGM.crossfadeTo('climax') play と同じ
  *   S4.BGM.stop(fadeMs)         フェードアウトして停止
  *   S4.BGM.pause() / resume()   一時停止・再開（再開は止めた位置から）
@@ -58,6 +60,7 @@
     paused: false, // pause() による一時停止
     hidden: false, // タブ非表示
     saved: null, // 一時停止した曲と位置 { id, pos }
+    cue: null, // 映像に合わせる曲の再生位置を返す関数（desired の曲だけに使う）
     requests: 0 // 切り替え要求の通し番号（古い読み込み完了を無視するため）
   };
 
@@ -125,6 +128,7 @@
   function position(cur, c) {
     const r = loopRange(cur.id, cur.buffer);
     let pos = cur.offset + Math.max(0, c.currentTime - cur.startedAt);
+    if ((trackCfg(cur.id) || {}).loop === false) return Math.min(pos, r.end); // ループしない曲は最後で止まったまま
     if (r.end > 0 && pos >= r.end) {
       const len = r.end - r.start;
       pos = len > 0 ? r.start + ((pos - r.start) % len) : 0;
@@ -201,7 +205,8 @@
       if (st.current && st.current.id === want) return;
       const fade = cfg.crossfadeMs || 800;
       let offset = 0;
-      if (st.saved && st.saved.id === want) offset = st.saved.pos;
+      if (st.cue) offset = Math.min(Math.max(0, Number(st.cue()) || 0), buf.duration || 0);
+      else if (st.saved && st.saved.id === want) offset = st.saved.pos;
       st.saved = null;
       if (st.current) stopCurrent(fade, false);
       st.current = startSource(want, buf, c2, offset, st.current ? fade : (offset ? 300 : fade));
@@ -211,14 +216,21 @@
   }
 
   const BGM = {
-    play: function (id) {
+    play: function (id, opts) {
       if (id == null) return;
       st.desired = id;
+      st.cue = (opts && opts.at) || null;
       sync();
+    },
+    /** 先に読み込む。完了・失敗・BGMがOFF のいずれでも解決する Promise を返す */
+    prepare: function (id) {
+      if (!st.enabled) return Promise.resolve();
+      return load(id).then(function () {}, function () {});
     },
     crossfadeTo: function (id) { BGM.play(id); },
     stop: function (fadeMs) {
       st.desired = null;
+      st.cue = null;
       st.saved = null;
       st.requests++;
       stopCurrent(fadeMs == null ? (CFG() || {}).fadeOutMs : fadeMs, false);
@@ -289,6 +301,7 @@
       st.fading = [];
       st.tracks = {};
       st.desired = null;
+      st.cue = null;
       st.saved = null;
       st.paused = false;
       st.hidden = false;

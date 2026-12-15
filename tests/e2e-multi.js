@@ -336,8 +336,7 @@ async function chooseHand(page, cfg, step, picks, shotName) {
     if (values.indexOf(v) < 0) values.push(v);
   }
   for (const v of values) await page.locator('.hs-card').nth(v - 1).click();
-  const prev = await page.locator('.hs-preview .big').allTextContents();
-  check(JSON.stringify(prev.map(Number)) === JSON.stringify(values.slice().sort((a, b) => a - b)), 'preview ascending');
+  check((await page.locator('.hs-card.is-selected').count()) === 4, '4 cards selected');
   if (shotName) await page.screenshot({ path: shotName + '-hand.png' });
   await page.locator('.hs-confirm').click();
   check((await page.locator('#hand-inner .hs-card').count()) === 0, 'hand cleared after confirm');

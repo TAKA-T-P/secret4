@@ -97,10 +97,10 @@ test('BGM: 画面とBGMの対応表（タイトル系＝title／手札選択・�
   eq([m.pass, m.hand], ['setup', 'setup']);
   eq(m.battle, 'battle');
   eq(m.result, 'result');
-  eq(Object.keys(S4.AUDIO_CONFIG.bgm).sort(), ['battle', 'climax', 'result', 'setup', 'title']);
+  eq(Object.keys(S4.AUDIO_CONFIG.bgm).sort(), ['battle', 'climax', 'ending', 'result', 'setup', 'title']);
   Object.keys(S4.AUDIO_CONFIG.bgm).forEach(function (k) {
     const t = S4.AUDIO_CONFIG.bgm[k];
-    ok(t.src === 'assets/audio/bgm/' + k + '.mp3' && t.loop === true && 'loopStart' in t && 'loopEnd' in t && t.volumeMultiplier === 1, 'track config ' + k);
+    ok(t.src === 'assets/audio/bgm/' + k + '.mp3' && t.loop === (k !== 'ending') && 'loopStart' in t && 'loopEnd' in t && t.volumeMultiplier === 1, 'track config ' + k);
   });
 });
 
@@ -112,7 +112,7 @@ test('BGM: 音源が未配置（enabled:false）なら読み込まず、エラ�
   eq(e.calls.length, 0, 'no load');
   eq(S4.BGM.getState().current, null);
   eq(S4.BGM.getState().status.title, 'disabled');
-  eq(S4.BGM.unavailable().length, 5, 'developer can see unavailable tracks');
+  eq(S4.BGM.unavailable().length, 6, 'developer can see unavailable tracks');
 });
 
 test('BGM: 同じBGMの画面間では最初から再生し直さない', async function () {
@@ -263,6 +263,41 @@ test('BGM: ループ範囲（loopStart / loopEnd）を指定できる', async fu
   ok(Math.abs(e.c.sources[1].offset - 14) < 1e-6, 'wrapped offset ' + e.c.sources[1].offset);
   S4.AUDIO_CONFIG.bgm.battle.loopStart = null;
   S4.AUDIO_CONFIG.bgm.battle.loopEnd = null;
+});
+
+test('BGM: ending はループせず、演出の経過時間に合わせた位置から鳴る（読み込みの遅れ・途中でON・曲の終わりの後）', async function () {
+  const e = setup();
+  let sec = 0.5;
+  S4.BGM.play('ending', { at: function () { return sec; } });
+  await flush();
+  eq([e.c.sources[0].loop, e.c.sources[0].offset], [false, 0.5]);
+  // 途中でOFF → ON：OFFの間に進んだ分も合わせる
+  S4.BGM.setEnabled(false);
+  sec = 12;
+  S4.BGM.setEnabled(true);
+  await flush();
+  eq(e.c.sources[1].offset, 12);
+  // 曲が終わった後に一時停止・再開しても、最初から鳴り直さない
+  sec = 99;
+  e.c.currentTime += 200;
+  S4.BGM.pause();
+  S4.BGM.resume();
+  await flush();
+  eq(e.c.sources[2].offset, 60);
+  // 別の曲に切り替えたら、位置の指定は残らない
+  S4.BGM.play('result');
+  await flush();
+  eq(e.c.sources[3].offset, 0);
+});
+
+test('BGM: prepare は先に読み込むだけ。OFF・読み込み失敗でもエラーにならない', async function () {
+  const e = setup({ fail: ['ending'] });
+  await S4.BGM.prepare('ending');
+  await S4.BGM.prepare('title');
+  eq([e.calls.length, e.c.sources.length], [2, 0]);
+  S4.BGM.setEnabled(false);
+  await S4.BGM.prepare('battle');
+  eq(e.calls.length, 2);
 });
 
 test('BGM: 再戦（リザルト → 手札選択）で setup に、対戦開始で battle に切り替わる。終盤戦の後でも同じ', async function () {

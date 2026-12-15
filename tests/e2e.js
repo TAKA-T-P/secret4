@@ -69,19 +69,18 @@ async function chooseHand(page, values, vp, tag) {
   const confirm = page.locator('.hs-confirm');
   check(await confirm.isDisabled(), 'confirm disabled at 0 cards');
   for (let i = 0; i < 3; i++) await page.locator('.hs-card').nth(values[i] - 1).click();
-  check((await page.locator('.hs-count').textContent()) === '3/4枚', '3/4枚 display');
+  check((await page.locator('.hs-card.is-selected').count()) === 3, '3 cards selected');
   check(await confirm.isDisabled(), 'confirm disabled at 3 cards');
   // 選択解除
   await page.locator('.hs-card').nth(values[0] - 1).click();
-  check((await page.locator('.hs-count').textContent()) === '2/4枚', 'deselect works');
+  check((await page.locator('.hs-card.is-selected').count()) === 2, 'deselect works');
   await page.locator('.hs-card').nth(values[0] - 1).click();
   await page.locator('.hs-card').nth(values[3] - 1).click();
   // 5枚目は選べない
   const other = [1, 2, 3, 4, 5, 6, 7, 8].find((n) => values.indexOf(n) < 0);
   await page.locator('.hs-card').nth(other - 1).click();
-  check((await page.locator('.hs-count').textContent()) === '4/4枚', 'cannot select 5th');
-  const prev = await page.locator('.hs-preview .big').allTextContents();
-  check(JSON.stringify(prev.map(Number)) === JSON.stringify(values.slice().sort((a, b) => a - b)), 'preview ascending: ' + prev);
+  check((await page.locator('.hs-card.is-selected').count()) === 4, 'cannot select 5th');
+  check((await page.locator('#hand-inner .hs-preview-box').count()) === 0, 'no hand preview box');
   // Ver.2.0.2：「ランダム」「リセット」（「設定に戻る」）が1行に並び、文字が折り返さない
   const sub = await page.evaluate(() => Array.from(document.querySelectorAll('.hs-sub-actions .btn')).map((e) => {
     const r = e.getBoundingClientRect();
@@ -91,7 +90,7 @@ async function chooseHand(page, values, vp, tag) {
     sub.every((b) => b.y === sub[0].y && b.one), 'hand-select sub buttons in one row ' + JSON.stringify(sub));
   // ランダムも試す（その後、指定の手札に戻す）
   await page.locator('.hs-sub-actions .btn-ghost').click();
-  check((await page.locator('.hs-count').textContent()) === '4/4枚', 'random selects 4');
+  check((await page.locator('.hs-card.is-selected').count()) === 4, 'random selects 4');
   await page.locator('.hs-sub-actions .btn-text').click(); // reset
   for (const v of values) await page.locator('.hs-card').nth(v - 1).click();
   check(!(await confirm.isDisabled()), 'confirm enabled at 4');

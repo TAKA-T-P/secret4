@@ -75,7 +75,6 @@
   .pa-suit { width: 22px; height: 22px; font-size: 15px; }
   .pa-dock .guide { font-size: 15px; }
   .num-btn { font-size: 18px; min-height: 40px; }
-  .ap-pick-value { font-size: 20px; }
   .btn-attack { min-height: 44px; font-size: 15px; }
   .btn-cancel { min-height: 36px; }
   .ap-side { width: clamp(96px, 26%, 130px); }
@@ -93,7 +92,6 @@
   .mode-row .num-btn { min-height: 38px; }
   .mode-row .ap-side { gap: 4px; }
   .mode-row .btn-cancel { min-height: 34px; }
-  .mode-row .ap-pick { display: none; }
 }
 
 /* ---------- 大きな画面（PC） ---------- */
@@ -106,4 +104,37 @@
 @media (hover: hover) {
   .btn:hover:not(:disabled) { filter: brightness(1.1); }
   .num-btn:hover { filter: brightness(1.2); }
+}
+
+/* ---------- スマートフォン縦：画面の下のボタンをフッターとして固定（Ver.2.1.0） ----------
+   対戦のリザルト・ステージ詳細（チャレンジ開始！）・ミッションリザルト。本文だけがスクロールする。
+   対戦のリザルトは90°・180°回転するため sticky を使わない（WebKit は90°回転した要素の中の sticky の位置を誤る）。 */
+@media (max-width: 600px) and (orientation: portrait) {
+  #mission-detail-inner, #mission-result-inner { padding-bottom: 0; }
+  #mission-detail-inner, #mission-result-inner { display: flex; flex-direction: column; }
+  #mission-detail-inner > *, #mission-result-inner > * { flex: 1 0 auto; }
+  .result-inner { padding: 0; overflow: hidden; }
+  .res-wrap { width: 100%; height: 100%; margin: 0; gap: 0; }
+  .res-body {
+    flex: 1 1 0; min-height: 0; align-self: stretch;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: calc(12px + var(--safe-t)) calc(12px + var(--safe-r)) 12px calc(12px + var(--safe-l));
+  }
+  .res-body > * { flex: none; max-width: 100%; } /* 縮むと成績表が隠れる */
+  .md-foot, .mr-actions {
+    position: sticky; bottom: 0; z-index: 5; order: 1;
+    margin: auto calc(-12px - var(--safe-r)) 0 calc(-12px - var(--safe-l));
+  }
+  .res-actions, .md-foot, .mr-actions {
+    width: auto; align-self: stretch;
+    padding: 8px calc(12px + var(--safe-r)) calc(10px + var(--safe-b)) calc(12px + var(--safe-l));
+    border-top: 1px solid rgba(242, 201, 76, 0.3);
+    background: var(--navy-900);
+  }
+  .res-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .res-actions .btn { min-height: 46px; padding: 6px 8px; font-size: 15px; white-space: nowrap; }
+  .res-actions .btn:first-child { grid-column: 1 / -1; font-size: 17px; }
+  .result-inner.rot-90 .res-actions, .result-inner.rot-270 .res-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .result-inner.rot-90 .res-actions .btn:first-child, .result-inner.rot-270 .res-actions .btn:first-child { grid-column: auto; }
 }

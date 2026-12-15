@@ -12,11 +12,11 @@
   'use strict';
   const S4 = (root.S4 = root.S4 || {});
 
-  function track(id) {
+  function track(id, loop) {
     return {
       src: 'assets/audio/bgm/' + id + '.mp3',
       enabled: true, // 音源を配置済み（assets/audio/bgm/）。外す場合は false にする
-      loop: true,
+      loop: loop !== false,
       loopStart: null, // ループ開始位置（秒）。null なら曲の先頭
       loopEnd: null, // ループ終了位置（秒）。null なら曲の最後
       volumeMultiplier: 1.0
@@ -24,13 +24,14 @@
   }
 
   S4.AUDIO_CONFIG = {
-    /** BGM（すべてループ再生） */
+    /** BGM（ending 以外はループ再生） */
     bgm: {
       title: track('title'), // タイトル・メニュー
       setup: track('setup'), // 手札選択・作戦準備
       battle: track('battle'), // 通常対戦
       climax: track('climax'), // 終盤戦
-      result: track('result') // リザルト
+      result: track('result'), // リザルト
+      ending: track('ending', false) // エンディング演出（EXクリア後。1回だけ再生。ending-ui.js）
     },
 
     /** 画面 → 再生するBGM（null は変更しない） */

@@ -355,18 +355,6 @@
   gap: 6px;
   justify-content: center;
 }
-.ap-pick {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 2px 8px;
-  border-radius: 10px;
-  background: rgba(5, 10, 28, 0.6);
-  border: 1px dashed rgba(242, 201, 76, 0.5);
-}
-.ap-pick-value { font-family: var(--font-display);
-  font-weight: 900; font-size: 26px; color: var(--gold); min-width: 1.4em; text-align: center; line-height: 1.2; }
 .btn-attack {
   min-height: 50px;
   font-size: 17px;
@@ -756,7 +744,6 @@
 .co-box .ap-main { flex-direction: column; gap: 8px; }
 .co-box .ap-side { width: auto; flex-direction: row; align-items: stretch; }
 .co-box .ap-side > * { flex: 1 1 0; }
-.co-box .ap-pick { flex: 0 0 auto; }
 .co-box.ap-wide .ap-main { flex-direction: row; }
 .co-box.ap-wide .ap-side { width: clamp(120px, 28%, 170px); flex-direction: column; }
 .co-box.ap-wide .ap-side > * { flex: 0 0 auto; }

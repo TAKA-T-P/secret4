@@ -271,7 +271,6 @@
         panel.numbers.appendChild(b);
         return b;
       });
-      panel.pick = h('span', { class: 'ap-pick-value', text: '－' });
       panel.attackBtn = h('button', { class: 'btn btn-attack', type: 'button', dataset: { action: 'attack' } }, [
         h('span', { class: 'ico', html: FX.ICONS.magnifier }),
         '攻撃する'
@@ -289,7 +288,6 @@
         h('div', { class: 'ap-main' }, [
           panel.numbers,
           h('div', { class: 'ap-side' }, [
-            h('div', { class: 'ap-pick' }, [h('span', { class: 'ap-lbl', text: '予想' }), panel.pick]),
             panel.attackBtn,
             panel.cancelBtn
           ])
@@ -1103,7 +1101,6 @@
       panel.numBtns.forEach(function (b) {
         b.classList.toggle('is-selected', Number(b.dataset.n) === n);
       });
-      panel.pick.textContent = n == null ? '－' : String(n);
       panel.attackBtn.disabled = n == null;
     }
 

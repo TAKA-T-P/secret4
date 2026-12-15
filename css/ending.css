@@ -1,0 +1,62 @@
+/* =========================================================
+ * SECRET 4 - ending.css（Ver.2.1.0）
+ * STAGE EX クリア後のエンディング演出（下から上へ流れるスタッフロール）と、ステージ選択の王冠ボタン。
+ * スクロールの動きは ending-ui.js（Web Animations API）が付ける。
+ * ========================================================= */
+
+.ending-screen { background: radial-gradient(ellipse at 50% 35%, rgba(242, 201, 76, 0.14), transparent 60%), linear-gradient(180deg, var(--navy-800), var(--navy-950)); }
+.en-bgs, .en-bg { position: absolute; inset: 0; }
+.en-bg { opacity: 0; background-size: cover; background-position: center; }
+.en-bgs::after { content: ''; position: absolute; inset: 0; background: rgba(5, 10, 28, 0.74); }
+
+.en-track {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; gap: clamp(40px, 9vh, 84px);
+  padding: 0 16px; text-align: center; will-change: transform;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+.en-sec { width: min(680px, 100%); }
+.en-track ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px 12px; }
+.en-h { margin: 0 0 16px; font-size: 18px; letter-spacing: 0.2em; color: var(--gold); }
+.en-track b { color: #fff; font-size: 17px; }
+.en-track small { color: var(--silver); font-size: 13px; font-weight: 700; }
+
+.en-kicker { font-family: var(--font-display); font-size: 13px; letter-spacing: 0.24em; color: var(--gold); }
+.en-title h2 { margin: 6px 0 2px; font-size: clamp(32px, 8vmin, 56px); letter-spacing: 0.08em; color: #fff1b8; }
+.en-sub { font-size: 18px; font-weight: 800; color: var(--gold-3); letter-spacing: 0.14em; }
+.en-solved { display: inline-block; margin-top: 16px; padding: 4px 16px; border: 2px solid var(--gold); border-radius: 6px; font-family: var(--font-display); font-weight: 900; letter-spacing: 0.16em; color: var(--gold); transform: rotate(-4deg); }
+
+.en-cast { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.en-char, .en-treasure { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.en-cast small { font-size: 11px; white-space: nowrap; } /* 「マスターディテクティブ」を1行に */
+.en-avatar { font-size: 38px; }
+.en-treasures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.en-mark { font-size: 32px; line-height: 1.1; color: var(--pc, #fff); }
+.en-items { width: max-content; max-width: 100%; margin: 0 auto !important; gap: 10px !important; }
+.en-item { display: flex; align-items: center; gap: 12px; text-align: left; }
+.en-item .en-mark { width: 38px; text-align: center; font-size: 28px; }
+.en-you { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.en-you-icon { font-size: 48px; line-height: 1.1; }
+.en-stars { margin-top: 8px; font-weight: 900; color: var(--gold); }
+.en-thanks { font-family: var(--font-display); font-weight: 900; font-size: clamp(20px, 5vmin, 30px); color: #fff1b8; }
+/* 最後は製作者名だけが画面に残るように、前の行との間を画面の半分以上あける */
+.en-credit { margin-top: 50vh; font-size: clamp(17px, 5vw, 32px); font-weight: 900; white-space: nowrap; letter-spacing: 0.04em; color: #fff1b8; text-shadow: 0 0 18px rgba(242, 201, 76, 0.55), 0 2px 8px rgba(0, 0, 0, 0.85); }
+@media (min-width: 700px) {
+  .en-cast { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .en-treasures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.en-close { position: absolute; z-index: 3; right: calc(12px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); min-height: 44px; }
+.en-close.btn-text { color: #fff; background: rgba(5, 10, 28, 0.6); border: 1px solid rgba(255, 255, 255, 0.25); font-size: 14px; }
+.ending-screen.is-ended .en-close { left: 0; right: 0; width: 180px; margin: 0 auto; bottom: calc(24px + var(--safe-b)); }
+/* BGMがOFFのときだけ、スピーカーの左に案内を出す */
+.en-bgm-hint { position: absolute; z-index: 3; top: calc(22px + var(--safe-t)); right: calc(62px + var(--safe-r)); font-size: 12px; font-weight: 800; color: var(--silver); pointer-events: none; text-shadow: 0 1px 4px #000; }
+.en-bgm-hint:has(+ .title-bgm.is-on) { display: none; }
+
+/* ステージ選択の右上：エンディングをもう一度見る（一度見た後だけ表示） */
+.ms-head-right { display: inline-flex; justify-content: flex-end; }
+.ms-crown {
+  width: 44px; height: 44px; padding: 0; border-radius: 50%; cursor: pointer; font-size: 22px; line-height: 1;
+  border: 1px solid rgba(242, 201, 76, 0.75); background: rgba(242, 201, 76, 0.16); box-shadow: 0 0 14px rgba(242, 201, 76, 0.35);
+}
+.ms-crown:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }

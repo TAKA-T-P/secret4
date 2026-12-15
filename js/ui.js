@@ -121,15 +121,17 @@
   }
 
   function updateBgmButton(on) {
-    const b = $('title-bgm');
-    if (!b) return;
-    const key = on ? 'on' : 'off';
-    if (b.dataset.state === key) return;
-    b.dataset.state = key;
-    b.innerHTML = on ? SPEAKER_ON : SPEAKER_OFF;
-    b.classList.toggle('is-on', !!on);
-    b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    b.setAttribute('aria-label', on ? 'BGM：ON（タップでOFF）' : 'BGM：OFF（タップでON）');
+    // タイトルと、エンディング演出（ending-ui.js）の右上のボタン
+    [$('title-bgm'), $('ending-bgm')].forEach(function (b) {
+      if (!b) return;
+      const key = on ? 'on' : 'off';
+      if (b.dataset.state === key) return;
+      b.dataset.state = key;
+      b.innerHTML = on ? SPEAKER_ON : SPEAKER_OFF;
+      b.classList.toggle('is-on', !!on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.setAttribute('aria-label', on ? 'BGM：ON（タップでOFF）' : 'BGM：OFF（タップでON）');
+    });
   }
 
   /* ---------------- 対戦設定 ---------------- */
@@ -729,8 +731,6 @@
         : Math.max(44, Math.min(104, sz.w * 0.15, sz.h * 0.13, (sz.w - 40) / (cols * 1.2)));
       inner.style.setProperty('--cw', Math.round(cw) + 'px');
       inner.style.setProperty('--ch', Math.round(cw * 1.4) + 'px');
-      const pw = short ? Math.max(30, Math.min(48, sz.h * 0.09)) : Math.max(34, Math.min(64, sz.w * 0.09, sz.h * 0.08));
-      inner.style.setProperty('--pw', Math.round(pw) + 'px');
     };
     rotateInner(inner, o.rotation);
 
@@ -763,8 +763,6 @@
       grid.appendChild(c);
     });
 
-    const preview = h('div', { class: 'hs-preview' });
-    const count = h('div', { class: 'hs-count' });
     const confirm = h('button', { class: 'btn btn-gold btn-lg hs-confirm', type: 'button', text: 'この4枚で決定！' });
     const random = h('button', { class: 'btn btn-ghost', type: 'button', text: 'ランダム', 'aria-label': 'ランダムで4枚選ぶ' });
     const reset = h('button', { class: 'btn btn-text', type: 'button', text: 'リセット' });
@@ -796,22 +794,12 @@
     });
 
     function update() {
-      const sorted = Array.from(selected).sort(function (a, b) { return a - b; });
       rule.numbers.forEach(function (n) {
         const on = selected.has(n);
         cardEls[n].classList.toggle('is-selected', on);
         cardEls[n].setAttribute('aria-pressed', on ? 'true' : 'false');
         cardEls[n].classList.toggle('is-dim', !on && selected.size >= rule.handSize);
       });
-      preview.innerHTML = '';
-      for (let i = 0; i < rule.handSize; i++) {
-        const v = sorted[i];
-        preview.appendChild(v != null
-          ? S4.CardView.create({ suit: player.suit, value: v, faceUp: true, extraClass: 'hs-prev-card' })
-          : h('div', { class: 'hs-prev-empty', text: '?' }));
-      }
-      count.textContent = selected.size + '/' + rule.handSize + '枚';
-      count.classList.toggle('is-full', selected.size === rule.handSize);
       confirm.disabled = selected.size !== rule.handSize;
       if (tut) {
         const t = tut.target();
@@ -845,7 +833,6 @@
       allyBox,
       grid,
       h('div', { class: 'hs-bottom' }, [
-        h('div', { class: 'hs-preview-box' }, [h('div', { class: 'hs-preview-label' }, ['あなたの手札（小さい順）', count]), preview]),
         h('div', { class: 'hs-actions' }, [tut ? null : h('div', { class: 'hs-sub-actions' }, [random, reset, quit]), confirm])
       ])
     ]));
@@ -1029,13 +1016,15 @@
     }
 
     inner.appendChild(h('div', { class: 'res-wrap' + (multi ? ' is-multi' : '') + (solo ? ' is-solo' : '') }, [
-      head,
-      teamsBox,
-      ranking,
-      hands,
-      h('div', { class: 'res-table-wrap' }, table),
-      h('div', { class: 'res-actions' }, [again, setup, title]),
-      rotBtns
+      h('div', { class: 'res-body' }, [
+        head,
+        teamsBox,
+        ranking,
+        hands,
+        h('div', { class: 'res-table-wrap' }, table),
+        rotBtns
+      ]),
+      h('div', { class: 'res-actions' }, [again, setup, title])
     ]));
   }
 

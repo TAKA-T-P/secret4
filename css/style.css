@@ -749,36 +749,6 @@ button {
   justify-content: center;
   gap: 14px;
 }
-.hs-preview-box {
-  --cw: var(--pw, clamp(34px, min(9vw, 8vh), 64px));
-  --ch: calc(var(--cw) * 1.4);
-  padding: 8px 12px 10px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(200, 208, 228, 0.18);
-}
-.hs-preview-label {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 12px;
-  color: var(--text-dim);
-  margin-bottom: 6px;
-}
-.hs-count { font-weight: 900; font-size: 15px; color: var(--silver); }
-.hs-count.is-full { color: var(--gold); }
-.hs-preview { display: flex; gap: 8px; }
-.hs-prev-empty {
-  width: var(--cw);
-  height: var(--ch);
-  border-radius: 8px;
-  border: 2px dashed rgba(200, 208, 228, 0.3);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: rgba(200, 208, 228, 0.4);
-  font-weight: 900;
-}
 .hs-actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: min(300px, 100%); }
 .hs-sub-actions { display: flex; gap: 8px; }
 /* ランダム／リセット／設定に戻る：1行に3つ、同じ幅で並べる（文字は改行しない） */
@@ -795,6 +765,9 @@ button {
   align-items: center;
   gap: 14px;
 }
+/* 本文のまとまり。スマートフォン縦では、ここだけがスクロールする（responsive.css） */
+.res-body { display: contents; }
+.res-body > .res-rotate, .res-body > .res-rotate-row { order: 1; } /* 向きを変えるボタンは、操作ボタンの下 */
 .res-head { text-align: center; }
 .res-crown { width: 64px; margin: 0 auto; color: var(--gold); filter: drop-shadow(0 0 14px rgba(242, 201, 76, 0.6)); }
 .res-label { font-family: var(--font-display);

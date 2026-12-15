@@ -13,7 +13,7 @@
  *     新しい3人個人戦の自己ベスト（bestRecords）には使わない
  *   - 攻略記録がある（いずれかのステージに挑戦した）場合だけ、アップデートの案内を一度表示する
  * 保存するもの：ステージごとの記録（挑戦・完了・勝敗の回数、ミッション達成フラグ、最高記録、日時）、
- *   プロローグ表示済み、ストーリーの既読・スキップ、特別演出の表示済み、処理済みの挑戦ID（重複防止）。
+ *   プロローグ表示済み、エンディング演出を見た（endingSeen。Ver.2.1.0）、ストーリーの既読・スキップ、特別演出の表示済み、処理済みの挑戦ID（重複防止）。
  * 解放状態・★数・ランク・アイテムは保存せず、達成フラグから導出する（S4.Mission.progress）。
  *
  * 安全対策：
@@ -41,6 +41,7 @@
       ruleVersion: RULE_VERSION,
       missionRevision: missionRevision(), // ミッション条件の改定番号（新しい記録は最新の条件で始まる）
       prologueSeen: false,
+      endingSeen: false, // EXクリア後のエンディング演出を見た（スキップを含む）
       legacyNoticeSeen: false, // 旧ルールの記録についての案内を表示した
       updateNoticePending: false, // ミッション条件の改定についての案内が未表示（2.0.0 の記録を引き継いだ場合だけ true）
       stages: {},
@@ -110,6 +111,7 @@
     const out = emptyState();
     if (!data || typeof data !== 'object') return out;
     out.prologueSeen = data.prologueSeen === true;
+    out.endingSeen = data.endingSeen === true;
     out.legacyNoticeSeen = data.legacyNoticeSeen === true;
     // 2.0.1 より前の記録（missionRevision がない）は、ミッション条件の改定前の記録として引き継ぐ
     const before201 = typeof data.missionRevision !== 'string';
@@ -312,6 +314,17 @@
         const s = this.ensure();
         if (s.prologueSeen) return;
         s.prologueSeen = true;
+        this.save();
+      },
+
+      /** エンディング演出がまだ（EXをクリア済みで、一度も見ていない） */
+      needsEnding: function () {
+        return !this.ensure().endingSeen && !!this.progress().cleared[S4.MISSION_EX_ID];
+      },
+      markEndingSeen: function () {
+        const s = this.ensure();
+        if (s.endingSeen) return;
+        s.endingSeen = true;
         this.save();
       },
 
