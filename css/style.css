@@ -312,7 +312,8 @@ button {
   font-weight: 800;
   letter-spacing: 0.1em;
 }
-.title-foot { font-size: 11px; color: var(--silver-2); }
+.title-foot { font-size: 11px; color: var(--silver-2); text-align: center; }
+.title-copy { display: block; margin-top: 3px; font-size: 10px; white-space: nowrap; }
 
 /* ---------------- ページ共通（設定・あそびかた） ---------------- */
 
