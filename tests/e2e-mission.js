@@ -342,7 +342,7 @@ async function runViewport(browser, vp) {
     skipped: JSON.parse(localStorage.getItem('secret4.mission.v2')).skippedStoryIds,
     bgm: S4.BGM.getState().desired
   }));
-  check(sel.cards === 19, L + '18 stages + EX ' + sel.cards);
+  check(sel.cards === 18, L + '18 stages (EX hidden until unlocked) ' + sel.cards);
   check(sel.states[0] === '1:open' && sel.states.slice(1).every((s) => /:locked$/.test(s)), L + 'only STAGE 01 open');
   check(sel.prologue === true, L + 'prologue marked seen after skip');
   check(sel.skipped.indexOf('prologue') >= 0, L + 'prologue recorded as skipped (unread)');
@@ -575,7 +575,7 @@ async function runViewport(browser, vp) {
     if (id === 'EX') {
       check(d.teams === 0 && d.opps.join('/') === '♥ ファントム①/♦ ファントム②', L + 'EX lineup (3p individual) ' + d.opps.join('/'));
       check(/3人対戦/.test(d.text) && !/基本ルール/.test(d.text) && /Lv\.MAX/.test(d.text) && /2人の最強探偵を相手に、究極の推理バトルに挑め！/.test(d.text), L + 'EX detail text');
-      check(d.missions.join('|') === '勝利する|手札を2枚以上残して勝利する|自分の攻撃でCPUを2人撃破して勝利する', L + 'EX missions ' + d.missions.join('|'));
+      check(d.missions.join('|') === '勝利する|手札を2枚以上残して勝利する|4 COMBO以上を達成して勝利する', L + 'EX missions ' + d.missions.join('|'));
     }
     check(await page.locator('.md-start').isVisible(), L + 'detail ' + id + ' start visible');
     if (vp.shots) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-detail-stage${id}.png`), fullPage: true }); }

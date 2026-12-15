@@ -62,23 +62,40 @@
   padding: 6px 0 8px; border-bottom: 1px solid rgba(242, 201, 76, 0.25); margin-bottom: 12px;
 }
 .ms-titles { text-align: center; }
-.ms-title { margin: 0; font-size: 24px; letter-spacing: 0.12em; color: #fff1b8; text-shadow: 0 2px 12px rgba(242, 201, 76, 0.45); }
-.ms-subtitle { font-size: 13px; font-weight: 800; color: var(--gold); letter-spacing: 0.2em; }
+.ms-title { margin: 0; font-size: 19px; letter-spacing: 0.1em; color: #fff1b8; text-shadow: 0 2px 12px rgba(242, 201, 76, 0.45); }
+.ms-subtitle { font-size: 11px; font-weight: 800; color: var(--gold); letter-spacing: 0.2em; }
+/* ステージ選択のヘッダー（タイトルに戻るボタンなど）はスクロールしない（Ver.2.1.0）。
+   .mission-inner の上の余白を打ち消して画面の一番上に固定し、下を流れるステージが透けないよう背景を敷く */
+.ms-wrap > .ms-head {
+  position: sticky; top: 0; z-index: 5;
+  margin: calc(-8px - var(--safe-t)) calc(-12px - var(--safe-r)) 12px calc(-12px - var(--safe-l));
+  padding: calc(4px + var(--safe-t)) calc(12px + var(--safe-r)) 4px calc(12px + var(--safe-l));
+  background: rgba(8, 16, 41, 0.94);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+@media (min-width: 885px) { .ms-wrap > .ms-head { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; } }
+/* 自動スクロールで選ばれたステージが固定ヘッダーの下に隠れないようにする */
+.ms-stage { scroll-margin-top: 72px; }
 .ms-summary {
-  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px 14px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) max-content; align-items: center; gap: 10px 14px;
   padding: 12px 14px; margin-bottom: 14px; border-radius: 16px;
   border: 1px solid rgba(242, 201, 76, 0.5);
   background: linear-gradient(160deg, rgba(242, 201, 76, 0.16), rgba(12, 23, 56, 0.92) 55%);
 }
-.ms-rank-box { display: flex; flex-direction: column; gap: 2px; }
+.ms-rank-box { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* 長いランク名（シークレットマスターなど）でも「事件ファイル」ボタンを押し出さない。収まらない幅では折り返す */
+.ms-rank-box .ms-rank { max-width: 100%; }
+.ms-rank-box .rk-name { font-size: clamp(13px, 4vw, 18px); white-space: normal; overflow: visible; }
 .ms-rank-lbl, .c-lbl, .mr-lbl { font-size: 11px; font-weight: 800; color: var(--text-dim); letter-spacing: 0.08em; }
 .ms-counts { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .ms-count { display: flex; flex-direction: column; }
 .ms-count b { font-size: 18px; color: var(--text); }
-.ms-count.is-ex b { color: #d6a8ff; }
-.ms-file-btn { white-space: nowrap; }
+/* 「事件ファイル」はボタンの中に1行で収める（列は max-content なので縮まない） */
+.ms-file-btn { white-space: nowrap; flex-shrink: 0; }
 @media (max-width: 560px) {
-  .ms-summary { grid-template-columns: 1fr auto; }
+  .ms-summary { grid-template-columns: minmax(0, 1fr) max-content; gap: 10px 8px; }
+  .ms-file-btn { padding: 8px 8px; font-size: 13px; gap: 3px; }
+  .ms-rank-box .ms-rank { gap: 4px; }
   .ms-counts { grid-column: 1 / -1; grid-row: 2; }
 }
 .ms-chapters { display: flex; flex-direction: column; gap: 14px; }
@@ -107,7 +124,7 @@
 @media (max-width: 620px) { .mch-stages { grid-template-columns: minmax(0, 1fr); } }
 .ms-stage {
   position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
-  min-height: 112px; padding: 8px 10px; border-radius: 12px; text-align: left; cursor: pointer;
+  padding: 8px 10px; border-radius: 12px; text-align: left; cursor: pointer;
   border: 1px solid rgba(200, 208, 228, 0.25);
   background: linear-gradient(170deg, rgba(42, 63, 126, 0.65), rgba(12, 23, 56, 0.95));
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
@@ -127,12 +144,15 @@
 .msc-tag.is-perfect { background: linear-gradient(90deg, #ffe17a, var(--gold-2)); color: #2a1c00; }
 .msc-tag.is-new { background: rgba(242, 201, 76, 0.2); color: var(--gold-3); }
 .msc-lock { font-size: 16px; }
-.msc-name { font-size: 16px; font-weight: 900; line-height: 1.25; }
+/* 1行に左右2つ並べる行（ステージ名／対戦形式・ルール、CPU／★） */
+.msc-row { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.msc-name { min-width: 0; font-size: 16px; font-weight: 900; line-height: 1.25; }
 .msc-cpus { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; font-weight: 800; color: var(--silver); }
 .msc-cpu { display: inline-flex; align-items: center; gap: 3px; }
 .msc-avatar { font-size: 13px; width: 20px; height: 20px; }
-.msc-rule { font-size: 11px; color: var(--text-dim); }
-.ms-stage .ms-stars { margin-top: auto; }
+.msc-rule { flex-shrink: 0; font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+.msc-cpus { min-width: 0; }
+.ms-stage .ms-stars { flex-shrink: 0; }
 .ms-foot { display: flex; justify-content: center; margin-top: 18px; }
 .ms-reset { color: #ff9aa8; font-size: 13px; }
 

@@ -255,18 +255,6 @@
   font-weight: 900; font-size: 22px; }
 .pa.is-loser .pa-dock.dock-over .guide { color: var(--text-dim); text-shadow: none; }
 .pa-dock .note { font-size: 12px; color: var(--silver); }
-.guard-note {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 10px 3px 6px;
-  border-radius: 999px;
-  background: rgba(242, 201, 76, 0.14);
-  border: 1px solid rgba(242, 201, 76, 0.6);
-  font-size: 12px;
-  color: var(--gold-3);
-}
-.guard-note b { color: var(--gold); }
 .dock-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .dock-btns .btn { min-height: 46px; padding: 6px 16px; font-size: 16px; }
 .mode-row .dock-btns { width: 100%; }
@@ -690,14 +678,12 @@
 .battle.field-in-areas .pa.al-tall .pa-guard .shield { width: 14px; height: 14px; }
 .battle.field-in-areas .pa.al-tall .pa-dock { flex-direction: row; overflow: hidden; }
 .battle.field-in-areas .pa.al-tall .pa-dock .note,
-.battle.field-in-areas .pa.al-tall .pa-dock .guard-note { display: none; }
 
 .battle.multi .pa-name { min-width: 0; max-width: 100%; }
 .battle.multi .pa-dock { overflow: hidden; }
 .battle.multi .pa-dock .guide { font-size: clamp(12px, calc(var(--cw) * 0.2), 18px); line-height: 1.2; }
 .battle.multi .pa-dock .guide.muted { font-size: 12px; }
 .battle.multi .pa-dock .note { font-size: 11px; line-height: 1.3; }
-.battle.multi .pa-dock .guard-note { font-size: 10px; padding: 2px 6px 2px 4px; }
 .battle.multi .pa-dock.dock-over .guide { font-size: clamp(14px, calc(var(--cw) * 0.26), 22px); }
 .battle.multi .hand-card.is-targeted::after { top: -15px; font-size: 9px; }
 
@@ -913,7 +899,6 @@
 .battle.solo .pa.al-tall .pa-guard .shield { width: 14px; height: 14px; }
 .battle.solo .pa.al-tall .pa-dock { flex-direction: row; overflow: hidden; }
 .battle.solo .pa.al-tall .pa-dock .note,
-.battle.solo .pa.al-tall .pa-dock .guard-note { display: none; }
 
 /* side（Ver.2.0.2）：案内・セリフを手札の右に置き、名前などの情報を下の段に置く（エリアを低くして場札の場所を広げる） */
 .battle.solo .pa.al-side .pa-inner {
@@ -936,8 +921,6 @@
 .battle.solo .pa.al-side .pa-dock .guide.muted { font-size: 13px; }
 .battle.solo .pa.al-side .pa-dock .guide.cpu-thinking { font-size: 12px; letter-spacing: 0.02em; }
 .battle.solo .pa.al-side .pa-dock .note { font-size: 10.5px; line-height: 1.3; }
-.battle.solo .pa.al-side .pa-dock .guard-note { font-size: 10px; padding: 2px 6px 2px 4px; line-height: 1.3; }
-.battle.solo .pa.al-side .pa-dock .guard-note .shield { width: 14px; height: 14px; flex-shrink: 0; }
 .battle.solo .pa.al-side .pa-dock.dock-over .guide { font-size: 18px; }
 
 /* 場札：通常のトランプ形式 */

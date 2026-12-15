@@ -190,12 +190,12 @@
       ]);
     }
     if (p.kind === 'treasures') {
-      return h('div', { class: 'st-special st-treasures' }, [
-        h('div', { class: 'sp-kicker', text: '4つの秘宝' }),
+      // Ver.2.1.0：スマホ縦画面でも4枚が画面内に収まるよう、見出し「4つの秘宝」は表示せず、マークを名前と同じ行に置く
+      return h('div', { class: 'st-special st-treasures', 'aria-label': '4つの秘宝' }, [
         h('div', { class: 'tr-grid' }, S4.MISSION_TREASURES.map(function (t) {
           return h('div', { class: 'tr-card color-' + t.color }, [
-            h('div', { class: 'tr-mark', text: t.icon }),
-            h('div', { class: 'tr-name' }, [h('b', { text: t.name }), h('span', { text: '― ' + t.power })]),
+            h('div', { class: 'tr-name' }, [h('span', { class: 'tr-mark', text: t.icon }), h('b', { text: t.name })]),
+            h('div', { class: 'tr-power', text: t.power }),
             h('div', { class: 'tr-text', text: t.text })
           ]);
         }))

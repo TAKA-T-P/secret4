@@ -1047,12 +1047,7 @@
           if (guide) d.appendChild(h('div', { class: 'guide', text: guide }));
           if (ph === P.ATTACK_TARGET) {
             if (g.turn.memorySkipped) d.appendChild(h('div', { class: 'note', text: 'めくれる場札の組み合わせがないため、めくるフェーズはお休み' }));
-            if (p.guardActive) {
-              d.appendChild(h('div', { class: 'guard-note' }, [
-                h('span', { class: 'shield', html: S4.Effects.ICONS.shield }),
-                h('span', {}, [h('b', { text: 'ガード発動中！' }), ' 最初の攻撃はミスしてもノーダメージ！'])
-              ]));
-            }
+            // ガード中の案内バッジ（「ガード発動中！ 最初の攻撃は…」）は表示しない（Ver.2.1.0）。ガードは名前の横の GUARD で示す
           }
           if (this.multi) {
             // 多人数戦：ボタンは中央の操作ボックスに表示（ここは案内のみ）

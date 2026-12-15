@@ -163,10 +163,10 @@ test('ステージ定義：タッグ戦は 9・15・18。人間1P♠、味方CPU
 
 test('ステージ定義：各ステージに特別ミッションが1つ（種類・目標値が指示書どおり）', function () {
   const want = {
-    // Ver.2.0.2：5＝50％・7＝55％・9＝チーム4回・11＝60％・13＝2 COMBO・14＝65％・16＝70％・EX＝自分で2人撃破
+    // Ver.2.0.2：5＝50％・7＝55％・9＝チーム4回・11＝60％・13＝2 COMBO・14＝65％・16＝70％／Ver.2.1.0：EX＝4 COMBO
     1: 'hits2', 2: 'maxCombo2', 3: 'hits3', 4: 'pairs1', 5: 'accuracy50', 6: 'hits4', 7: 'accuracy55', 8: 'maxCombo2', 9: 'teamHits4',
     10: 'pairs1', 11: 'accuracy60', 12: 'knockouts1', 13: 'maxCombo2', 14: 'accuracy65', 15: 'teamKnockouts2', 16: 'accuracy70', 17: 'maxCombo3',
-    18: 'teamMaxCombo3', EX: 'knockouts2'
+    18: 'teamMaxCombo3', EX: 'maxCombo4'
   };
   S4.MISSION_STAGES.forEach(function (s) {
     eq(s.specialMission.type + s.specialMission.target, want[s.id], 'special ' + s.id);
@@ -181,7 +181,7 @@ test('ステージ定義：各ステージに特別ミッションが1つ（種�
   eq(M.specialText(SP(14)), '攻撃を3回以上行い、成功率65％以上で勝利する');
   eq(M.specialText(SP(16)), '攻撃を3回以上行い、成功率70％以上で勝利する');
   eq(M.specialText(SP(12)), '自分の攻撃でCPUを1人以上撃破して勝利する');
-  eq(M.specialText(SP('EX')), '自分の攻撃でCPUを2人撃破して勝利する');
+  eq(M.specialText(SP('EX')), '4 COMBO以上を達成して勝利する');
 });
 
 test('ステージ定義：STAGE 1 のみ人間（1P）が先攻、ほかはランダム', function () {
@@ -405,7 +405,7 @@ test('タッグ戦：ミッション文言はチーム単位（勝利・防御3�
   eq(M.missionList(M.stage(9)).map(function (m) { return m.text; }), ['チームで勝利する', 'チームの手札を3枚以上残して勝利する', 'チームで攻撃に4回以上成功して勝利する']);
   ok(/チームで敵を2人撃破/.test(M.specialText(SP(15))));
   ok(/チームで3 COMBO以上/.test(M.specialText(SP(18))));
-  eq(M.missionList(M.stage('EX')).map(function (m) { return m.text; }), ['勝利する', '手札を2枚以上残して勝利する', '自分の攻撃でCPUを2人撃破して勝利する'], 'EX は個人戦の文言');
+  eq(M.missionList(M.stage('EX')).map(function (m) { return m.text; }), ['勝利する', '手札を2枚以上残して勝利する', '4 COMBO以上を達成して勝利する'], 'EX は個人戦の文言');
   eq(M.defenseMin(M.stage(9)), 3);
   eq(M.defenseMin(M.stage('EX')), 2);
   eq(S4.MISSION_DEFENSE_TARGETS, { individual: 2, tag: 3 });
@@ -752,15 +752,16 @@ test('EX（2.0.1）：CPU同士も互いに攻撃できる（Lv.MAX ×3 の自�
   }
   ok(cpuVsCpu > 0, 'CPU どうしの攻撃 ' + cpuVsCpu);
 });
-test('EX（2.0.2）：防御は自分の手札2枚以上、特別は自分の攻撃でCPUを2人撃破（CPUどうしの撃破は加算しない）', function () {
+test('EX（2.1.0）：防御は自分の手札2枚以上、特別は自分の4 COMBO以上（CPUのコンボは含めない）', function () {
   const st = M.stage('EX');
-  const r1 = M.evaluate(st, res({ winner: 0, players: [{ remaining: 2, stats: { knockouts: 2 } }, { remaining: 0, stats: { knockouts: 0 } }, { remaining: 0, stats: { knockouts: 0 } }] }), 0);
+  const r1 = M.evaluate(st, res({ winner: 0, players: [{ remaining: 2, stats: { maxCombo: 4 } }, { remaining: 0, stats: { maxCombo: 0 } }, { remaining: 0, stats: { maxCombo: 0 } }] }), 0);
   eq(r1.missions, { win: true, defense: true, special: true });
   eq(r1.stars, 3);
-  const r2 = M.evaluate(st, res({ winner: 0, players: [{ remaining: 1, stats: { knockouts: 1 } }, { remaining: 0, stats: { knockouts: 1 } }, { remaining: 0, stats: { knockouts: 0 } }] }), 0);
-  eq(r2.missions, { win: true, defense: false, special: false }, 'CPUがCPUを撃破した分は含めない・手札1枚は防御未達成');
-  const r3 = M.evaluate(st, res({ winner: 1, players: [{ remaining: 0, stats: { knockouts: 1 } }, { remaining: 4, stats: { knockouts: 1 } }, { remaining: 0 }] }), 0);
+  const r2 = M.evaluate(st, res({ winner: 0, players: [{ remaining: 1, stats: { maxCombo: 3, knockouts: 2 } }, { remaining: 0, stats: { maxCombo: 6 } }, { remaining: 0, stats: { maxCombo: 5 } }] }), 0);
+  eq(r2.missions, { win: true, defense: false, special: false }, '自分は3 COMBO（CPUの4 COMBO以上・撃破数は含めない）・手札1枚は防御未達成');
+  const r3 = M.evaluate(st, res({ winner: 1, players: [{ remaining: 0, stats: { maxCombo: 5 } }, { remaining: 4, stats: { maxCombo: 1 } }, { remaining: 0 }] }), 0);
   eq(r3.missions, { win: false, defense: false, special: false }, '敗北では★なし');
+  eq(r3.conditions.special, true, '条件は満たしても敗北なので★にはならない');
   ok(!r1.tag, 'タッグ戦の判定を使わない');
 });
 test('EX（2.0.1）：人間が脱落した時点でミッションの敗北が確定する（個人戦の扱い）', function () {

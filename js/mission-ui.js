@@ -485,14 +485,19 @@
         h('span', { class: 'msc-no', text: 'STAGE ' + M().stageLabel(st.id) }),
         locked ? h('span', { class: 'msc-lock', text: '🔒' }) : (state === 'perfect' ? h('span', { class: 'msc-tag is-perfect', text: 'PERFECT CLEAR' }) : (state === 'clear' ? h('span', { class: 'msc-tag', text: 'CLEAR' }) : h('span', { class: 'msc-tag is-new', text: 'CHALLENGE' })))
       ]),
-      h('div', { class: 'msc-name', text: st.name }),
-      h('div', { class: 'msc-cpus' }, lu.map(function (p) {
-        const ch = S4.cpuCharacter(p.level);
-        const ally = M().isTag(st) && S4.getTeam(M().teamIdOf(st, 0)).members.indexOf(p.seatId) >= 0;
-        return h('span', { class: 'msc-cpu' + (ally ? ' is-ally' : ''), style: { '--char': ch.themeColor } }, [S4.charAvatar(ch, 'msc-avatar'), h('span', { text: (ally ? '味方 ' : '') + (lu.length === 1 ? ch.name + ' ' : '') + S4.cpuLevelLabel(p.level) })]);
-      })),
-      h('div', { class: 'msc-rule', text: (M().isTag(st) ? 'タッグ戦' : st.playerCount + '人対戦') + '・' + (st.difficulty === 'beginner' ? '初心者' : '基本') + 'ルール' }),
-      starsEl(rec ? rec.missions : null)
+      // 2行目：ステージ名（左）と対戦形式・ルール（右端）／3行目：CPU（左）と★（右端）。カードの縦の長さを短くする（Ver.2.1.0）
+      h('div', { class: 'msc-row' }, [
+        h('div', { class: 'msc-name', text: st.name }),
+        h('div', { class: 'msc-rule', text: (M().isTag(st) ? 'タッグ戦' : st.playerCount + '人対戦') + '・' + (st.difficulty === 'beginner' ? '初心者' : '基本') + 'ルール' })
+      ]),
+      h('div', { class: 'msc-row' }, [
+        h('div', { class: 'msc-cpus' }, lu.map(function (p) {
+          const ch = S4.cpuCharacter(p.level);
+          const ally = M().isTag(st) && S4.getTeam(M().teamIdOf(st, 0)).members.indexOf(p.seatId) >= 0;
+          return h('span', { class: 'msc-cpu' + (ally ? ' is-ally' : ''), style: { '--char': ch.themeColor } }, [S4.charAvatar(ch, 'msc-avatar'), h('span', { text: (ally ? '味方 ' : '') + (lu.length === 1 ? ch.name + ' ' : '') + S4.cpuLevelLabel(p.level) })]);
+        })),
+        starsEl(rec ? rec.missions : null)
+      ])
     ]);
     if (!locked) b.addEventListener('click', tap(function () { onStage(st.id); }));
     return b;
@@ -513,9 +518,9 @@
       h('div', { class: 'ms-rank-box' }, [h('span', { class: 'ms-rank-lbl', text: '探偵ランク' }), rankEl(pr.rank, 'is-large')]),
       h('div', { class: 'ms-counts' }, [
         h('div', { class: 'ms-count', dataset: { count: 'clear' } }, [h('span', { class: 'c-lbl', text: 'クリアステージ' }), h('b', { text: pr.clearedCount + '／' + pr.normalCount })]),
-        h('div', { class: 'ms-count', dataset: { count: 'stars' } }, [h('span', { class: 'c-lbl', text: '獲得★' }), h('b', { text: pr.starTotal + '／' + pr.maxNormalStars })]),
-        h('div', { class: 'ms-count', dataset: { count: 'clues' } }, [h('span', { class: 'c-lbl', text: '発見した手がかり' }), h('b', { text: pr.clues + '／' + pr.clueTotal })]),
-        pr.exUnlocked ? h('div', { class: 'ms-count is-ex', dataset: { count: 'ex' } }, [h('span', { class: 'c-lbl', text: 'EX★' }), h('b', { text: pr.exStars + '／3' })]) : null
+        // 獲得★：EX出現前は通常ステージだけ（／54）、EX出現後はEXの★も合わせて表示（／57）。EX★の欄は表示しない（Ver.2.1.0）
+        h('div', { class: 'ms-count', dataset: { count: 'stars' } }, [h('span', { class: 'c-lbl', text: '獲得★' }), h('b', { text: pr.exUnlocked ? pr.allStars + '／' + (pr.maxNormalStars + 3) : pr.starTotal + '／' + pr.maxNormalStars })]),
+        h('div', { class: 'ms-count', dataset: { count: 'clues' } }, [h('span', { class: 'c-lbl', text: '発見した手がかり' }), h('b', { text: pr.clues + '／' + pr.clueTotal })])
       ]),
       file
     ]);
@@ -537,10 +542,11 @@
     });
 
     const ex = M().exStage();
-    const exBlock = h('section', { class: 'ms-chapter ms-ex' + (pr.exUnlocked ? '' : ' is-locked'), dataset: { chapter: 'EX' } }, [
+    // EXステージのカードは、解放（STAGE 18 までの通常ステージすべてに勝利）されるまで表示しない（Ver.2.1.0）
+    const exBlock = !pr.exUnlocked ? null : h('section', { class: 'ms-chapter ms-ex', dataset: { chapter: 'EX' } }, [
       h('div', { class: 'mch-head' }, [
         h('div', { class: 'mch-title' }, [h('span', { class: 'mch-no', text: 'EXTRA' }), h('b', { text: ex.name })]),
-        h('div', { class: 'mch-prog' }, [h('span', { text: pr.exUnlocked ? '★ ' + pr.exStars + '／3' : '通常18ステージをすべてクリアすると解放' })])
+        h('div', { class: 'mch-prog' }, [h('span', { text: '★ ' + pr.exStars + '／3' })])
       ]),
       h('div', { class: 'mch-stages' }, [stageCard(ex, pr, state.stages[String(ex.id)], handlers.onStage)])
     ]);
@@ -555,7 +561,7 @@
         h('span', { class: 'head-spacer' })
       ]),
       summary,
-      h('div', { class: 'ms-chapters' }, chapters.concat([exBlock])),
+      h('div', { class: 'ms-chapters' }, exBlock ? chapters.concat([exBlock]) : chapters),
       h('div', { class: 'ms-foot' }, [reset])
     ]));
 
