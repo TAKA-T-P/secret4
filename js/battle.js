@@ -1038,7 +1038,7 @@
         } else if (key.indexOf('cpu|') === 0) {
           // CPUのターン：考えている様子だけを表示（候補数や確率などの内部情報は表示しない）
           d.classList.add('dock-cpu');
-          d.appendChild(h('div', { class: 'guide cpu-thinking' }, ['CPU THINKING', h('span', { class: 'dots', 'aria-hidden': 'true' }, [h('i', { text: '.' }), h('i', { text: '.' }), h('i', { text: '.' })])]));
+          d.appendChild(h('div', { class: 'guide cpu-thinking' }, ['THINKING', h('span', { class: 'dots', 'aria-hidden': 'true' }, [h('i', { text: '.' }), h('i', { text: '.' }), h('i', { text: '.' })])]));
           const sub = CPU_GUIDE[ph];
           if (sub) d.appendChild(h('div', { class: 'note cpu-note', text: sub }));
         } else {
