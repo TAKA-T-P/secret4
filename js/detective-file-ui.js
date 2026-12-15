@@ -207,12 +207,12 @@
     const p = A.progress(def, s.records, A.context(), got);
     const close = button({ class: 'btn btn-gold menu-item', dataset: { action: 'detail-close' } }, '閉じる', S4.UI.closeModal);
     const box = S4.UI.openModal([
-      S4.AchievementBadge.create(def, { locked: !got, cls: 'is-hero' }),
+      S4.AchievementBadge.create(def, { locked: !got, cls: 'is-hero', glow: got }),
       h('div', { class: 'dd-text' }, [
         S4.AchievementEffects.rarityTag(def.rarity),
         h('h3', { class: 'dd-name', text: def.name }),
         h('p', { class: 'dd-desc', text: def.description }),
-        got ? h('div', { class: 'dd-got' }, [h('b', { text: '実績獲得おめでとう！' }), h('span', { text: 'この実績は獲得済みだよ！' })]) : h('div', { class: 'dd-progress', dataset: { kind: p.kind } }, [
+        got ? h('div', { class: 'dd-got' }, [h('b', { text: '達成済み' })]) : h('div', { class: 'dd-progress', dataset: { kind: p.kind } }, [
           p.now ? h('div', { class: 'dd-now', text: p.now }) : null,
           p.ratio == null ? null : bar(Math.min(p.value, p.target), p.target, '現在の進み具合'),
           p.rest ? h('div', { class: 'dd-rest', text: p.rest }) : null,

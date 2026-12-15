@@ -26,7 +26,23 @@
     driver: null, // CPUの行動計画（CPUがいない対戦では null）
     record: null, // 今回の対戦の累積記録の管理（Ver.2.2.0。対戦を作ったときのモードで対象かどうかを決める）
 
+    /** 起動。途中で止まった引き継ぎがあれば、ほかの保存データを読む前に後始末をする（Ver.2.3.0） */
     init: function () {
+      const self = this;
+      S4.Transfer.holdTab();
+      if (!S4.TransferStore.hasPending()) return this.boot();
+      const go = function (r) {
+        self.boot();
+        if (r === 'restored') S4.MissionUI.toast('データの引き継ぎが途中で止まったため、引き継ぐ前の記録に戻しました。', 'warn');
+        if (r === 'done') S4.MissionUI.toast('データの引き継ぎは完了しています。');
+      };
+      S4.Transfer.recover().then(function (r) {
+        if (r === 'failed') S4.TransferUI.recoverDialog(go);
+        else go(r);
+      });
+    },
+
+    boot: function () {
       // BGM は起動時は毎回OFF（効果音などほかの設定は保存した値のまま）。タイトル右上のスピーカーか設定画面でONにする
       this.prefs = S4.Storage.save({ bgmEnabled: false });
       this.applyPrefs();
@@ -65,6 +81,8 @@
       });
       // 別のタブで記録が増えたら、NEW表示を合わせる
       root.addEventListener('storage', function (e) {
+        // 攻略記録も読み直す（ほかのタブで引き継いだ記録を、このタブの古い記録で上書きしない。Ver.2.3.0）
+        if (e.key === S4.MissionStore.KEY) S4.MissionStore.load();
         if (e.key !== S4.RecordsStore.KEY) return;
         S4.RecordsStore.load();
         self.updateNew();
@@ -126,12 +144,13 @@
 
     /** 設定画面：プレイ記録・実績のリセット（確認は2回。ほかの記録・設定は変更しない） */
     confirmResetRecords: function () {
-      UI.confirmDialog('プレイ記録と実績をリセットしますか？\nこれまでに積み重ねた勝利数や獲得実績が消去されます。\n\n名探偵への道の攻略記録やチュートリアルのクリア記録は消去されません。そのため、攻略記録から分かる実績は、リセットした後も獲得済みになります。', 0, '次へ', 'やめる').then(function (ok) {
+      UI.confirmDialog('プレイ記録と実績をリセットしますか？\nこれまでに積み重ねた勝利数や獲得実績が消去されます。\n\n名探偵への道の攻略記録やチュートリアルのクリア記録は消去されません。そのため、攻略記録から分かる実績は、リセットした後も獲得済みになります。\n\nデータ引き継ぎの「直前の記録に戻す」も使えなくなります。', 0, '次へ', 'やめる').then(function (ok) {
         if (!ok) return;
         return UI.confirmDialog('本当にリセットしますか？\n消去した記録は元に戻せません。', 0, 'リセットする', 'やめる').then(function (ok2) {
           if (!ok2) return;
           S4.AchievementEffects.clear();
           const saved = S4.RecordsStore.reset(S4.Achievements.context());
+          if (saved) S4.TransferStore.dropBackup(); // 古いバックアップから記録が復活しないように
           UI.updateDetectiveBadge(false);
           S4.MissionUI.toast(saved ? 'プレイ記録と実績をリセットしました。' : 'リセットを保存できませんでした（この端末のブラウザに保存できない状態です）。', saved ? null : 'warn');
         });
@@ -207,10 +226,29 @@
     goSettings: function () {
       const self = this;
       UI.renderSettings(function () { return self.prefs; }, Object.assign(this.prefHandlers(), {
+        onTransfer: function () { self.goTransfer(); },
         onResetRecords: function () { self.confirmResetRecords(); },
         onBack: function () { self.goTitle(); }
       }));
       this.show('settings');
+    },
+
+    /** データ引き継ぎ（Ver.2.3.0）。入口はタイトルから開いた設定画面だけで、対戦などの途中では開かない */
+    goTransfer: function () {
+      const self = this;
+      if (this.game || this.battle || this.tutorial) return;
+      S4.TransferUI.open({
+        onBack: function () { self.goSettings(); },
+        onTitle: function () { self.goTitle(); },
+        onDetective: function () { self.goDetective(); },
+        onMission: function () { self.onTitleMenu('mission'); },
+        // 置き換えた直後：前の記録の演出待ちを捨て、攻略記録・チュートリアルから分かる実績だけを判定し直す
+        onDone: function () {
+          S4.AchievementEffects.clear();
+          self.syncAchievements('sync');
+        }
+      });
+      this.show('transfer');
     },
 
     /** サウンド・演出の設定を変更する処理（設定画面と対戦中のメニューで共通） */

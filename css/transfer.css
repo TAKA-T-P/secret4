@@ -1,0 +1,95 @@
+/* =========================================================
+ * SECRET 4 - transfer.css（Ver.2.3.0）
+ * 「データ引き継ぎ」の画面と、設定画面の入口。
+ * ========================================================= */
+
+/* ---------------- 設定画面の入口 ---------------- */
+.setting-transfer { margin-top: 10px; padding: 14px; border-radius: 14px; border: 1px solid rgba(242, 201, 76, 0.4); background: rgba(242, 201, 76, 0.07); text-align: center; }
+.setting-transfer h3 { margin: 0; font-size: 17px; color: var(--gold-3); }
+.setting-transfer p { margin: 6px 0 10px; font-size: 14px; line-height: 1.6; }
+.setting-transfer .btn { width: min(340px, 100%); }
+
+/* ---------------- 画面 ---------------- */
+.tr-section { margin-bottom: 16px; padding: 14px; border-radius: 16px; border: 1px solid rgba(200, 208, 228, 0.2); background: rgba(19, 33, 77, 0.55); }
+.tr-section h3 { margin: 0 0 8px; font-size: 18px; color: var(--gold-3); }
+.tr-text p { margin: 0 0 4px; font-size: 15px; line-height: 1.6; }
+.tr-small p { margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: var(--text-dim); }
+.tr-undo { background: none; }
+.tr-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tr-buttons .btn { flex: 1 1 180px; min-height: 48px; }
+
+.tr-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin: 0; }
+.tr-summary > div { padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); min-width: 0; }
+.tr-summary dt { font-size: 12px; font-weight: 700; color: var(--text-dim); }
+.tr-summary dd { margin: 0; font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
+
+/* コード欄：画面の幅を広げず、欄の中で折り返し・スクロールする。16px以上なら iOS が拡大しない */
+.tr-code {
+  display: block; width: 100%; height: 8.4em; margin: 10px 0 0; padding: 10px; resize: none;
+  overflow: auto; -webkit-overflow-scrolling: touch; overflow-wrap: anywhere; word-break: break-all; white-space: pre-wrap;
+  border: 1px solid rgba(242, 201, 76, 0.5); border-radius: 12px; background: rgba(5, 10, 28, 0.85); color: var(--text);
+  font-family: Consolas, Menlo, monospace; font-size: 16px; line-height: 1.4;
+  -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+}
+.tr-code:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+
+.tr-issued { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(242, 201, 76, 0.3); }
+.tr-issued h4 { margin: 0 0 4px; font-size: 16px; color: var(--ok); }
+.tr-issued-info { margin: 0; font-size: 14px; line-height: 1.6; }
+.tr-copy-status { min-height: 1.6em; margin: 8px 0 0; text-align: center; font-weight: 800; line-height: 1.6; }
+.tr-copy-status.is-ok { color: var(--ok); }
+.tr-copy-status.is-error { color: #ffb3bf; }
+
+.tr-note { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; font-weight: 800; line-height: 1.6; white-space: pre-line; }
+.tr-note.is-error { border: 1px solid rgba(255, 90, 110, 0.6); background: rgba(255, 90, 110, 0.14); }
+
+/* ---------------- 確認（比較） ---------------- */
+.tr-lead { margin: 4px 0 2px; text-align: center; font-size: 18px; font-weight: 900; color: var(--gold-3); }
+.tr-date { margin: 0 0 10px; text-align: center; font-size: 14px; color: var(--text-dim); }
+.tr-table { border-radius: 14px; border: 1px solid rgba(200, 208, 228, 0.22); overflow: hidden; }
+.tr-row { display: grid; grid-template-columns: 1.1fr 1fr 1fr; align-items: center; background: rgba(19, 33, 77, 0.55); }
+.tr-row + .tr-row { border-top: 1px solid rgba(200, 208, 228, 0.12); }
+.tr-row > * { padding: 8px 10px; min-width: 0; font-size: 15px; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
+.tr-row > :first-child { font-size: 13px; color: var(--text-dim); }
+.tr-row > :not(:first-child) { text-align: center; }
+.tr-row.is-changed b { color: var(--gold-3); background: rgba(242, 201, 76, 0.13); }
+.tr-row.is-changed b::before { content: "→ "; color: var(--gold); }
+.tr-head { background: rgba(242, 201, 76, 0.14); }
+.tr-head > *, .tr-head > :first-child { font-size: 13px; color: var(--gold-3); }
+.tr-warning { margin-top: 14px; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(255, 90, 110, 0.65); background: rgba(255, 90, 110, 0.13); line-height: 1.6; }
+.tr-warning h4 { margin: 0; font-size: 16px; color: #ffc2cb; }
+.tr-warning ul { margin: 6px 0; padding-left: 1.4em; font-size: 14px; }
+.tr-warning p { margin: 0; font-size: 14px; }
+.tr-explain { margin: 14px 0; font-size: 14px; line-height: 1.7; }
+.tr-explain p { margin: 0 0 2px; }
+.tr-foot {
+  position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px;
+  margin: auto calc(-14px - var(--safe-r)) calc(-16px - var(--safe-b)) calc(-14px - var(--safe-l));
+  padding: 8px calc(14px + var(--safe-r)) calc(10px + var(--safe-b)) calc(14px + var(--safe-l));
+  border-top: 1px solid rgba(242, 201, 76, 0.3); background: var(--navy-900);
+}
+.tr-foot .btn { min-height: 48px; padding: 6px 8px; }
+
+/* ---------------- 完了 ---------------- */
+.tr-done { margin: 6px 0 16px; text-align: center; }
+.tr-done p { margin: 8px 0 0; font-weight: 800; }
+.tr-check {
+  width: 76px; height: 76px; margin: 0 auto 10px; border-radius: 50%; border: 3px solid var(--gold);
+  background: radial-gradient(circle, rgba(242, 201, 76, 0.35), rgba(12, 23, 56, 0.9)); color: var(--gold-3);
+  font-size: 44px; font-weight: 900; line-height: 70px; animation: pop-in 0.35s ease-out;
+}
+.tr-done.is-simple .tr-check { animation: none; }
+.tr-done-en { font-family: var(--font-display); font-size: clamp(18px, 5vw, 28px); font-weight: 900; letter-spacing: 0.04em; color: var(--gold-3); }
+.tr-done-ja { margin-top: 2px; font-size: 18px; font-weight: 900; }
+.tr-done-buttons { margin-top: 18px; }
+.tr-recover { max-height: calc(100vh - 32px); overflow-y: auto; }
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .tr-check { width: 48px; height: 48px; margin-bottom: 4px; font-size: 28px; line-height: 43px; }
+  .tr-done { margin: 0 0 8px; }
+  .tr-done-buttons { margin-top: 10px; }
+  .tr-foot .btn { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tr-check { animation: none; }
+}

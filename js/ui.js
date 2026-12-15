@@ -675,6 +675,16 @@
     const note = bgmNote();
     if (note) box.appendChild(note);
     box.appendChild(h('p', { class: 'setting-note', text: '設定はこの端末のブラウザに保存されます。' }));
+    if (handlers.onTransfer) {
+      // データ引き継ぎ（Ver.2.3.0）：記録を消すリセットと間違えないよう、枠で分けて上に置く
+      const tr = h('button', { class: 'btn btn-gold', type: 'button', text: 'データ引き継ぎを開く', dataset: { action: 'transfer' } });
+      tr.addEventListener('click', tap(handlers.onTransfer));
+      box.appendChild(h('div', { class: 'setting-transfer' }, [
+        h('h3', { text: '🔑 データ引き継ぎ' }),
+        h('p', { text: 'プレイ記録や実績を、別の端末へ引き継ぐことができます。' }),
+        tr
+      ]));
+    }
     if (handlers.onResetRecords) {
       // 誤って押さないように、設定の一番下に離して置く（確認は2回。main.js）
       const reset = h('button', { class: 'btn btn-text setting-reset', type: 'button', text: 'プレイ記録・実績のリセット', dataset: { action: 'reset-records' } });
@@ -1074,7 +1084,7 @@
         h('h3', { class: 'modal-title', text: '確認' }),
         h('p', { class: 'modal-text', text: message }),
         h('div', { class: 'modal-actions' }, [no, yes])
-      ], rotation);
+      ], rotation).classList.add('is-confirm');
     });
   }
 

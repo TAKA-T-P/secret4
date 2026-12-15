@@ -438,9 +438,10 @@
 
     confirmReset: function () {
       const self = this;
-      S4.UI.confirmDialog('名探偵への道の攻略記録・獲得した★・ストーリーの進捗がすべて削除されます。\n（通常対戦の設定・音量・CPUの速さは削除されません）\n本当に削除しますか？', 0, '削除する').then(function (ok) {
+      S4.UI.confirmDialog('名探偵への道の攻略記録・獲得した★・ストーリーの進捗がすべて削除されます。\n（通常対戦の設定・音量・CPUの速さは削除されません）\nデータ引き継ぎの「直前の記録に戻す」も使えなくなります。\n本当に削除しますか？', 0, '削除する').then(function (ok) {
         if (!ok) return;
         const done = store().reset();
+        if (done) S4.TransferStore.dropBackup(); // 古いバックアップから記録が復活しないように
         toast(done ? '攻略記録を削除しました。' : '攻略記録を削除しました（この端末には保存できない状態です）。');
         self.openSelect();
       });

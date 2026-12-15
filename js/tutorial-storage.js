@@ -20,21 +20,24 @@
     try { return root.localStorage || null; } catch (e) { return null; }
   }
 
-  function load() {
+  /** 正しい形にする（不正な値は初期状態）。クリアしていれば、初回の案内は見たことにする */
+  function sanitize(d) {
     const out = fresh();
-    const ls = store();
-    if (!ls) return out;
-    try {
-      const raw = ls.getItem(KEY);
-      const d = raw ? JSON.parse(raw) : null;
-      if (d && typeof d === 'object') {
-        out.introSeen = d.introSeen === true;
-        out.completed = d.completed === true;
-      }
-    } catch (e) {
-      /* 壊れたデータは初期状態として扱う（次の保存で上書き） */
+    if (d && typeof d === 'object') {
+      out.completed = d.completed === true;
+      out.introSeen = out.completed || d.introSeen === true;
     }
     return out;
+  }
+
+  function load() {
+    const ls = store();
+    try {
+      const raw = ls && ls.getItem(KEY);
+      return sanitize(raw ? JSON.parse(raw) : null);
+    } catch (e) {
+      return fresh(); // 壊れたデータは初期状態として扱う（次の保存で上書き）
+    }
   }
 
   function write(data) {
@@ -63,5 +66,5 @@
     return write(d);
   }
 
-  S4.TutorialStorage = { KEY: KEY, load: load, markIntroSeen: markIntroSeen, markCompleted: markCompleted };
+  S4.TutorialStorage = { KEY: KEY, SCHEMA_VERSION: SCHEMA, sanitize: sanitize, load: load, markIntroSeen: markIntroSeen, markCompleted: markCompleted };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -326,7 +326,8 @@ async function run(browser, vp) {
     await page.locator('.df-cell[data-id="A01"] .df-new').waitFor();
     await shot('collection-new');
     await page.locator('.df-cell[data-id="A01"]').click();
-    check(/この実績は獲得済みだよ/.test(await page.locator('.df-detail').textContent()), L + '獲得済みの詳細');
+    check((await page.locator('.df-detail .dd-got').textContent()) === '達成済み' && await page.locator('.df-detail .ach-badge.is-glow').count() === 1, L + '獲得済みの詳細（達成済み・メダルが光る）');
+    check(await page.evaluate(() => { const x = document.querySelector('.df-detail'); return x.scrollWidth <= x.clientWidth + 1 && x.scrollHeight <= x.clientHeight + 1; }), L + '獲得済みの詳細：光でスクロールが出ない');
     await shot('detail-got');
     await page.locator('[data-action="detail-close"]').click();
     check(await page.locator('.df-cell[data-id="A01"] .df-new').count() === 0 && (await saved(page)).achievements.unseenIds.indexOf('A01') < 0, L + '詳細を見るとNEWが消える');

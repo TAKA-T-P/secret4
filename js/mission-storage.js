@@ -238,6 +238,12 @@
         }
       },
 
+      /** 保存できていない記録があれば保存し直す（Ver.2.3.0：引き継ぎの前）。読み込めなかったときは、空の記録で上書きしないよう何もしない */
+      flush: function () {
+        if (!this.lastError) return true;
+        return this.lastError === 'write' && this.save();
+      },
+
       progress: function () {
         return S4.Mission.progress(this.ensure());
       },

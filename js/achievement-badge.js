@@ -5,7 +5,8 @@
  *     NORMAL＝銀の円／RARE＝青の六角形＋星／SUPER RARE＝紫の八角形＋月桂樹／
  *     ULTRA RARE＝金の歯車形＋王冠／LEGEND＝ローズゴールドと虹色の二重の星形＋宝石
  *   中央：モチーフ（achievement-config.js の icon）／下のリボン：段階（mark）
- * S4.AchievementBadge.create(def, { locked, size, cls }) → 要素
+ * S4.AchievementBadge.create(def, { locked, size, cls, glow }) → 要素
+ *   glow：レアリティに応じて光らせる（獲得演出と、獲得済みの実績の詳細。見た目は detective-file.css）
  * ========================================================= */
 (function (root) {
   'use strict';
@@ -172,10 +173,10 @@
   function create(def, o) {
     const opt = o || {};
     return S4.h('span', {
-      class: 'ach-badge rar-' + def.rarity + (opt.locked ? ' is-locked' : ' is-got') + (opt.cls ? ' ' + opt.cls : ''),
+      class: 'ach-badge rar-' + def.rarity + (opt.locked ? ' is-locked' : ' is-got') + (opt.glow ? ' is-glow' : '') + (opt.cls ? ' ' + opt.cls : ''),
       style: opt.size ? { '--badge': opt.size } : null,
       dataset: { rarity: def.rarity },
-      html: svg(def)
+      html: (opt.glow ? '<i class="ab-rays" aria-hidden="true"></i>' : '') + svg(def)
     });
   }
 

@@ -31,6 +31,11 @@
 
   .pass-box { padding: 14px 18px; gap: 8px; }
   .pass-suit { font-size: 44px; }
+
+  /* 確認の文が長くても、ボタンが画面の下にはみ出さないように横長にする（回転した座席向けは対象外） */
+  .modal-box.is-confirm.rot-0, .modal-box.is-confirm.rot-180 { width: min(640px, 100%); padding: 14px 20px; }
+  .is-confirm .modal-title { margin-bottom: 6px; }
+  .is-confirm .modal-text { margin-bottom: 10px; line-height: 1.5; }
 }
 
 /* ---------- 手札選択：本人から見て低い横長の画面（ui.js が .hs-short を付与） ---------- */

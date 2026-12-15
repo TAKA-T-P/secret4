@@ -40,6 +40,7 @@
       setup: 'title',
       howto: 'title',
       settings: 'title',
+      transfer: 'title', // データ引き継ぎ（Ver.2.3.0）
       detective: 'title', // 探偵ファイル（Ver.2.2.0）
       pass: 'setup',
       hand: 'setup',

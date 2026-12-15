@@ -131,7 +131,7 @@
     const many = defs.length > 1;
     const chips = function (ds) {
       return h('ul', { class: 'ach-list' }, ds.map(function (d) {
-        return h('li', { dataset: { id: d.id } }, [S4.AchievementBadge.create(d), h('span', { text: d.name })]);
+        return h('li', { dataset: { id: d.id } }, [S4.AchievementBadge.create(d, { glow: true }), h('span', { text: d.name })]);
       }));
     };
     const lostMsg = lost ? h('p', { class: 'ach-msg', text: '今回の推理の成功が、新しい成果につながったね！' }) : null;
@@ -168,7 +168,7 @@
       h('div', { class: 'ach-title', text: 'ACHIEVEMENT UNLOCKED！' }),
       many ? h('p', { class: 'ach-count', text: '新しい実績を' + defs.length + '種類獲得！' }) : null,
       h('div', { class: 'ach-main', dataset: { id: top.id } }, [
-        S4.AchievementBadge.create(top, { cls: 'is-hero' }),
+        S4.AchievementBadge.create(top, { cls: 'is-hero', glow: true }),
         h('div', { class: 'ach-main-text' }, [
           rarityTag(top.rarity),
           h('div', { class: 'ach-name', text: top.name }),
@@ -191,7 +191,7 @@
     show('full', 'is-complete', [
       particles(40),
       h('div', { class: 'ach-title', text: 'ALL ACHIEVEMENTS COMPLETE！' }),
-      h('div', { class: 'ach-complete-row', 'aria-hidden': 'true' }, S4.ACHIEVEMENTS.filter(function (d) { return d.rarity === 'legend'; }).map(function (d) { return S4.AchievementBadge.create(d); })),
+      h('div', { class: 'ach-complete-row', 'aria-hidden': 'true' }, S4.ACHIEVEMENTS.filter(function (d) { return d.rarity === 'legend'; }).map(function (d) { return S4.AchievementBadge.create(d, { glow: true }); })),
       h('div', { class: 'ach-name', text: '実績コレクション完全制覇！' }),
       h('div', { class: 'ach-complete-num', text: all.got + '／' + all.total }),
       h('p', { class: 'ach-msg', text: 'すべての実績を集めた君は、まさにシークレット4のマスターだ！' }),

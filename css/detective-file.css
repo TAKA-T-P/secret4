@@ -19,6 +19,45 @@
 .ach-badge.is-locked svg { filter: grayscale(1) brightness(0.75); opacity: 0.5; }
 .ach-badge.is-hero { --badge: clamp(110px, 24vmin, 170px); }
 
+/* 光るメダル（獲得演出・獲得済みの詳細）：レアリティが高いほど、光が強く・広くなる。
+   ゆっくり明るさが変わるだけで、点滅はしない。シンプル演出・視差効果を減らす設定では、動かない光だけにする。
+     ::before＝後ろの光／.ab-rays＝後ろの光のすじ（SUPER RARE 以上の大きなメダル）／::after＝表面を流れるつや */
+.ach-badge.is-glow { position: relative; isolation: isolate; --glow: var(--rar); }
+.ach-badge.is-glow svg { position: relative; }
+.ach-badge.is-glow.rar-normal { --g-power: 0.4; --g-size: -10%; --g-shine: 0.25; }
+.ach-badge.is-glow.rar-rare { --g-power: 0.6; --g-size: -15%; --g-shine: 0.32; --glow: #5c9bff; }
+.ach-badge.is-glow.rar-super { --g-power: 0.72; --g-size: -21%; --g-shine: 0.4; --g-rays: 0.22; --glow: #b56bff; }
+.ach-badge.is-glow.rar-ultra { --g-power: 0.8; --g-size: -27%; --g-shine: 0.48; --g-rays: 0.38; --glow: #ffcf4d; }
+.ach-badge.is-glow.rar-legend { --g-power: 0.9; --g-size: -33%; --g-shine: 0.55; --g-rays: 0.5; --glow: #ffb39c; }
+.ach-badge.is-glow::before {
+  content: ""; position: absolute; inset: var(--g-size); z-index: -1; border-radius: 50%; pointer-events: none; opacity: var(--g-power);
+  background: radial-gradient(closest-side, var(--glow) 45%, transparent); animation: badge-glow 3.2s ease-in-out infinite;
+}
+.ab-rays { display: none; }
+.is-hero .ab-rays {
+  display: block; position: absolute; inset: var(--g-size); z-index: -1; border-radius: 50%; pointer-events: none; opacity: var(--g-rays, 0);
+  background: repeating-conic-gradient(#fff 0deg 5deg, transparent 13deg 22deg, #fff 30deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 60%, transparent); mask-image: radial-gradient(closest-side, #000 60%, transparent);
+  animation: badge-rays 40s linear infinite;
+}
+.is-hero.rar-legend .ab-rays { background: repeating-conic-gradient(#ffb3c2 0deg 5deg, transparent 12deg 18deg, #ffe08a 25deg 29deg, transparent 36deg 42deg, #9fdcff 49deg 53deg, transparent 60deg 66deg, #ffb3c2 72deg); }
+.ach-badge.is-glow::after {
+  content: ""; position: absolute; inset: 9%; border-radius: 50%; pointer-events: none; opacity: var(--g-shine);
+  background: linear-gradient(115deg, transparent 42%, #fff 50%, transparent 58%) 130% 0 / 300% 100% no-repeat; animation: badge-shine 4.5s 0.8s ease-in-out infinite;
+}
+@keyframes badge-glow { 50% { opacity: calc(var(--g-power) * 0.68); transform: scale(0.95); } }
+@keyframes badge-rays { to { transform: rotate(360deg); } }
+@keyframes badge-shine { 0% { background-position: 130% 0; } 45%, 100% { background-position: -30% 0; } }
+html.fx-simple .is-glow::before, html.fx-simple .ab-rays, html.fx-reduced .is-glow::before, html.fx-reduced .ab-rays { animation: none; }
+html.fx-simple .is-glow::after, html.fx-reduced .is-glow::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ach-badge.is-glow::before, .ab-rays { animation: none !important; }
+  .ach-badge.is-glow::after { display: none; }
+}
+/* 光が文字にかぶらないように、文字を手前に置く */
+.dd-text, .ach-main-text, .ach-list li > span:last-child { position: relative; z-index: 1; }
+.ach-box > .ach-title, .ach-box > .ach-count { z-index: 1; }
+
 /* ---------------- タイトルの NEW ---------------- */
 .tb-new {
   position: absolute; top: -8px; right: -4px; padding: 2px 7px; border-radius: 999px;
@@ -139,7 +178,6 @@
 .dd-desc { margin: 0 0 10px; line-height: 1.6; }
 .dd-got, .dd-progress { margin-bottom: 14px; padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); line-height: 1.6; }
 .dd-progress:empty { display: none; }
-.dd-got b, .dd-got span { display: block; }
 .dd-got b { color: var(--gold); }
 .dd-now { font-weight: 800; }
 .dd-rest { font-weight: 900; color: var(--gold-3); }
@@ -160,4 +198,8 @@
   .dd-desc { margin-bottom: 6px; }
   .dd-got, .dd-progress { margin-bottom: 8px; padding: 6px 10px; }
   .df-detail .menu-item { min-height: 44px; }
+  /* 光が枠からはみ出してスクロールが出ないように、広がりを抑える（明るさの差はそのまま） */
+  .df-detail .ach-badge.is-glow.rar-super { --g-size: -17%; }
+  .df-detail .ach-badge.is-glow.rar-ultra { --g-size: -20%; }
+  .df-detail .ach-badge.is-glow.rar-legend { --g-size: -23%; }
 }

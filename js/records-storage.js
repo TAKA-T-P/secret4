@@ -142,6 +142,19 @@
         return { ret: ret, saved: !this.lastError };
       },
 
+      /** 保存できていない更新があれば保存し直す（Ver.2.3.0：引き継ぎの前）。@returns すべて保存できているか */
+      flush: function () {
+        if (!pending.length) return true;
+        const saved = this._update(function () {}).saved;
+        if (saved) pending = []; // 保存済みの内容と同じで、書き込みが不要だった場合も含む
+        return saved;
+      },
+      /** 保存できていない更新を捨てる（Ver.2.3.0：引き継ぎで記録を置き換えた後。古い成果を足さない） */
+      discardPending: function () {
+        pending = [];
+        this.lastError = null;
+      },
+
       /** 1回の対戦の成果を加え、そのまま実績も判定して保存する */
       commitBattle: function (delta, ctx) {
         const r = this._update(function (s) {
