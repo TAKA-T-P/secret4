@@ -67,11 +67,11 @@
 .ach-sparks i:nth-child(4n) { background: #fff; width: 5px; height: 5px; }
 @keyframes ach-spark { 0% { transform: none; opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) scale(0.4); opacity: 0; } }
 
-/* 低い横画面：バッジと説明を横に並べる */
+/* 低い画面：詰めて表示する。横画面ではバッジと説明を横に並べる（スマートフォン縦でも、ブラウザのバーで高さが520px以下になることがある） */
+@media (max-height: 520px) and (orientation: landscape) { .is-full .ach-main { flex-direction: row; gap: 18px; text-align: left; } }
 @media (max-height: 520px) {
   .ach-box { width: min(700px, 100%); padding-top: 12px; gap: 5px; }
   .ach-title, .is-legacy .ach-title { font-size: 18px; }
-  .is-full .ach-main { flex-direction: row; gap: 18px; text-align: left; }
   .ach-main .ach-badge.is-hero { --badge: 100px; }
   .ach-name { font-size: 19px; }
   .ach-desc { font-size: 14px; }

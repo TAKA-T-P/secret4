@@ -110,7 +110,7 @@
     seMasterGain: 0.45,
 
     /** 音量の既定値（0～1） */
-    defaults: { bgmEnabled: false, bgmVolume: 0.4, seEnabled: true, seVolume: 0.7 } // BGM は起動時は毎回OFF（main.js）
+    defaults: { bgmEnabled: false, bgmVolume: 0.4, seEnabled: true, seVolume: 0.7 } // 起動時は毎回「効果音のみ」（main.js）
   };
 
   /** 旧名 → 新しい効果音ID（第3段階までの呼び出し名との互換） */

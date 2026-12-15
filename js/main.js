@@ -43,8 +43,8 @@
     },
 
     boot: function () {
-      // BGM は起動時は毎回OFF（効果音などほかの設定は保存した値のまま）。タイトル右上のスピーカーか設定画面でONにする
-      this.prefs = S4.Storage.save({ bgmEnabled: false });
+      // 起動時は毎回「効果音のみ」（音量などほかの設定は保存した値のまま）。右上のスピーカーか設定画面で切り替える
+      this.prefs = S4.Storage.save({ bgmEnabled: false, seEnabled: true });
       this.applyPrefs();
       const pr = this.prefs;
       const names = S4.DEFAULT_SETTINGS.names.slice(0, 4);
@@ -73,7 +73,7 @@
       this.settings = this.modeSettings.versus;
       const self = this;
       UI.renderTitle(function (id) { self.onTitleMenu(id); });
-      UI.initBgmButton(function () { self.setPref({ bgmEnabled: !self.prefs.bgmEnabled }); });
+      ['title-bgm', 'setup-sound'].forEach(function (id) { UI.bindSoundButton(document.getElementById(id)); });
       this.preventZoom();
       S4.AchievementEffects.init({
         onOpenFile: function () { self.goDetective(); },
@@ -160,7 +160,7 @@
     /** 保存された設定を効果音・BGM・演出に反映する */
     applyPrefs: function () {
       const pr = this.prefs;
-      if (UI.updateBgmButton) UI.updateBgmButton(pr.bgmEnabled);
+      UI.updateSoundButtons(this.soundMode());
       S4.Audio.setEnabled(pr.seEnabled);
       S4.Audio.setVolume(pr.seVolume);
       S4.BGM.setVolume(pr.bgmVolume);
@@ -269,7 +269,21 @@
     setPref: function (partial) {
       this.prefs = S4.Storage.save(partial);
       this.applyPrefs();
-      UI.updateBgmButton(this.prefs.bgmEnabled);
+    },
+
+    /** サウンドの状態：'bgm'（BGMあり）／'se'（効果音のみ）／'mute'（ミュート）。設定画面でBGMだけをONにしたときも 'bgm' */
+    soundMode: function () {
+      return this.prefs.bgmEnabled ? 'bgm' : this.prefs.seEnabled ? 'se' : 'mute';
+    },
+
+    setSoundMode: function (mode) {
+      this.setPref({ bgmEnabled: mode === 'bgm', seEnabled: mode !== 'mute' });
+      UI.soundToast(mode);
+    },
+
+    /** スピーカーのボタン：BGMあり → 効果音のみ → ミュート → BGMあり … */
+    cycleSound: function () {
+      this.setSoundMode({ bgm: 'se', se: 'mute', mute: 'bgm' }[this.soundMode()]);
     },
 
     /** 旧名（効果音ON/OFF） */

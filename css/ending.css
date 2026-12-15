@@ -51,10 +51,20 @@
 .ending-screen.is-ended .en-close { left: 0; right: 0; width: 180px; margin: 0 auto; bottom: calc(24px + var(--safe-b)); }
 /* BGMがOFFのときだけ、スピーカーの左に案内を出す */
 .en-bgm-hint { position: absolute; z-index: 3; top: calc(22px + var(--safe-t)); right: calc(62px + var(--safe-r)); font-size: 12px; font-weight: 800; color: var(--silver); pointer-events: none; text-shadow: 0 1px 4px #000; }
-.en-bgm-hint:has(+ .title-bgm.is-on) { display: none; }
+.en-bgm-hint:has(+ .title-bgm[data-sound="bgm"]) { display: none; }
 
 /* ステージ選択の右上：エンディングをもう一度見る（一度見た後だけ表示） */
-.ms-head-right { display: inline-flex; justify-content: flex-end; }
+.ms-head-right { display: inline-flex; justify-content: flex-end; gap: 6px; }
+/* 幅の狭いスマートフォンで王冠とスピーカーが並んでも、見出しを折り返さず、ボタンもつぶさない */
+.ms-crown { flex: none; }
+.ms-head .back-btn, .ms-titles { white-space: nowrap; }
+@media (max-width: 360px) {
+  .ms-head { gap: 4px; }
+  .ms-head .back-btn { min-width: 0; padding-right: 0; font-size: 13px; }
+  .ms-head .ms-title { font-size: 15px; letter-spacing: 0.02em; }
+  .ms-head .ms-subtitle { letter-spacing: 0.05em; }
+  .ms-head-right { gap: 4px; }
+}
 .ms-crown {
   width: 44px; height: 44px; padding: 0; border-radius: 50%; cursor: pointer; font-size: 22px; line-height: 1;
   border: 1px solid rgba(242, 201, 76, 0.75); background: rgba(242, 201, 76, 0.16); box-shadow: 0 0 14px rgba(242, 201, 76, 0.35);

@@ -117,30 +117,62 @@
     else if (!on && el) el.remove();
   }
 
-  /* ---------------- タイトル右上：BGM ON/OFF（スピーカーアイコン） ---------------- */
+  /* ---------------- サウンドボタン（スピーカーアイコン）：BGMあり → 効果音のみ → ミュート ---------------- */
 
-  const SPEAKER_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-  const SPEAKER_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  function speakerIcon(mark) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h3.5L11 5v14l-4.5-4H3z" fill="currentColor"/>' + mark + '</svg>';
+  }
+  function line(d) {
+    return '<path d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+  }
+  const SOUND_MODES = {
+    bgm: { label: 'BGMあり', icon: speakerIcon('<ellipse cx="16" cy="16.6" rx="2.6" ry="2.1" fill="currentColor"/>' + line('M18 16.4V6c.6 2 3.6 2 3.6 5')) }, // 音符
+    se: { label: '効果音のみ', icon: speakerIcon(line('M14.5 8.5a5 5 0 0 1 0 7M17.5 6a8.5 8.5 0 0 1 0 12')) }, // 音波
+    mute: { label: 'ミュート', icon: speakerIcon(line('M15.5 9.5l5 5M20.5 9.5l-5 5')) } // ×印
+  };
 
-  function initBgmButton(onToggle) {
-    const b = $('title-bgm');
-    if (!b || b._bound) return;
-    b._bound = true;
-    b.addEventListener('click', tap(onToggle));
+  function paintSoundButton(b, mode) {
+    if (b.dataset.sound === mode) return;
+    b.dataset.sound = mode;
+    b.innerHTML = SOUND_MODES[mode].icon;
+    b.setAttribute('aria-label', 'サウンド：' + SOUND_MODES[mode].label + '（タップで切り替え）');
   }
 
-  function updateBgmButton(on) {
-    // タイトルと、エンディング演出（ending-ui.js）の右上のボタン
-    [$('title-bgm'), $('ending-bgm')].forEach(function (b) {
-      if (!b) return;
-      const key = on ? 'on' : 'off';
-      if (b.dataset.state === key) return;
-      b.dataset.state = key;
-      b.innerHTML = on ? SPEAKER_ON : SPEAKER_OFF;
-      b.classList.toggle('is-on', !!on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.setAttribute('aria-label', on ? 'BGM：ON（タップでOFF）' : 'BGM：OFF（タップでON）');
+  /** ボタンを押したら onPress（省略時は次の状態へ切り替え）。操作音は、切り替えた後の設定で鳴らす */
+  function bindSoundButton(b, onPress) {
+    if (b._bound) return b;
+    b._bound = true;
+    b.addEventListener('click', function () {
+      S4.Audio.unlock();
+      if (onPress) onPress(); else S4.App.cycleSound();
+      S4.Audio.play('tap');
     });
+    paintSoundButton(b, S4.App.soundMode());
+    return b;
+  }
+
+  /** 画面を作り直すところ（ステージ選択・エンディング演出）で使うボタン */
+  function soundButton(attrs, onPress) {
+    return bindSoundButton(h('button', Object.assign({ class: 'sound-btn', type: 'button' }, attrs || {})), onPress);
+  }
+
+  /** 表示中のすべてのサウンドボタンを、今の設定に合わせる */
+  function updateSoundButtons(mode) {
+    document.querySelectorAll('.sound-btn').forEach(function (b) { paintSoundButton(b, mode); });
+  }
+
+  /** 切り替えた状態を約1秒だけ知らせる（続けて押したときは、その時点から約1秒） */
+  let soundToastTimer = null;
+  function soundToast(mode) {
+    let el = $('sound-toast');
+    if (!el) {
+      el = h('div', { id: 'sound-toast', class: 'sound-toast', role: 'status', 'aria-live': 'polite' });
+      $('app').appendChild(el);
+    }
+    el.textContent = SOUND_MODES[mode].label;
+    el.classList.add('is-show');
+    clearTimeout(soundToastTimer);
+    soundToastTimer = setTimeout(function () { el.classList.remove('is-show'); }, 1000);
   }
 
   /* ---------------- 対戦設定 ---------------- */
@@ -1194,8 +1226,10 @@
     showScreen: showScreen,
     rotateInner: rotateInner,
     renderTitle: renderTitle,
-    initBgmButton: initBgmButton,
-    updateBgmButton: updateBgmButton,
+    bindSoundButton: bindSoundButton,
+    soundButton: soundButton,
+    updateSoundButtons: updateSoundButtons,
+    soundToast: soundToast,
     updateDetectiveBadge: updateDetectiveBadge,
     renderSetup: renderSetup,
     renderHowto: renderHowto,

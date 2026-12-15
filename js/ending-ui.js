@@ -169,17 +169,15 @@
       stop();
       if (opts && opts.onDone) opts.onDone();
     });
-    const bgm = h('button', { id: 'ending-bgm', class: 'title-bgm', type: 'button' });
-    bgm.addEventListener('click', function () {
-      S4.Audio.unlock();
-      S4.App.setPref({ bgmEnabled: !S4.App.prefs.bgmEnabled });
+    // 演出中は曲を聴くかどうかだけなので、1回押せば必ず「BGMあり」になるようにする（BGMあり ⇔ 効果音のみ）
+    const bgm = S4.UI.soundButton({ id: 'ending-bgm', class: 'sound-btn title-bgm' }, function () {
+      S4.App.setSoundMode(S4.App.soundMode() === 'bgm' ? 'se' : 'bgm');
     });
     s.appendChild(h('div', { class: 'en-bgs', 'aria-hidden': 'true' }, bgs));
     s.appendChild(state.track);
     s.appendChild(close);
     s.appendChild(h('div', { class: 'en-bgm-hint', 'aria-hidden': 'true', text: 'タップで音楽ON ▶' }));
     s.appendChild(bgm);
-    S4.UI.updateBgmButton(S4.App.prefs.bgmEnabled);
     S4.UI.showScreen('ending');
     state.track.style.visibility = 'hidden';
 

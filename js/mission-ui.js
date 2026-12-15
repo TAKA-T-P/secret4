@@ -581,7 +581,7 @@
       h('header', { class: 'ms-head' }, [
         back,
         h('div', { class: 'ms-titles' }, [h('h2', { class: 'ms-title', text: '名探偵への道' }), h('div', { class: 'ms-subtitle', text: '消えた4つの秘宝' })]),
-        h('span', { class: 'head-spacer ms-head-right' }, [crown])
+        h('span', { class: 'head-spacer ms-head-right' }, [crown, S4.UI.soundButton()])
       ]),
       summary,
       h('div', { class: 'ms-chapters' }, exBlock ? chapters.concat([exBlock]) : chapters),

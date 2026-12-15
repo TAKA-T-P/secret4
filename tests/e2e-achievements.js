@@ -26,6 +26,8 @@ const VIEWPORTS = [
   { name: 'ipad-portrait', width: 820, height: 1180, cols: [4, 5] },
   { name: 'ipad-landscape', width: 1180, height: 820, cols: [5, 6] },
   { name: 'phone-portrait', width: 390, height: 844, cols: [3, 3] },
+  // ブラウザのバーで表示領域が低くなったスマートフォン縦（iPhone Safari）
+  { name: 'phone-portrait-short', width: 375, height: 511, cols: [3, 3] },
   { name: 'phone-landscape', width: 844, height: 390, cols: [5, 6] },
   { name: 'pc', width: 1440, height: 900, cols: [6, 8] }
 ];
@@ -225,6 +227,7 @@ async function run(browser, vp) {
     check(!c.cut.length, L + '名前が切れない ' + c.cut);
     check(c.badges && c.bgm === 'title', L + 'バッジの大きさ・BGM ' + c.bgm);
     check(await noOverflow(page), L + '横にはみ出さない（コレクション）');
+    for (const sel of ['.back-btn', '.df-tab[data-tab="records"]', '.df-tab[data-tab="achievements"]']) check(await reachable(page, '#detective-inner ' + sel), L + '見出しのボタンが画面内 ' + sel);
     await shot('collection-empty');
 
     // 絞り込み

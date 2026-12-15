@@ -188,7 +188,7 @@ html.fx-simple .is-glow::after, html.fx-reduced .is-glow::after { display: none;
 .setting-reset { color: #ff9aa8; font-size: 14px; }
 
 /* ---------------- 低い横画面 ---------------- */
-@media (max-height: 520px) {
+@media (max-height: 520px) and (orientation: landscape) {
   .df-head { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 10px; padding-top: calc(2px + var(--safe-t)); }
   .df-top { width: auto; flex: 1; margin: 0; }
   .df-top .head-spacer { display: none; }

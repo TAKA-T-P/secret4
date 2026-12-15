@@ -253,22 +253,66 @@ async function run() {
     await page.waitForSelector('#screen-title.is-active .title-btn');
     await shot(page, vp, '01-title');
     check(!(await page.locator('.title-btn[data-menu="cpu"]').isDisabled()), 'CPU battle enabled (stage 3)');
-    // Ver.2.0.2：タイトル右上のスピーカーで BGM ON/OFF。起動時は毎回 OFF（効果音は ON）
+    // 右上のスピーカー：効果音のみ（起動時は毎回）→ ミュート → BGMあり → 効果音のみ。対戦設定・ステージ選択の右上にも同じボタン
     {
       const sp = await page.evaluate(() => {
         const b = document.getElementById('title-bgm');
         const r = b.getBoundingClientRect();
-        return { off: b.getAttribute('aria-pressed') === 'false' && !S4.BGM.isEnabled() && S4.Audio.isEnabled(), topRight: r.right > innerWidth - 80 && r.top < 80, svg: !!b.querySelector('svg') };
+        return { off: b.dataset.sound === 'se' && !S4.BGM.isEnabled() && S4.Audio.isEnabled(), topRight: r.right > innerWidth - 80 && r.top < 80, svg: !!b.querySelector('svg') };
       });
-      check(sp.off && sp.topRight && sp.svg, 'title speaker (top right, BGM off at launch) ' + JSON.stringify(sp));
-      await page.locator('#title-bgm').click();
-      check(await page.evaluate(() => S4.BGM.isEnabled() && document.getElementById('title-bgm').getAttribute('aria-pressed') === 'true'), 'speaker turns BGM on');
+      check(sp.off && sp.topRight && sp.svg, 'title speaker (top right, SE only at launch) ' + JSON.stringify(sp));
+      const LABEL = { bgm: 'BGMあり', se: '効果音のみ', mute: 'ミュート' };
+      const press = async (sel, mode) => {
+        await page.locator(sel).click();
+        const r = await page.evaluate((s) => {
+          const b = document.querySelector(s);
+          const q = b.getBoundingClientRect();
+          const t = document.getElementById('sound-toast');
+          const u = t.getBoundingClientRect();
+          const p = JSON.parse(localStorage.getItem('secret4.settings.v1'));
+          return { mode: b.dataset.sound, aria: b.getAttribute('aria-label'), bgm: S4.BGM.isEnabled() && p.bgmEnabled, se: S4.Audio.isEnabled() && p.seEnabled, toast: t.classList.contains('is-show') && t.textContent,
+            right: q.right <= innerWidth && q.right > innerWidth * 0.5 && q.top >= 0 && q.bottom < 80, size: q.width, clear: u.top >= q.bottom && u.right <= innerWidth,
+            fit: document.querySelector('.screen.is-active').scrollWidth <= innerWidth };
+        }, sel);
+        check(r.mode === mode && r.bgm === (mode === 'bgm') && r.se === (mode !== 'mute') && r.toast === LABEL[mode] && r.aria.includes(LABEL[mode]) && r.right && r.size === 44 && r.clear && r.fit, sel + ' → ' + mode + ' ' + JSON.stringify(r));
+      };
+      await press('#title-bgm', 'mute');
+      await shot(page, vp, '01-sound-mute');
+      await press('#title-bgm', 'bgm');
+      await shot(page, vp, '01-sound-bgm');
+      await page.waitForTimeout(1300);
+      check(await page.evaluate(() => getComputedStyle(document.getElementById('sound-toast')).visibility === 'hidden'), 'sound toast closes after about 1s');
+      for (const m of ['cpu', 'versus']) {
+        await page.locator('.title-btn[data-menu="' + m + '"]').click();
+        check(await page.locator('#setup-sound').getAttribute('data-sound') === 'bgm', m + ' setup shows current sound mode');
+        await press('#setup-sound', 'se');
+        await shot(page, vp, '01-sound-setup-' + m);
+        await press('#setup-sound', 'mute');
+        await press('#setup-sound', 'bgm');
+        await page.locator('#setup-back').click();
+      }
+      for (const crown of [false, true]) { // 王冠（エンディングの見返し）があるときも並んで収まる
+        await page.evaluate((c) => {
+          S4.MissionStore.markPrologueSeen();
+          if (c) S4.MissionStore.markEndingSeen();
+          S4.App.onTitleMenu('mission');
+        }, crown);
+        check(await page.locator('.ms-crown').count() === (crown ? 1 : 0), 'crown ' + crown);
+        await press('.ms-head .sound-btn', 'se');
+        await shot(page, vp, '01-sound-mission' + (crown ? '-crown' : ''));
+        await press('.ms-head .sound-btn', 'mute');
+        await press('.ms-head .sound-btn', 'bgm');
+        await page.locator('.ms-head .back-btn').click();
+      }
+      check(await page.locator('#title-bgm').getAttribute('data-sound') === 'bgm', 'title shows mode changed on other screens');
       await page.locator('.title-btn[data-menu="settings"]').click();
       check(await page.locator('#screen-settings .toggle[data-setting="bgm"]').getAttribute('aria-checked') === 'true', 'settings shows BGM on');
       await page.locator('#settings-back').click();
+      await press('#title-bgm', 'se');
+      await press('#title-bgm', 'mute');
       await page.reload();
       await page.waitForSelector('#screen-title.is-active .title-btn');
-      check(await page.evaluate(() => !S4.BGM.isEnabled() && !S4.App.prefs.bgmEnabled && document.getElementById('title-bgm').getAttribute('aria-pressed') === 'false'), 'BGM off again after reload');
+      check(await page.evaluate(() => !S4.BGM.isEnabled() && S4.Audio.isEnabled() && S4.App.soundMode() === 'se' && document.getElementById('title-bgm').dataset.sound === 'se'), 'SE only again after reload (even after mute)');
     }
 
     // あそびかた

@@ -70,7 +70,7 @@ async function run(browser, vp, url) {
 
   /* ---- EXクリア前：王冠なし → EXクリア ---- */
   await open(page, url, save(false));
-  await page.locator('#title-bgm').click(); // BGM ON
+  for (let i = 0; i < 2; i++) await page.locator('#title-bgm').click(); // ミュート → BGMあり
   // Windows版の Playwright WebKit には Web Audio がないため、曲の確認だけ省く（映像は曲なしで同じように進む）
   const audio = await page.evaluate(() => !!(window.AudioContext || window.webkitAudioContext));
   if (!audio) console.log('    （' + vp.name + '：Web Audio がないため曲の確認は省略）');
