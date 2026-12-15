@@ -108,6 +108,15 @@
     });
   }
 
+  /** タイトルの「探偵ファイル」：まだ確認していない実績があれば NEW を付ける（Ver.2.2.0） */
+  function updateDetectiveBadge(on) {
+    const b = document.querySelector('.title-btn[data-menu="detective"]');
+    if (!b) return;
+    const el = b.querySelector('.tb-new');
+    if (on && !el) b.appendChild(h('span', { class: 'tb-new', text: 'NEW' }));
+    else if (!on && el) el.remove();
+  }
+
   /* ---------------- タイトル右上：BGM ON/OFF（スピーカーアイコン） ---------------- */
 
   const SPEAKER_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -666,6 +675,12 @@
     const note = bgmNote();
     if (note) box.appendChild(note);
     box.appendChild(h('p', { class: 'setting-note', text: '設定はこの端末のブラウザに保存されます。' }));
+    if (handlers.onResetRecords) {
+      // 誤って押さないように、設定の一番下に離して置く（確認は2回。main.js）
+      const reset = h('button', { class: 'btn btn-text setting-reset', type: 'button', text: 'プレイ記録・実績のリセット', dataset: { action: 'reset-records' } });
+      reset.addEventListener('click', tap(handlers.onResetRecords));
+      box.appendChild(h('div', { class: 'setting-danger' }, [reset]));
+    }
     $('settings-back').onclick = tap(handlers.onBack);
   }
 
@@ -1171,6 +1186,7 @@
     renderTitle: renderTitle,
     initBgmButton: initBgmButton,
     updateBgmButton: updateBgmButton,
+    updateDetectiveBadge: updateDetectiveBadge,
     renderSetup: renderSetup,
     renderHowto: renderHowto,
     renderSettings: renderSettings,

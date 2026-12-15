@@ -111,6 +111,8 @@ function targetGeometry(page) {
 async function newPage(browser, vp, seen) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, hasTouch: vp.touch, isMobile: false });
   const page = await ctx.newPage();
+  // Ver.2.2.0：実績の獲得演出が出たら閉じる（演出の確認は e2e-achievements.js）
+  await page.addLocatorHandler(page.locator('[data-action="ach-ok"]'), (ok) => ok.click());
   if (seen) {
     await page.addInitScript((k) => {
       if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ schemaVersion: 1, introSeen: true, completed: false }));
@@ -205,7 +207,7 @@ async function runViewport(browser, vp) {
     check(txt.indexOf('はじめて遊ぶ人へ') >= 0, label + 'offer title');
     check(await page.locator('.tut-offer-play').textContent() === 'チュートリアルで遊ぶ', label + 'offer play button');
     check(await page.locator('.tut-offer-later').textContent() === 'あとで遊ぶ', label + 'offer later button');
-    check(await page.locator('.title-btn').count() === 5, label + 'no new title button');
+    check(await page.locator('.title-btn').count() === 6, label + 'no new title button');
     await shot(page, '01-offer');
     const before = await others(page);
     await page.locator('.tut-offer-later').click();

@@ -1,0 +1,94 @@
+/* =========================================================
+ * SECRET 4 - achievements.css（Ver.2.2.0）
+ * 実績の獲得演出（#ach-layer）。バッジ・レアリティの色は detective-file.css。
+ *   is-notice：NORMAL だけのとき。画面上部の小さな通知（後ろの画面は操作できる）
+ *   is-full  ：RARE 以上・攻略記録からの付与・全コンプリート
+ * 枠は画面の高さに収め、中身が長いときは枠の中をスクロールする（OKは常に見える）。点滅は使わない。
+ * ========================================================= */
+
+.ach-layer { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: calc(12px + var(--safe-t)) 12px calc(12px + var(--safe-b)); }
+.ach-layer[hidden] { display: none; }
+.ach-layer.is-full { z-index: 110; background: rgba(3, 6, 18, 0.8); animation: fade-in 0.2s ease-out; }
+.ach-layer.is-notice { z-index: 70; align-items: flex-start; pointer-events: none; }
+
+.ach-box {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  width: min(560px, 100%); max-height: 100%; padding: 18px 18px 0; overflow-y: auto; overscroll-behavior: contain; text-align: center;
+  border-radius: 20px; border: 2px solid var(--rar, var(--gold));
+  background: linear-gradient(170deg, var(--navy-600), var(--navy-800) 60%, var(--navy-900));
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65); animation: ach-in 0.35s ease-out;
+}
+.ach-box > * { position: relative; flex: none; max-width: 100%; }
+.ach-box.rar-super { box-shadow: 0 0 46px rgba(164, 92, 255, 0.45); }
+.ach-box.rar-ultra, .ach-box.is-legacy { box-shadow: 0 0 54px rgba(242, 201, 76, 0.45); }
+.ach-box.rar-legend, .ach-box.is-complete { box-shadow: 0 0 70px rgba(255, 183, 168, 0.6); background: linear-gradient(165deg, #4a2c66, #14235a 45%, #0a1330 80%); }
+@keyframes ach-in { from { transform: translateY(16px) scale(0.94); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.ach-title { font-family: var(--font-display); font-size: clamp(17px, 4.9vw, 26px); font-weight: 900; line-height: 1.35; color: #fff1b8; text-shadow: 0 2px 12px rgba(242, 201, 76, 0.5); }
+.is-legacy .ach-title { font-size: clamp(16px, 4.4vw, 22px); }
+.ach-count { margin: 0; font-weight: 900; }
+.ach-main { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.ach-main .ach-badge { animation: ach-badge-in 0.6s 0.1s ease-out both; }
+@keyframes ach-badge-in { from { transform: scale(0.3) rotate(-18deg); opacity: 0; } 65% { transform: scale(1.1); opacity: 1; } to { transform: none; } }
+.ach-name { font-size: 22px; font-weight: 900; color: #fff; overflow-wrap: anywhere; }
+.ach-desc { line-height: 1.5; color: var(--silver); }
+.ach-msg { margin: 0; font-weight: 800; line-height: 1.6; color: var(--gold-3); }
+.ach-warn { margin: 0; font-size: 12px; line-height: 1.5; color: #ff9aa8; }
+.ach-rarity { display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 12px; border-radius: 999px; border: 1px solid var(--rar); background: var(--rar-bg); color: var(--rar); }
+.ach-rarity b { font-family: var(--font-display); font-size: 13px; letter-spacing: 0.06em; }
+.ach-rarity small { font-size: 12px; color: var(--text); }
+
+.ach-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ach-list li { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 96px; font-size: 12px; font-weight: 800; line-height: 1.3; }
+.ach-list .ach-badge { --badge: 60px; }
+
+.ach-actions {
+  position: sticky !important; bottom: 0; z-index: 1; display: flex; justify-content: center; gap: 10px; align-self: stretch;
+  margin: 0 -18px; padding: 10px 18px 14px; max-width: none !important; background: linear-gradient(180deg, transparent, var(--navy-900) 30%);
+}
+.ach-actions .btn { flex: 1 1 0; max-width: 260px; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+
+/* 小さな通知 */
+.is-notice .ach-box { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 6px 14px; width: min(520px, 100%); padding: 10px 14px; border-width: 1px; pointer-events: auto; }
+.is-notice .ach-title { flex: 1 0 100%; font-family: var(--font); font-size: 16px; }
+.is-notice .ach-list li { width: auto; flex-direction: row; gap: 8px; font-size: 14px; }
+.is-notice .ach-list .ach-badge { --badge: 46px; }
+.is-notice .ach-msg { font-size: 13px; }
+
+/* 全コンプリート */
+.ach-complete-row { display: flex; justify-content: center; }
+.ach-complete-row .ach-badge { --badge: clamp(54px, 15vmin, 92px); }
+.ach-complete-num { font-family: var(--font-display); font-size: 40px; font-weight: 900; line-height: 1.1; color: var(--gold-3); }
+
+/* 光の粒：1回だけ広がって消える */
+.ach-sparks { position: absolute !important; inset: 0; overflow: hidden; pointer-events: none; border-radius: inherit; }
+.ach-sparks i { position: absolute; left: 50%; top: 40%; width: 7px; height: 7px; border-radius: 50%; background: #ffe17a; opacity: 0; animation: ach-spark 1.8s var(--d, 0s) ease-out 1; }
+.ach-sparks i:nth-child(3n) { background: var(--rar, #8fe9ff); }
+.ach-sparks i:nth-child(4n) { background: #fff; width: 5px; height: 5px; }
+@keyframes ach-spark { 0% { transform: none; opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) scale(0.4); opacity: 0; } }
+
+/* 低い横画面：バッジと説明を横に並べる */
+@media (max-height: 520px) {
+  .ach-box { width: min(700px, 100%); padding-top: 12px; gap: 5px; }
+  .ach-title, .is-legacy .ach-title { font-size: 18px; }
+  .is-full .ach-main { flex-direction: row; gap: 18px; text-align: left; }
+  .ach-main .ach-badge.is-hero { --badge: 100px; }
+  .ach-name { font-size: 19px; }
+  .ach-desc { font-size: 14px; }
+  .ach-msg { font-size: 13px; line-height: 1.45; }
+  .ach-list .ach-badge { --badge: 48px; }
+  .ach-complete-num { font-size: 28px; }
+  .ach-actions { padding: 6px 18px 10px; }
+  .ach-actions .btn { min-height: 44px; font-size: 16px; padding-top: 4px; padding-bottom: 4px; }
+}
+
+.ach-layer.is-simple, .is-simple .ach-box, .is-simple .ach-badge { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .ach-layer, .ach-box, .ach-main .ach-badge { animation: none !important; }
+  .ach-sparks { display: none; }
+}
+
+/* 1文字だけの行を作らない（対応していないブラウザでは通常の折り返し） */
+.ach-title, .ach-msg, .ach-desc, .df-msg, .dd-desc, .dd-hint { text-wrap: balance; word-break: auto-phrase; }
+@media (max-height: 520px) { .is-full .ach-list { gap: 6px 4px; } .is-full .ach-list li { width: 88px; font-size: 11px; } }
+.df-cat-name { text-wrap: balance; word-break: auto-phrase; }

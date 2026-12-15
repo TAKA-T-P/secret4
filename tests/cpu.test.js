@@ -613,6 +613,31 @@ test('CPUは合法な場札だけを選び、タッグ戦で同じチームの2�
   ok(flips > 500, 'flips ' + flips);
 });
 
+test('1枚だけめくるターン（Ver.2.2.0）：全レベル・全形式で、残っている場札から1枚だけめくって攻撃へ進み、決着する', function () {
+  let singles = 0;
+  for (let seed = 1; seed <= 72; seed++) {
+    const n = 2 + (seed % 3);
+    const m = makeGame({ players: n, levels: new Array(n).fill(S4.CPU_LEVELS[seed % 6]), seed: seed });
+    const d = startAll(m);
+    // 1つのグループ（個人戦は列、タッグ戦はチーム）の場札だけを残す
+    const keep = m.g.slotGroup(m.g.center[seed % m.g.center.length]);
+    m.g.center.forEach(function (s) { if (m.g.slotGroup(s) !== keep) { s.matched = true; s.faceUp = true; } });
+    let flips = 0;
+    while (m.g.phase !== P.GAME_OVER) {
+      const plan = d.plan();
+      if (plan.kind === 'begin') flips = 0;
+      if (plan.kind === 'flip') {
+        ok(m.g.getLegalMemorySlots(plan.actor).indexOf(plan.slot) >= 0, 'legal');
+        eq(++flips, 1, '1ターンに1枚');
+        singles++;
+      }
+      d.stepHeadless();
+    }
+    ok(m.g.players.every(function (p) { return p.stats.pairs === 0; }), 'ペアにならない');
+  }
+  ok(singles > 200, 'singles ' + singles);
+});
+
 test('CPUは連続攻撃のたびに攻撃相手を選び直し、別の相手に切り替えることがある', function () {
   let switched = 0;
   for (let seed = 1; seed <= 150 && switched < 5; seed++) {

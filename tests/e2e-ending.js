@@ -61,6 +61,8 @@ async function run(browser, vp, url) {
   const L = vp.name + ': ';
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   const page = await ctx.newPage();
+  // Ver.2.2.0：実績の獲得演出が出たら閉じる（演出の確認は e2e-achievements.js）
+  await page.addLocatorHandler(page.locator('[data-action="ach-ok"]'), (ok) => ok.click());
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });

@@ -16,7 +16,8 @@
  *  - 場札はマーク（プレイヤー）ごとの列。位置は対戦終了まで固定。
  *    ペアになった2枚は取り除かず、表向き（matched）のまま残る（Ver.2.0.2）。
  *  - 神経衰弱の2枚目は「1枚目と異なる列」（タッグ戦は「1枚目と異なるチームの列」）から選ぶ。
- *    合法的に2枚めくれないときはめくるフェーズを省略する（裏向きの数字は判定に使わない）。
+ *    合法な2枚の組み合わせがないときは、残っている場札から1枚だけめくる（Ver.2.2.0）。
+ *    場札が1枚も残っていないときだけ、めくるフェーズを省略する（裏向きの数字は判定に使わない）。
  *  - 攻撃相手の固定はない。連続攻撃のたびに合法的な相手の誰でも選べる（相手を脱落させても未決着なら続行可）。
  *  - 4人はタッグ戦（BLACK：1P・3P／RED：2P・4P）。チームが交互に行動し、敵チーム全員の脱落で勝利。
  * ========================================================= */
@@ -98,7 +99,8 @@
         firstSlot: null,
         secondSlot: null,
         memoryPair: null, // true / false / null
-        memorySkipped: false,
+        memorySkipped: false, // めくれる場札が1枚もなく、めくるフェーズを省略した
+        memorySingle: false, // 合法な2枚の組み合わせがなく、1枚だけめくるターン（Ver.2.2.0）
         attackCount: 0,
         combo: 0,
         knockouts: 0, // このターンに攻撃で脱落させた人数（＝ knockoutPlayerIds の人数）
@@ -194,18 +196,24 @@
       return this.rule.memoryRule === 'differentTeam' ? slot.teamId : slot.ownerId;
     }
 
-    /** 場札が残っているグループが2つ以上あるか（＝合法的に2枚めくれるか） */
-    hasLegalMemoryPair() {
+    /** めくれる場札が残っているグループの数（個人戦：列、タッグ戦：チーム） */
+    _memoryGroupCount() {
       const self = this;
       const groups = {};
       this.center.forEach(function (s) { if (s.card && !s.matched) groups[self.slotGroup(s)] = true; });
-      return Object.keys(groups).length >= 2;
+      return Object.keys(groups).length;
+    }
+
+    /** 場札が残っているグループが2つ以上あるか（＝合法的に2枚めくれるか） */
+    hasLegalMemoryPair() {
+      return this._memoryGroupCount() >= 2;
     }
 
     _slotSelectable(slot) {
       if (!slot || !slot.card || slot.matched || slot.faceUp) return false;
       const self = this;
       if (this.phase === PHASE.MEMORY_FIRST) {
+        if (this.turn.memorySingle) return true; // 1枚だけめくるターン：残っている場札ならどれでもよい
         const g = this.slotGroup(slot);
         // 選んだ後に合法的な2枚目が少なくとも1枚あること
         return this.center.some(function (o) { return o !== slot && o.card && !o.matched && !o.faceUp && self.slotGroup(o) !== g; });
@@ -291,16 +299,17 @@
       return (this.setupShares[playerId] || []).map(function (x) { return { playerId: x.playerId, values: x.values.slice() }; });
     }
 
-    /** ターン開始（演出後に呼ぶ）。合法的に2枚めくれないときはめくるフェーズを省略。 */
+    /**
+     * ターン開始（演出後に呼ぶ）。
+     * 合法な2枚の組み合わせがなければ1枚だけめくる。場札が1枚も残っていなければ、めくるフェーズを省略する。
+     */
     beginTurn() {
       if (this.phase !== PHASE.TURN_START) return fail('phase');
-      if (!this.hasLegalMemoryPair()) {
-        this.turn.memorySkipped = true;
-        this.phase = PHASE.ATTACK_TARGET;
-      } else {
-        this.phase = PHASE.MEMORY_FIRST;
-      }
-      return { ok: true, memorySkipped: this.turn.memorySkipped };
+      const groups = this._memoryGroupCount();
+      this.turn.memorySkipped = groups === 0;
+      this.turn.memorySingle = groups === 1;
+      this.phase = groups === 0 ? PHASE.ATTACK_TARGET : PHASE.MEMORY_FIRST;
+      return { ok: true, memorySkipped: this.turn.memorySkipped, memorySingle: this.turn.memorySingle };
     }
 
     /* ---------- フェーズ1：めくる ---------- */
@@ -319,6 +328,12 @@
 
       if (this.phase === PHASE.MEMORY_FIRST) {
         this.turn.firstSlot = slotIndex;
+        if (this.turn.memorySingle) {
+          // 1枚だけのターン：ペアは成立しない。表示した後、元の位置で裏向きに戻して攻撃へ進む
+          this.turn.memoryPair = false;
+          this.phase = PHASE.MEMORY_RESULT;
+          return { ok: true, step: 1, single: true, pair: false, card: cloneCard(slot.card), cards: [cloneCard(slot.card)] };
+        }
         this.phase = PHASE.MEMORY_SECOND;
         return { ok: true, step: 1, card: cloneCard(slot.card) };
       }
@@ -332,11 +347,11 @@
       return { ok: true, step: 2, pair: pair, cards: [cloneCard(a), cloneCard(b)] };
     }
 
-    /** めくった2枚の結果を確定する（表示時間の後に呼ぶ）。 */
+    /** めくった2枚（1枚だけのターンは1枚）の結果を確定する（表示時間の後に呼ぶ）。 */
     resolveMemory() {
       if (this.phase !== PHASE.MEMORY_RESULT) return fail('phase');
       const s1 = this.center[this.turn.firstSlot];
-      const s2 = this.center[this.turn.secondSlot];
+      const s2 = this.turn.secondSlot == null ? null : this.center[this.turn.secondSlot];
       const p = this.currentPlayer;
       const pair = this.turn.memoryPair;
       let cards = null;
@@ -353,10 +368,10 @@
         this._log({ type: 'pair', player: p.id, slots: [s1.index, s2.index], cards: cards.map(cloneCard) });
       } else {
         s1.faceUp = false;
-        s2.faceUp = false;
+        if (s2) s2.faceUp = false;
       }
       this.phase = PHASE.ATTACK_TARGET;
-      return { ok: true, pair: pair, cards: cards, slots: [s1.index, s2.index] };
+      return { ok: true, pair: pair, cards: cards, slots: s2 ? [s1.index, s2.index] : [s1.index] };
     }
 
     /* ---------- フェーズ2：当てる ---------- */
@@ -746,6 +761,7 @@
           };
         }) : null,
         legalMemorySlots: this.getLegalMemorySlots(),
+        memorySingle: this.turn.memorySingle,
         legalAttackTargets: cur ? this.getLegalAttackTargets(cur.id) : [],
         players: this.players.map(function (p) {
           return {

@@ -155,11 +155,12 @@
   S4.NAME_MAX_LENGTH = 10;
 
   /** タイトルメニュー。将来の項目は enabled:false で追加していく。 */
-  // 表示順：CPU対戦・みんなで対戦 → 名探偵への道（横いっぱい）→ あそびかた・設定。sub がない項目は名前だけ表示
+  // 表示順：CPU対戦・みんなで対戦 → 名探偵への道（横いっぱい）→ 探偵ファイル（2.2.0）・あそびかた・設定。sub がない項目は名前だけ表示
   S4.TITLE_MENU = [
     { id: 'cpu', label: 'CPU対戦', sub: '1人でCPUに挑戦！', enabled: true },
     { id: 'versus', label: 'みんなで対戦', sub: '1台の端末で2～4人対戦', enabled: true },
     { id: 'mission', label: '名探偵への道', caseTitle: '消えた4つの秘宝', enabled: true },
+    { id: 'detective', label: '探偵ファイル', enabled: true },
     { id: 'howto', label: 'あそびかた', enabled: true },
     { id: 'settings', label: '設定', enabled: true }
   ];

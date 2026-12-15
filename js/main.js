@@ -7,6 +7,7 @@
  *   対戦は startMission() で既存のCPU対戦と同じ仕組みで行う（通常対戦の設定は変更しない）。
  *   チュートリアル（Ver.2.1.0）：導入 → 作戦タイム（指定操作）→ 対戦（固定シナリオ）→ クリア画面。
  *   進行は S4.TutorialController、ピコの操作は S4.TutorialDriver。通常対戦の設定・ミッションの記録は変更しない。
+ *   累積プレイ記録・実績（Ver.2.2.0）：対戦ごとに record（S4.Records の session）を作り、勝敗が確定した時点で1回だけ記録する。
  * ========================================================= */
 (function (root) {
   'use strict';
@@ -23,6 +24,7 @@
     game: null,
     battle: null,
     driver: null, // CPUの行動計画（CPUがいない対戦では null）
+    record: null, // 今回の対戦の累積記録の管理（Ver.2.2.0。対戦を作ったときのモードで対象かどうかを決める）
 
     init: function () {
       // BGM は起動時は毎回OFF（効果音などほかの設定は保存した値のまま）。タイトル右上のスピーカーか設定画面でONにする
@@ -57,7 +59,18 @@
       UI.renderTitle(function (id) { self.onTitleMenu(id); });
       UI.initBgmButton(function () { self.setPref({ bgmEnabled: !self.prefs.bgmEnabled }); });
       this.preventZoom();
+      S4.AchievementEffects.init({
+        onOpenFile: function () { self.goDetective(); },
+        onClosed: function () { self.updateNew(); }
+      });
+      // 別のタブで記録が増えたら、NEW表示を合わせる
+      root.addEventListener('storage', function (e) {
+        if (e.key !== S4.RecordsStore.KEY) return;
+        S4.RecordsStore.load();
+        self.updateNew();
+      });
       this.show('title');
+      this.syncAchievements('sync'); // これまでの攻略記録・チュートリアルから判定できる実績
       this.offerTutorial();
     },
 
@@ -71,6 +84,57 @@
           self.startTutorial('title');
         },
         onLater: function () { S4.TutorialStorage.markIntroSeen(); }
+      });
+    },
+
+    /* ---------- 累積プレイ記録・実績（Ver.2.2.0） ---------- */
+
+    /** 実績だけを判定し直す（起動時・チュートリアルのクリア・探偵ファイルを開いたとき） */
+    syncAchievements: function (source) {
+      this.afterRecord(S4.RecordsStore.syncAchievements(S4.Achievements.context()), source);
+    },
+
+    /** 勝敗が確定していれば記録する（1回の対戦につき1回だけ。途中でやめた対戦は記録しない） */
+    finalizeRecord: function (game) {
+      const r = S4.Records.finalize(this.record, game, S4.RecordsStore, S4.Achievements.context);
+      if (r) this.afterRecord(r, 'battle');
+    },
+
+    afterRecord: function (r, source) {
+      S4.AchievementEffects.enqueue({ ids: r.newIds, source: source, won: !!r.won, saved: r.saved });
+      this.updateNew();
+      if (!r.saved && !this._recordWarned) {
+        S4.MissionUI.toast('プレイ記録・実績を保存できませんでした（この端末のブラウザに保存できない状態です）。ゲームはそのまま遊べます。', 'warn');
+      }
+      this._recordWarned = !r.saved;
+    },
+
+    updateNew: function () {
+      UI.updateDetectiveBadge(S4.RecordsStore.state.achievements.unseenIds.length > 0);
+      S4.DetectiveFileUI.refresh();
+    },
+
+    goDetective: function () {
+      const self = this;
+      this.syncAchievements('sync');
+      S4.DetectiveFileUI.open({
+        onBack: function () { self.goTitle(); },
+        onSeen: function () { self.updateNew(); }
+      });
+      this.show('detective');
+    },
+
+    /** 設定画面：プレイ記録・実績のリセット（確認は2回。ほかの記録・設定は変更しない） */
+    confirmResetRecords: function () {
+      UI.confirmDialog('プレイ記録と実績をリセットしますか？\nこれまでに積み重ねた勝利数や獲得実績が消去されます。\n\n名探偵への道の攻略記録やチュートリアルのクリア記録は消去されません。そのため、攻略記録から分かる実績は、リセットした後も獲得済みになります。', 0, '次へ', 'やめる').then(function (ok) {
+        if (!ok) return;
+        return UI.confirmDialog('本当にリセットしますか？\n消去した記録は元に戻せません。', 0, 'リセットする', 'やめる').then(function (ok2) {
+          if (!ok2) return;
+          S4.AchievementEffects.clear();
+          const saved = S4.RecordsStore.reset(S4.Achievements.context());
+          UI.updateDetectiveBadge(false);
+          S4.MissionUI.toast(saved ? 'プレイ記録と実績をリセットしました。' : 'リセットを保存できませんでした（この端末のブラウザに保存できない状態です）。', saved ? null : 'warn');
+        });
       });
     },
 
@@ -92,6 +156,8 @@
       UI.showScreen(name);
       const id = (S4.AUDIO_CONFIG.screenBgm || {})[name];
       if (id) S4.BGM.play(id);
+      // 実績の獲得演出は、対戦・ストーリーなどの途中を避けて表示する（Ver.2.2.0）
+      S4.AchievementEffects.onScreen(name);
     },
 
     /**
@@ -113,6 +179,7 @@
         return S4.MissionMode.enter(this);
       }
       if (id === 'versus' || id === 'cpu') return this.goSetup(id);
+      if (id === 'detective') return this.goDetective();
       if (id === 'howto') return this.goHowto();
       if (id === 'settings') return this.goSettings();
     },
@@ -140,6 +207,7 @@
     goSettings: function () {
       const self = this;
       UI.renderSettings(function () { return self.prefs; }, Object.assign(this.prefHandlers(), {
+        onResetRecords: function () { self.confirmResetRecords(); },
         onBack: function () { self.goTitle(); }
       }));
       this.show('settings');
@@ -262,6 +330,7 @@
         types: lineup.map(function (p) { return p.type; }),
         levels: lineup.map(function (p) { return p.level; })
       });
+      this.record = S4.Records.createSession(this.mode, this.game);
       // CPUの手札は人間の手札選択より前に決めて確定する
       const cpus = S4.CPU.setupCpus(this.game, this.game.players.map(function (p) { return p.level; }));
       this.driver = Object.keys(cpus).length ? new S4.CpuDriver(this.game, cpus) : null;
@@ -512,7 +581,10 @@
     tutorialClear: function (game) {
       const self = this;
       const done = this.tutorial && this.tutorial.isFinished() && game.result && game.result.winnerId === 0;
-      if (done) S4.TutorialStorage.markCompleted();
+      if (done) {
+        S4.TutorialStorage.markCompleted();
+        this.syncAchievements('tutorial'); // 固定対戦の成績は記録せず、クリアの実績だけ
+      }
       this.stopTutorial();
       this.endBattle();
       S4.TutorialUI.renderClear({
@@ -568,6 +640,7 @@
     endBattle: function () {
       // ミッションモード：人間の脱落で敗北が確定していれば、観戦を打ち切っても敗北として1回だけ記録する
       if (this.mode === 'mission' && this.game) S4.MissionMode.onLeaveBattle(this.game);
+      if (this.game) this.finalizeRecord(this.game);
       if (this.battle) {
         this.battle.destroy();
         this.battle = null;
@@ -622,6 +695,13 @@
     /** 決着した瞬間（勝利演出の前）：ミッションモードでは結果を記録する */
     onGameOver: function (game) {
       if (this.mode === 'mission' && game === this.game) S4.MissionMode.onGameOver(game);
+      this.finalizeRecord(game); // 攻略記録の後（章クリア・★の実績も同時に判定する）
+    },
+
+    /** だれかが脱落した直後（演出の前）：3人対戦で人間が脱落していれば、その時点で記録する */
+    onEliminated: function (game) {
+      if (this.mode === 'mission' && game === this.game) S4.MissionMode.onHumansOut(game);
+      this.finalizeRecord(game);
     },
 
     /** 人間が全員脱落したとき：Promise<'watch'|'skip'|'again'> */

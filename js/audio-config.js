@@ -40,6 +40,7 @@
       setup: 'title',
       howto: 'title',
       settings: 'title',
+      detective: 'title', // 探偵ファイル（Ver.2.2.0）
       pass: 'setup',
       hand: 'setup',
       battle: 'battle',
@@ -91,7 +92,13 @@
       win: { volume: 0.8 },
       perfectWin: { volume: 0.8 },
       lose: { volume: 0.8 },
-      start: { volume: 0.8 }
+      start: { volume: 0.8 },
+      // 実績の獲得（Ver.2.2.0）
+      achievementUnlock: { volume: 0.7 },
+      achievementRare: { volume: 0.75 },
+      achievementUltra: { volume: 0.78 },
+      achievementLegend: { volume: 0.8 },
+      achievementComplete: { volume: 0.8 }
     },
     /** 外部音源の効果音（任意）。例：{ hit: { src: 'assets/audio/se/hit.mp3', enabled: true } } */
     seFiles: {},

@@ -52,6 +52,8 @@ async function run(browser, [name, w, h]) {
   const L = name + ': ';
   const fixed = w <= 600;
   const page = await (await browser.newContext({ viewport: { width: w, height: h } })).newPage();
+  // Ver.2.2.0：実績の獲得演出が出たら閉じる（演出の確認は e2e-achievements.js）
+  await page.addLocatorHandler(page.locator('[data-action="ach-ok"]'), (ok) => ok.click());
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => localStorage.setItem('secret4.tutorial.v1', JSON.stringify({ schemaVersion: 1, introSeen: true, completed: false })));

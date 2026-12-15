@@ -1,0 +1,163 @@
+/* =========================================================
+ * SECRET 4 - detective-file.css（Ver.2.2.0）
+ * 「探偵ファイル」：プレイ記録・実績コレクション・実績の詳細。タイトルの NEW マークと設定のリセットボタンも含む。
+ * 一覧の列数：スマホ縦3／スマホ横・iPad縦5／iPad横6／PC7
+ * ========================================================= */
+
+/* ---------------- レアリティの色（文字・枠でも区別する） ---------------- */
+.rar-normal { --rar: #c8d0e4; --rar-bg: rgba(200, 208, 228, 0.12); }
+.rar-rare { --rar: #86b4ff; --rar-bg: rgba(76, 141, 255, 0.18); }
+.rar-super { --rar: #cfa2ff; --rar-bg: rgba(164, 92, 255, 0.2); }
+.rar-ultra { --rar: #ffd86b; --rar-bg: rgba(242, 201, 76, 0.2); }
+.rar-legend { --rar: #ffb7a8; --rar-bg: linear-gradient(100deg, rgba(255, 143, 166, 0.28), rgba(255, 210, 77, 0.22), rgba(127, 212, 255, 0.26)); }
+
+/* ---------------- バッジ ---------------- */
+.ach-badge { display: inline-block; width: var(--badge, 76px); height: var(--badge, 76px); flex: none; line-height: 0; }
+.ach-badge svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45)); }
+.ach-badge text { font-family: "Arial Black", Arial, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+/* 未獲得：色を抜く（名前と条件は隠さない） */
+.ach-badge.is-locked svg { filter: grayscale(1) brightness(0.75); opacity: 0.5; }
+.ach-badge.is-hero { --badge: clamp(110px, 24vmin, 170px); }
+
+/* ---------------- タイトルの NEW ---------------- */
+.tb-new {
+  position: absolute; top: -8px; right: -4px; padding: 2px 7px; border-radius: 999px;
+  background: linear-gradient(180deg, #ff7d8f, #d61f45); border: 1px solid #ffd0d8; color: #fff;
+  font-family: var(--font-display); font-size: 10px; font-weight: 900; letter-spacing: 0.06em; line-height: 1.3; pointer-events: none;
+}
+
+/* ---------------- 画面 ---------------- */
+.detective-inner { min-height: 100%; padding: 0 calc(14px + var(--safe-r)) calc(24px + var(--safe-b)) calc(14px + var(--safe-l)); }
+.df-head {
+  position: sticky; top: 0; z-index: 5;
+  margin: 0 calc(-14px - var(--safe-r)) 14px calc(-14px - var(--safe-l));
+  padding: calc(6px + var(--safe-t)) calc(14px + var(--safe-r)) 0 calc(14px + var(--safe-l));
+  background: rgba(8, 16, 41, 0.97); border-bottom: 1px solid rgba(242, 201, 76, 0.35);
+}
+.df-top, .df-tabs, .df-body { width: min(1160px, 100%); margin: 0 auto; }
+.df-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.df-top h2 { margin: 0; font-size: 21px; letter-spacing: 0.1em; color: var(--gold-3); white-space: nowrap; }
+.df-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: 560px; }
+.df-tab {
+  min-height: 44px; padding: 4px 8px; border: 0; border-bottom: 3px solid transparent; background: none; cursor: pointer;
+  font-size: 16px; font-weight: 800; color: var(--text-dim); white-space: nowrap;
+}
+.df-tab.is-active { color: var(--gold-3); border-bottom-color: var(--gold); }
+.df-tab:focus-visible, .df-cell:focus-visible, .df-cat:focus-visible, .df-rar:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.df-ico { display: inline-block; width: 1.5em; text-align: center; margin-right: 4px; }
+.df-msg { margin: 14px 0; text-align: center; font-weight: 800; line-height: 1.7; color: var(--gold-3); }
+.df-note { margin: 16px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--text-dim); }
+
+/* ---------------- プレイ記録 ---------------- */
+.df-wins {
+  display: flex; align-items: baseline; justify-content: center; gap: 16px; flex-wrap: wrap; padding: 12px;
+  border-radius: 16px; border: 1px solid rgba(242, 201, 76, 0.55);
+  background: linear-gradient(160deg, rgba(242, 201, 76, 0.2), rgba(12, 23, 56, 0.92) 60%);
+}
+.df-wins span { font-weight: 800; color: var(--silver); }
+.df-wins b { font-family: var(--font-display); font-size: 42px; line-height: 1.1; color: var(--gold-3); }
+.df-wins small { margin-left: 4px; font-size: 18px; }
+.df-sections { display: grid; gap: 12px; margin-top: 14px; }
+.df-section { padding: 10px 14px 12px; border-radius: 16px; border: 1px solid rgba(200, 208, 228, 0.18); background: rgba(8, 16, 41, 0.6); }
+.df-section h3, .df-group h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: 16px; color: var(--gold-3); }
+.df-section h3 small, .df-group h3 small { font-size: 12px; color: var(--text-dim); }
+.df-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(200, 208, 228, 0.1); font-weight: 700; }
+.df-row:first-child { border-top: 0; }
+.df-row-label { min-width: 0; font-size: 15px; }
+.df-row b { font-family: var(--font-display); font-size: 20px; white-space: nowrap; }
+.df-row b small { margin-left: 3px; font-family: var(--font); font-size: 12px; color: var(--text-dim); }
+@media (min-width: 700px) { .df-sections { grid-template-columns: 1fr 1fr; align-items: start; } }
+
+/* ---------------- 実績コレクション：集計・絞り込み ---------------- */
+.df-summary { padding: 10px 14px 12px; border-radius: 16px; border: 1px solid rgba(242, 201, 76, 0.45); background: linear-gradient(160deg, rgba(242, 201, 76, 0.14), rgba(12, 23, 56, 0.92) 60%); }
+.df-summary.is-complete { border: 2px solid #ffe17a; box-shadow: 0 0 26px rgba(242, 201, 76, 0.35); }
+.df-total { display: flex; align-items: baseline; justify-content: space-between; font-weight: 800; color: var(--silver); }
+.df-total b { font-family: var(--font-display); font-size: 26px; color: var(--gold-3); }
+.df-bar { height: 10px; margin: 4px 0; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
+.df-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--gold-2), #ffe17a); }
+.df-complete { margin: 8px 0 2px; text-align: center; font-size: 18px; font-weight: 900; color: #fff1b8; }
+.df-rarities { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.df-rar {
+  grid-column: span 2; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; padding: 3px 4px;
+  border-radius: 10px; border: 1px solid var(--rar); background: var(--rar-bg); color: var(--rar); cursor: pointer;
+}
+.df-rar:nth-child(n + 4) { grid-column: span 3; }
+.df-rar span { font-family: var(--font-display); font-size: 10.5px; font-weight: 900; letter-spacing: 0.02em; white-space: nowrap; }
+.df-rar b { font-size: 14px; color: var(--text); }
+.df-rar.is-selected, .df-cat.is-selected { box-shadow: 0 0 0 2px var(--gold); }
+.df-cats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+.df-cat {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 58px; padding: 4px 2px;
+  border-radius: 12px; border: 1px solid rgba(200, 208, 228, 0.22); background: rgba(28, 45, 99, 0.6); cursor: pointer; text-align: center;
+}
+.df-cat .df-ico { margin: 0; font-size: 15px; line-height: 1.2; }
+.df-cat-name { font-size: 12px; font-weight: 800; line-height: 1.25; }
+.df-cat b { font-size: 12px; color: var(--silver); }
+.df-cat.is-selected { background: rgba(242, 201, 76, 0.2); }
+.df-dot { position: absolute; top: 5px; right: 5px; width: 10px; height: 10px; border-radius: 50%; background: #ff5470; border: 1.5px solid #fff; }
+.df-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; margin: 12px 0 4px; }
+.df-owned { flex-wrap: nowrap; gap: 6px; }
+.df-owned .seg-btn { flex: 0 0 auto; min-width: 0; min-height: 44px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+.df-seen { margin-left: auto; font-size: 13px; padding: 4px 8px; }
+
+/* ---------------- 一覧 ---------------- */
+.df-group { margin-top: 14px; }
+.df-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.df-cell {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 10px 4px 8px;
+  border-radius: 14px; border: 1px solid rgba(200, 208, 228, 0.14); background: rgba(8, 16, 41, 0.55); cursor: pointer;
+}
+.df-cell.is-got { border-color: rgba(242, 201, 76, 0.5); background: linear-gradient(170deg, rgba(58, 82, 160, 0.5), rgba(10, 19, 48, 0.85)); }
+.df-cell .ach-badge { --badge: clamp(66px, 19vw, 92px); }
+.df-name { flex: 1; display: flex; align-items: center; font-size: 12.5px; font-weight: 800; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
+.df-cell.is-locked .df-name { color: var(--silver); }
+.df-state { font-size: 11px; font-weight: 800; color: var(--text-dim); white-space: nowrap; }
+.df-cell.is-got .df-state { color: var(--ok); }
+.df-new { position: absolute; z-index: 1; top: 4px; left: 4px; padding: 1px 6px; border-radius: 999px; background: #d61f45; color: #fff; font-family: var(--font-display); font-size: 10px; font-weight: 900; }
+@media (min-width: 600px) {
+  .df-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .df-cell .ach-badge { --badge: 88px; }
+  .df-name { font-size: 13.5px; }
+  .df-rarities { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .df-rar, .df-rar:nth-child(n + 4) { grid-column: auto; }
+  .df-cats { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+}
+@media (min-width: 1000px) {
+  .df-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .df-cell .ach-badge { --badge: 100px; }
+  .df-rar span { font-size: 12px; }
+}
+@media (min-width: 1300px) { .df-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+
+/* ---------------- 実績の詳細（モーダル） ---------------- */
+.modal-box.df-detail {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(440px, 100%);
+  max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; border-color: var(--rar);
+}
+.dd-text { width: 100%; min-width: 0; text-align: center; }
+.dd-name { margin: 8px 0 2px; font-size: 21px; color: #fff6d1; overflow-wrap: anywhere; }
+.dd-desc { margin: 0 0 10px; line-height: 1.6; }
+.dd-got, .dd-progress { margin-bottom: 14px; padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); line-height: 1.6; }
+.dd-progress:empty { display: none; }
+.dd-got b, .dd-got span { display: block; }
+.dd-got b { color: var(--gold); }
+.dd-now { font-weight: 800; }
+.dd-rest { font-weight: 900; color: var(--gold-3); }
+.dd-hint { margin: 0; font-size: 14px; }
+
+/* ---------------- 設定：リセット ---------------- */
+.setting-danger { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(200, 208, 228, 0.15); text-align: center; }
+.setting-reset { color: #ff9aa8; font-size: 14px; }
+
+/* ---------------- 低い横画面 ---------------- */
+@media (max-height: 520px) {
+  .df-head { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 10px; padding-top: calc(2px + var(--safe-t)); }
+  .df-top { width: auto; flex: 1; margin: 0; }
+  .df-top .head-spacer { display: none; }
+  .df-tabs { width: auto; flex: 1; margin: 0; }
+  .modal-box.df-detail { flex-direction: row; width: min(640px, 100%); padding: 14px 18px; gap: 18px; }
+  .dd-name { margin-top: 4px; font-size: 18px; }
+  .dd-desc { margin-bottom: 6px; }
+  .dd-got, .dd-progress { margin-bottom: 8px; padding: 6px 10px; }
+  .df-detail .menu-item { min-height: 44px; }
+}

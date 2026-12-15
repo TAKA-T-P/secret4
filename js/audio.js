@@ -260,7 +260,36 @@
       arp(t, [523, 466, 392], 0.16, 0.24, { type: 'triangle', vol: 0.32 });
       t(330, 0.5, 0.7, { type: 'sine', vol: 0.3 });
     },
-    start: function (b) { arp(T(b), [392, 523, 659], 0.09, 0.2, { type: 'triangle', vol: 0.4 }); }
+    start: function (b) { arp(T(b), [392, 523, 659], 0.09, 0.2, { type: 'triangle', vol: 0.4 }); },
+    /* 実績の獲得（Ver.2.2.0）。レアリティが高いほど長く華やかに。同時に獲得しても鳴らすのは1つだけ */
+    achievementUnlock: function (b) { arp(T(b), [784, 1175, 1568], 0.08, 0.24, { type: 'triangle', vol: 0.34 }); },
+    achievementRare: function (b) {
+      arp(T(b), [659, 880, 1109, 1319], 0.08, 0.22, { type: 'triangle', vol: 0.38 });
+      T(b)(1760, 0.34, 0.6, { type: 'sine', vol: 0.26 });
+      noise(0.34, 0.25, 0.08, 9000, b, 'highpass');
+    },
+    achievementUltra: function (b) {
+      const t = T(b);
+      [[523, 0], [523, 0.14], [698, 0.28], [880, 0.42], [1047, 0.6]].forEach(function (x, i) { t(x[0], x[1], i === 4 ? 0.9 : 0.16, { type: 'triangle', vol: 0.44 }); });
+      t(349, 0.6, 1.0, { type: 'sine', vol: 0.24 });
+      t(1397, 0.6, 0.9, { type: 'sine', vol: 0.2 });
+      noise(0.6, 0.4, 0.1, 9000, b, 'highpass');
+    },
+    achievementLegend: function (b) {
+      const t = T(b);
+      [[392, 0], [523, 0.13], [659, 0.26], [784, 0.39], [1047, 0.58], [988, 0.8], [1047, 0.95], [1319, 1.15]].forEach(function (x, i) { t(x[0], x[1], i === 7 ? 1.3 : 0.2, { type: 'triangle', vol: 0.44 }); });
+      t(262, 0.58, 0.5, { type: 'sine', vol: 0.26 });
+      [523, 784, 1568].forEach(function (f) { t(f, 1.15, 1.4, { type: 'sine', vol: 0.17 }); });
+      noise(1.15, 0.6, 0.1, 9500, b, 'highpass');
+    },
+    achievementComplete: function (b) {
+      const t = T(b);
+      [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.36], [880, 0.62], [1109, 0.74], [1319, 0.86], [1760, 1.0], [1568, 1.3], [2093, 1.5]].forEach(function (x, i) { t(x[0], x[1], i === 9 ? 1.6 : 0.2, { type: 'triangle', vol: 0.42 }); });
+      t(262, 0.36, 0.6, { type: 'sine', vol: 0.26 });
+      t(440, 1.0, 0.5, { type: 'sine', vol: 0.22 });
+      [523, 1047, 1319].forEach(function (f) { t(f, 1.5, 1.7, { type: 'sine', vol: 0.16 }); });
+      noise(1.5, 0.8, 0.1, 9500, b, 'highpass');
+    }
   };
 
   function resolveId(name) {

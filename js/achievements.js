@@ -1,0 +1,181 @@
+/* =========================================================
+ * SECRET 4 - achievements.js（Ver.2.2.0）
+ * 実績の判定・進み具合・集計（DOMに依存しない純粋な関数）。定義は achievement-config.js。
+ * 判定に使うのは、累積プレイ記録（records）と、既存の攻略記録・チュートリアルのクリア記録（ctx）だけ。
+ * ゲーム中の能力・カード・CPUの思考とは関係しない。一度獲得した実績は取り消さない。
+ * ========================================================= */
+(function (root) {
+  'use strict';
+  const S4 = (root.S4 = root.S4 || {});
+
+  const byId = {};
+  S4.ACHIEVEMENTS.forEach(function (d) { byId[d.id] = d; });
+  function get(id) { return byId[id] || null; }
+  function ids() { return S4.ACHIEVEMENTS.map(function (d) { return d.id; }); }
+  function rarityRank(id) {
+    return S4.ACHIEVEMENT_RARITIES.findIndex(function (r) { return r.id === id; });
+  }
+  function rarity(id) { return S4.ACHIEVEMENT_RARITIES[rarityRank(id)]; }
+
+  /** 既存の攻略記録（secret4.mission.v2・secret4.tutorial.v1）から、判定に使う値だけを読む（書き込みはしない） */
+  function context() {
+    const pr = S4.MissionStore.progress();
+    return {
+      tutorial: S4.TutorialStorage.load().completed === true,
+      chapterClears: pr.chapters.map(function (c) { return c.cleared; }),
+      normalStars: pr.starTotal,
+      exClear: !!pr.cleared[S4.MISSION_EX_ID],
+      exStars: pr.exStars
+    };
+  }
+  function emptyContext() {
+    return { tutorial: false, chapterClears: [0, 0, 0, 0, 0, 0], normalStars: 0, exClear: false, exStars: 0 };
+  }
+
+  const VALUE = {
+    wins: function (c, r) { return r.wins; },
+    duelWins: function (c, r) { return r.winsByFormat.duel; },
+    tripleWins: function (c, r) { return r.winsByFormat.triple; },
+    tagWins: function (c, r) { return r.winsByFormat.tag; },
+    cpuWins: function (c, r) { return r.duelWinsByCpu[c.level]; },
+    hits: function (c, r) { return r.totalHits; },
+    maxCombo: function (c, r) { return r.maxCombo; },
+    knockouts: function (c, r) { return r.totalKnockouts; },
+    pairs: function (c, r) { return r.totalPairs; },
+    guardBlocks: function (c, r) { return r.totalGuardBlocks; },
+    special: function (c, r) { return r.specials[c.key]; },
+    challenge: function (c, r) { return r.challenges[c.key]; },
+    rivals: function (c, r) {
+      return Object.keys(r.duelWinsByCpu).filter(function (k) { return r.duelWinsByCpu[k] > 0; }).length;
+    },
+    tutorial: function (c, r, x) { return x.tutorial ? 1 : 0; },
+    chapter: function (c, r, x) { return x.chapterClears[c.chapter - 1] || 0; },
+    normalStars: function (c, r, x) { return x.normalStars; },
+    exClear: function (c, r, x) { return x.exClear ? 1 : 0; },
+    exStars: function (c, r, x) { return x.exStars; }
+  };
+  const UNIT = {
+    wins: '勝', duelWins: '勝', tripleWins: '勝', tagWins: '勝', cpuWins: '勝', hits: '回', knockouts: '人',
+    pairs: '組', guardBlocks: '回', special: '回', rivals: '人', chapter: 'ステージ', normalStars: '個', exStars: '個'
+  };
+
+  function valueOf(def, records, ctx) {
+    return VALUE[def.condition.type](def.condition, records, ctx || emptyContext());
+  }
+  function isMet(def, records, ctx) {
+    return valueOf(def, records, ctx) >= def.condition.target;
+  }
+
+  /** 新しく条件を満たした実績のID（定義の順）。獲得済みは含めない */
+  function newlyMet(records, ctx, unlockedIds) {
+    return S4.ACHIEVEMENTS.filter(function (d) {
+      return unlockedIds.indexOf(d.id) < 0 && isMet(d, records, ctx);
+    }).map(function (d) { return d.id; });
+  }
+
+  /* ---------- 獲得のヒント（未獲得の実績の詳細に表示） ---------- */
+
+  const SPECIAL_HINT = {
+    perfectWin: '個人戦で、自分の手札4枚をすべて裏向きのまま勝利しよう！',
+    miracleWin: '個人戦で、残り1枚になってもあきらめずに勝利しよう！',
+    giantKilling: 'ファントム（Lv.MAX）のいる相手に勝利しよう！',
+    teamPerfectWin: '味方と力を合わせ、チームの8枚すべてを守って勝利しよう！',
+    teamMiracleWin: 'チームの残りが1枚だけでも、最後まであきらめずに勝利しよう！',
+    teamComeback: 'チームの1人が脱落したところから、逆転勝利をつかもう！',
+    doubleKnockout: '3人対戦やタッグ戦で、1ターンの連続攻撃で相手2人を撃破しよう！',
+    tripleMaxWins: '3人対戦で、相手を2人ともファントムにして挑戦しよう！',
+    tagVsDoubleMaxWins: 'タッグ戦で、敵を2人ともファントムにして挑戦しよう！（味方のレベルは自由）',
+    perfectVsMaxWins: 'ファントムを相手に、4枚の秘密をすべて守りきろう！'
+  };
+  function hint(c) {
+    switch (c.type) {
+      case 'wins': return 'どの対戦形式で勝っても、1勝として数えるよ。';
+      case 'duelWins': return 'CPU対戦や「名探偵への道」の2人対戦に挑戦しよう！';
+      case 'tripleWins': return '3人対戦で、最後の1人になるまで勝ち残ろう！';
+      case 'tagWins': return '自分が途中で脱落しても、味方が勝てばチームの勝利だよ！';
+      case 'cpuWins': return '2人対戦で「' + S4.cpuCharacter(c.level).name + '」に挑戦してみよう！';
+      case 'hits': return '勝てなかった対戦の攻撃成功も、ちゃんと積み重なるよ。';
+      case 'maxCombo': return c.target >= 5
+        ? '2人対戦では最大4 COMBO。3人対戦やタッグ戦で、' + c.target + ' COMBOに挑戦してみよう！'
+        : '推理に成功したら「連続攻撃する」を選んで、続けて当ててみよう！';
+      case 'knockouts': return '自分の攻撃で相手の最後の1枚を当てると、撃破になるよ。';
+      case 'pairs': return '場札の数字を覚えて、同じ数字のペアをそろえよう！';
+      case 'guardBlocks': return 'ペアをそろえたターンは、最初の推理が外れてもガードが守ってくれる！';
+      case 'rivals': return '2人対戦で、ピコからファントムまで全員に勝利しよう！';
+      case 'tutorial': return '「あそびかた」のチュートリアルで、ピコと練習してみよう！';
+      case 'chapter': return '「名探偵への道」の第' + c.chapter + '章に挑戦しよう！';
+      case 'normalStars': return '「名探偵への道」のミッションを達成すると★がもらえるよ。';
+      case 'exClear': return '通常の18ステージすべてに勝利すると、EXステージが現れるよ。';
+      case 'exStars': return 'EXステージの3つのミッションをすべて達成しよう！';
+      default: return SPECIAL_HINT[c.key];
+    }
+  }
+
+  /**
+   * 詳細画面に表示する進み具合。
+   *   kind 'count'：「現在：7／10回」「あと3回で獲得！」＋割合／'combo'：現在の最高記録／'single'：1回だけの条件（割合は出さない）
+   */
+  function progress(def, records, ctx, unlocked) {
+    const c = def.condition;
+    const v = valueOf(def, records, ctx);
+    const unit = UNIT[c.type] || '回';
+    const kind = c.type === 'maxCombo' ? 'combo' : (c.target > 1 ? 'count' : 'single');
+    const out = {
+      kind: kind,
+      value: v,
+      target: c.target,
+      done: !!unlocked,
+      ratio: kind === 'count' ? (unlocked ? 1 : Math.min(1, v / c.target)) : null,
+      now: null,
+      rest: null,
+      hint: hint(c)
+    };
+    if (unlocked) return out;
+    if (kind === 'combo') {
+      out.now = '現在の最高記録：' + v + ' COMBO';
+    } else if (kind === 'count') {
+      out.now = '現在：' + Math.min(v, c.target) + '／' + c.target + unit;
+      if (v < c.target) out.rest = 'あと' + (c.target - v) + unit + 'で獲得！';
+    }
+    return out;
+  }
+
+  /** 獲得数の集計（全体・カテゴリー別・レアリティ別）。分母は定義から数える */
+  function counts(unlockedIds) {
+    const group = function (defs) {
+      return { got: defs.filter(function (d) { return unlockedIds.indexOf(d.id) >= 0; }).length, total: defs.length };
+    };
+    const out = { all: group(S4.ACHIEVEMENTS), categories: {}, rarities: {} };
+    S4.ACHIEVEMENT_CATEGORIES.forEach(function (c) {
+      out.categories[c.id] = group(S4.ACHIEVEMENTS.filter(function (d) { return d.category === c.id; }));
+    });
+    S4.ACHIEVEMENT_RARITIES.forEach(function (r) {
+      out.rarities[r.id] = group(S4.ACHIEVEMENTS.filter(function (d) { return d.rarity === r.id; }));
+    });
+    out.complete = out.all.got === out.all.total;
+    return out;
+  }
+
+  /** レアリティの高い順（同じなら定義の順）に並べたID */
+  function sortByRarity(list) {
+    const order = ids();
+    return list.slice().sort(function (x, y) {
+      return rarityRank(get(y).rarity) - rarityRank(get(x).rarity) || order.indexOf(x) - order.indexOf(y);
+    });
+  }
+
+  S4.Achievements = {
+    get: get,
+    ids: ids,
+    rarity: rarity,
+    rarityRank: rarityRank,
+    context: context,
+    emptyContext: emptyContext,
+    valueOf: valueOf,
+    isMet: isMet,
+    newlyMet: newlyMet,
+    progress: progress,
+    counts: counts,
+    sortByRarity: sortByRarity
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);

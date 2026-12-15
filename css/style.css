@@ -269,10 +269,11 @@ button {
 
 .title-menu {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr)); /* 対戦＝3列分ずつ／名探偵への道＝全幅／探偵ファイル・あそびかた・設定＝2列分ずつ */
   gap: 12px;
   width: min(640px, 100%);
 }
+.title-menu > * { grid-column: span 3; }
 .title-btn {
   position: relative;
   display: flex;
@@ -1105,7 +1106,7 @@ button {
 .spec-tag { font-weight: 800; color: #9fe7ff; }
 
 /* ---------- タイトル：ボタンの強弱（Ver.2.0.2） ----------
- * CPU対戦・みんなで対戦：明るい青で目立たせる／あそびかた・設定：低いボタン */
+ * CPU対戦・みんなで対戦：明るい青で目立たせる／探偵ファイル・あそびかた・設定：低いボタン（横に3つ） */
 .title-btn[data-menu="cpu"],
 .title-btn[data-menu="versus"] {
   border: 2px solid rgba(132, 170, 255, 0.85);
@@ -1120,10 +1121,12 @@ button {
 .title-btn[data-menu="versus"] .tb-sub { color: #dbe6ff; }
 .title-btn[data-menu="cpu"]:hover:not(:disabled),
 .title-btn[data-menu="versus"]:hover:not(:disabled) { border-color: var(--gold); }
+.title-btn[data-menu="detective"],
 .title-btn[data-menu="howto"],
-.title-btn[data-menu="settings"] { min-height: 46px; padding-top: 6px; padding-bottom: 6px; }
+.title-btn[data-menu="settings"] { grid-column: span 2; align-items: center; min-height: 46px; padding: 6px 4px; }
+.title-btn[data-menu="detective"] .tb-label,
 .title-btn[data-menu="howto"] .tb-label,
-.title-btn[data-menu="settings"] .tb-label { font-size: 17px; }
+.title-btn[data-menu="settings"] .tb-label { font-size: clamp(14px, 4.1vw, 17px); white-space: nowrap; }
 
 /* ---------- タイトル右上：BGM ON/OFF（スピーカーアイコン） ---------- */
 .title-bgm {

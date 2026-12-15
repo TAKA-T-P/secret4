@@ -382,6 +382,11 @@
       }
       return pick(enemyUnknown, rng);
     }
+    if (view.memorySingle && prof.flipStrategy === 'strategic' && !enemyUnknown.length) {
+      // 1枚だけめくるターンで、相手の情報が増えない：すでに見たカードを選び、新しい情報を与えない
+      const known = all.filter(function (i) { return cpu.memory.isKnownSlot(i); });
+      if (known.length) return pick(known, rng);
+    }
     return pick(unknown.length ? unknown : all, rng);
   }
 

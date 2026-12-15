@@ -47,6 +47,9 @@
   CPU_GUIDE[P.COMBO_CHOICE] = '連続攻撃するか考え中';
   CPU_GUIDE[P.PENALTY_SELECT] = '公開するカードを選んでいます';
 
+  /** 合法な2枚の組み合わせがなく、1枚だけめくるターンの案内（Ver.2.2.0） */
+  const SINGLE_GUIDE = '残っている場札から1枚だけめくろう！';
+
   /** 2枚目の案内（対戦形式ごと） */
   const SECOND_GUIDE = {
     duel: '反対側の列から1枚選んでください。',
@@ -934,7 +937,7 @@
       if (this.teamBar) this._renderTeamBar(curTeam);
 
       // 場札：めくれる場札（合法な場札）だけを通常の明るさで表示し、めくれない場札は減光する。
-      // 2枚目を選ぶときは、めくれる列を枠線で強調する。判断に使うのは所属・公開状態だけ（数字は見ない）。
+      // 2枚目を選ぶとき・1枚だけめくるターンは、めくれる列を枠線で強調する。判断に使うのは所属・公開状態だけ（数字は見ない）。
       const memPhase = !over && !this.skipping && (ph === P.MEMORY_FIRST || ph === P.MEMORY_SECOND);
       const legal = {};
       if (memPhase) g.getLegalMemorySlots().forEach(function (i) { legal[i] = true; });
@@ -942,7 +945,7 @@
       g.center.forEach(function (slot, i) { if (legal[i]) legalRows[slot.ownerId] = true; });
       this.fieldRows.forEach(function (row, pid) {
         if (!row) return;
-        row.classList.toggle('is-legal-row', memPhase && ph === P.MEMORY_SECOND && !!legalRows[pid]);
+        row.classList.toggle('is-legal-row', memPhase && (ph === P.MEMORY_SECOND || g.turn.memorySingle) && !!legalRows[pid]);
         row.classList.toggle('is-dim-row', memPhase && !legalRows[pid]);
         row.classList.toggle('is-out', g.players[pid].eliminated);
       });
@@ -992,8 +995,9 @@
       return g.winnerId === pi;
     }
 
-    /** 2枚目の案内（対戦形式ごと） */
+    /** めくるときの案内（1枚だけのターン・2枚目は対戦形式ごと） */
     _guideFor(ph) {
+      if (ph === P.MEMORY_FIRST && this.game.turn.memorySingle) return SINGLE_GUIDE;
       if (ph === P.MEMORY_SECOND) return SECOND_GUIDE[this.game.rule.battleType] || GUIDE[ph];
       return GUIDE[ph] || '';
     }
@@ -1044,7 +1048,7 @@
           if (ph === P.COMBO_CHOICE) guide = S4.Special.comboInfo(g.turn.combo).title + ' 次はどの秘密を見破る？';
           if (guide) d.appendChild(h('div', { class: 'guide', text: guide }));
           if (ph === P.ATTACK_TARGET) {
-            if (g.turn.memorySkipped) d.appendChild(h('div', { class: 'note', text: 'めくれる場札の組み合わせがないため、めくるフェーズはお休み' }));
+            if (g.turn.memorySkipped) d.appendChild(h('div', { class: 'note', text: 'めくれる場札がないため、めくるフェーズはお休み' }));
             // ガード中の案内バッジ（「ガード発動中！ 最初の攻撃は…」）は表示しない（Ver.2.1.0）。ガードは名前の横の GUARD で示す
           }
           if (this.multi) {
@@ -1346,7 +1350,7 @@
       this._tutDone();
       S4.Audio.play('flip');
       FX.pulse(this.centerEls[i], 'tap-glow', 500);
-      if (r.step === 2) {
+      if (r.step === 2 || r.single) {
         this.lock();
         this.render();
         this._afterSecondFlip(r);
@@ -1618,6 +1622,7 @@
       this._awaitInput();
     }
 
+    /** めくり終わった後（2枚目、または1枚だけのターンの1枚目）。1枚だけのときはペアにならず、裏向きに戻して攻撃へ */
     async _afterSecondFlip(r) {
       const g = this.game;
       const slots = [g.turn.firstSlot, g.turn.secondSlot];
@@ -1767,6 +1772,8 @@
     /** 脱落演出：対象プレイヤーのエリアに、その人の向きで表示 */
     async _eliminatedSequence(ids) {
       const g = this.game;
+      // 3人対戦で人間が脱落した（結果が確定した）時点で、演出の前に累積記録を保存する（Ver.2.2.0）
+      if (this.app.onEliminated) this.app.onEliminated(g);
       this.render();
       S4.Audio.play('eliminated');
       const self = this;
@@ -2104,7 +2111,7 @@
         if (!r.ok) return this._cpuFail(plan, r);
         this._tutDone();
         S4.Audio.play('flip');
-        if (r.step === 2) {
+        if (r.step === 2 || r.single) {
           this.lock();
           this.render();
           return this._afterSecondFlip(r);

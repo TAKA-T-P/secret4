@@ -268,6 +268,8 @@ async function checkSoundMenu(page, label, vp, shot) {
       const label = `[${engineName} ${vp.name} ${cfg.key}] `;
       const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, hasTouch: false });
       const page = await ctx.newPage();
+      // Ver.2.2.0：実績の獲得演出が出たら閉じる（演出の確認は e2e-achievements.js）
+      await page.addLocatorHandler(page.locator('[data-action="ach-ok"]'), (ok) => ok.click());
       // Ver.2.1.0：初回起動のチュートリアル案内を表示済みにする（案内の確認は e2e-tutorial.js）
       await page.addInitScript(() => { if (!localStorage.getItem('secret4.tutorial.v1')) localStorage.setItem('secret4.tutorial.v1', JSON.stringify({ schemaVersion: 1, introSeen: true, completed: false })); });
       const errors = [];
@@ -507,6 +509,8 @@ async function checkSoundMenu(page, label, vp, shot) {
     const label = `[${engineName} file://] `;
     const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 } });
     const page = await ctx.newPage();
+    // Ver.2.2.0：実績の獲得演出が出たら閉じる（演出の確認は e2e-achievements.js）
+    await page.addLocatorHandler(page.locator('[data-action="ach-ok"]'), (ok) => ok.click());
     // Ver.2.1.0：初回起動のチュートリアル案内を表示済みにする（案内の確認は e2e-tutorial.js）
     await page.addInitScript(() => { if (!localStorage.getItem('secret4.tutorial.v1')) localStorage.setItem('secret4.tutorial.v1', JSON.stringify({ schemaVersion: 1, introSeen: true, completed: false })); });
     const errors = [];

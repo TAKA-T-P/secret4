@@ -94,6 +94,7 @@ function findLegal(g, pair) {
 /** めくるフェーズを（できれば非ペアで）終える */
 function skipMemory(g) {
   if (g.phase !== P.MEMORY_FIRST) return;
+  if (g.turn.memorySingle) { eq(g.flipCenter(g.getLegalMemorySlots()[0]).single, true); g.resolveMemory(); return; }
   const s = findLegal(g, false) || findLegal(g, true);
   eq(g.flipCenter(s[0]).ok, true, 'flip1');
   eq(g.flipCenter(s[1]).ok, true, 'flip2');
@@ -395,18 +396,48 @@ test('空きスロットは選べない', function () {
   eq(g.canFlipCenter(pr[0]), false);
   eq(g.canFlipCenter(pr[1]), false);
 });
-test('2人：どちらかの列が空ならめくるフェーズを省略（合計枚数では判定しない）', function () {
+test('2人：片方の列だけに場札が残っていれば、その列から1枚だけめくる（Ver.2.2.0）', function () {
   let g = started();
   g.phase = P.TURN_START;
   clearRow(g, 1);
   eq(g.remainingCenterCount(), 6);
-  eq(g.beginTurn().memorySkipped, true);
-  eq(g.phase, P.ATTACK_TARGET);
+  const r = g.beginTurn();
+  eq([r.memorySkipped, r.memorySingle, g.phase], [false, true, P.MEMORY_FIRST]);
+  const row = slotsOf(g, 0).filter(function (s) { return !s.matched; }).map(function (s) { return s.index; });
+  eq(g.getLegalMemorySlots(), row, '残っている列の6枚すべて');
+  eq(slotsOf(g, 1).some(function (s) { return g.canFlipCenter(s.index); }), false, 'ペア済みの列は不可');
+  eq(g.getPublicView(0).memorySingle, true);
+  const pairs = g.currentPlayer.stats.pairs;
+  const f = g.flipCenter(row[2]);
+  eq([f.ok, f.single, f.pair, f.cards.length, g.phase], [true, true, false, 1, P.MEMORY_RESULT]);
+  eq(g.center[row[2]].faceUp, true);
+  eq(g.publicLog[g.publicLog.length - 1].type, 'center_flip', '公開情報として記録');
+  eq(g.flipCenter(row[0]).ok, false, '2枚目はめくれない');
+  eq(g.selectTarget(1, 0).ok, false, '結果の確定前は攻撃できない');
+  eq(g.resolveMemory().slots, [row[2]]);
+  eq([g.phase, g.center[row[2]].faceUp, !!g.center[row[2]].matched], [P.ATTACK_TARGET, false, false], '裏向きに戻して攻撃へ');
+  eq([g.currentPlayer.stats.pairs, g.currentPlayer.guardActive], [pairs, false], 'ペア・ガードはつかない');
+  eq(g.resolveMemory().ok, false);
+  // 最後の1枚でもめくる
+  g = started();
+  g.phase = P.TURN_START;
+  clearRow(g, 0); clearRow(g, 1, 1);
+  eq(g.beginTurn().memorySingle, true);
+  eq(g.getLegalMemorySlots().length, 1);
   g = started();
   g.phase = P.TURN_START;
   clearRow(g, 0, 1); clearRow(g, 1, 1);
-  eq(g.beginTurn().memorySkipped, false, '1枚ずつ残れば行う');
+  eq(g.beginTurn().memorySingle, false, '1枚ずつ残れば2枚めくる');
   eq(g.phase, P.MEMORY_FIRST);
+});
+test('場札が1枚も残っていないときだけ、めくるフェーズを省略する（2～4人）', function () {
+  [2, 3, 4].forEach(function (n) {
+    const g = startedN(n);
+    g.phase = P.TURN_START;
+    for (let i = 0; i < n; i++) clearRow(g, i);
+    const r = g.beginTurn();
+    eq([r.memorySkipped, r.memorySingle, g.phase], [true, false, P.ATTACK_TARGET]);
+  });
 });
 test('ペアが存在しなくても合法手があればめくるフェーズを行う', function () {
   const g = started({}, [1, 2, 3, 4], [5, 6, 7, 8]); // ♠列 5～10、♥列 1～4,9,10
@@ -433,15 +464,16 @@ test('3人：異なるマークの列から1枚ずつ（相手2人の列どう�
   eq(g.canFlipCenter(d[0].index), true, '♥+♦');
   eq(g.flipCenter(d[4].index).ok, true);
 });
-test('3人：場札が残っている列が1つだけなら省略・2列に1枚ずつなら行う', function () {
+test('3人：場札が残っている列が1つだけなら1枚だけ・2列に1枚ずつなら2枚めくる', function () {
   let g = startedN(3);
   g.phase = P.TURN_START;
   clearRow(g, 1); clearRow(g, 2);
-  eq(g.beginTurn().memorySkipped, true);
+  eq(g.beginTurn().memorySingle, true);
+  eq(g.getLegalMemorySlots().length, 5);
   g = startedN(3);
   g.phase = P.TURN_START;
   clearRow(g, 0); clearRow(g, 1, 1); clearRow(g, 2, 1);
-  eq(g.beginTurn().memorySkipped, false);
+  eq(g.beginTurn().memorySingle, false);
   eq(g.getLegalMemorySlots().length, 2);
 });
 test('3人：合法な2枚目が1つしかない組み合わせ', function () {
@@ -486,16 +518,19 @@ test('タッグ戦：BLACK（♠♣）とRED（♥♦）から1枚ずつ・同�
   eq(g3.flipCenter(slotsOf(g3, 2)[1].index).ok, true);
   eq(g3.flipCenter(slotsOf(g3, 3)[1].index).ok, true);
 });
-test('タッグ戦：どちらかのチームの場札が0枚なら省略（他チームに何枚あっても）', function () {
+test('タッグ戦：片方のチームの場札だけが残っていれば、そのチームの列から1枚だけ（2列あっても1枚）', function () {
   let g = startedN(4);
   g.phase = P.TURN_START;
   clearRow(g, 1); clearRow(g, 3);
   eq(g.remainingCenterCount(), 10);
-  eq(g.beginTurn().memorySkipped, true);
+  eq(g.beginTurn().memorySingle, true);
+  eq(g.getLegalMemorySlots().length, 10, '♠・♣どちらの列からでもよい');
+  eq(g.flipCenter(slotsOf(g, 2)[0].index).single, true);
+  eq(g.phase, P.MEMORY_RESULT);
   g = startedN(4);
   g.phase = P.TURN_START;
   clearRow(g, 0); clearRow(g, 2, 1); clearRow(g, 1); clearRow(g, 3, 1);
-  eq(g.beginTurn().memorySkipped, false);
+  eq(g.beginTurn().memorySingle, false);
 });
 test('タッグ戦：脱落者の場札は元のチームに所属したまま選べる', function () {
   const g = startedN(4);
@@ -1168,7 +1203,7 @@ function randomPlay(n, diff, seed) {
   const slotIds = g.center.map(function (s) { return s.slotId + '/' + s.ownerId; }).join();
   const MAX_TURNS = 400;
   const key = n + diff;
-  const st = stats[key] = stats[key] || { games: 0, skips: 0, turns: 0, maxCombo: 0 };
+  const st = stats[key] = stats[key] || { games: 0, skips: 0, singles: 0, turns: 0, maxCombo: 0 };
   let steps = 0;
   let lastTeam = null;
   let lastTurn = 0;
@@ -1185,8 +1220,11 @@ function randomPlay(n, diff, seed) {
       case P.TURN_START: {
         const legal = g.hasLegalMemoryPair();
         const r = g.beginTurn();
-        eq(r.memorySkipped, !legal, 'skip iff no legal pair');
+        const rest = g.remainingCenterCount();
+        eq(r.memorySkipped, rest === 0, 'skip iff no card');
+        eq(r.memorySingle, !legal && rest > 0, 'single iff no legal pair');
         if (r.memorySkipped) st.skips++;
+        if (r.memorySingle) st.singles++;
         break;
       }
       case P.MEMORY_FIRST:
@@ -1280,7 +1318,7 @@ function randomPlay(n, diff, seed) {
 console.log('\n  ランダム通しプレイの集計（参考）');
 Object.keys(stats).forEach(function (k) {
   const s = stats[k];
-  console.log('   ' + k + ': ' + s.games + '局・平均' + (s.turns / s.games).toFixed(1) + 'ターン・めくるフェーズ省略 ' + s.skips + '回・最大コンボ ' + s.maxCombo);
+  console.log('   ' + k + ': ' + s.games + '局・平均' + (s.turns / s.games).toFixed(1) + 'ターン・1枚だけめくる ' + s.singles + '回・めくるフェーズ省略 ' + s.skips + '回・最大コンボ ' + s.maxCombo);
 });
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

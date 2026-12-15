@@ -21,6 +21,8 @@
   <link rel="stylesheet" href="css/story.css">
   <link rel="stylesheet" href="css/tutorial.css">
   <link rel="stylesheet" href="css/ending.css">
+  <link rel="stylesheet" href="css/detective-file.css">
+  <link rel="stylesheet" href="css/achievements.css">
   <link rel="stylesheet" href="css/responsive.css">
 </head>
 <body>
@@ -48,7 +50,7 @@
           <p class="logo-catch">記憶 × 推理 × 駆け引き ― 相手の秘密を見破れ！</p>
         </div>
         <nav id="title-menu" class="title-menu" aria-label="メニュー"></nav>
-        <div class="title-foot">ver 2.1.0 ・ チュートリアル・名探偵への道・CPU対戦・2～4人対戦<small class="title-copy">©2026　T.TAKEMOTO / KEC Glows</small></div>
+        <div class="title-foot">ver 2.2.0 ・ 実績コレクション・名探偵への道・CPU対戦・2～4人対戦<small class="title-copy">©2026　T.TAKEMOTO / KEC Glows</small></div>
       </div>
     </section>
 
@@ -121,6 +123,11 @@
         </header>
         <div id="settings-body" class="settings-body"></div>
       </div>
+    </section>
+
+    <!-- ============ 探偵ファイル（プレイ記録・実績コレクション。Ver.2.2.0） ============ -->
+    <section id="screen-detective" class="screen page detective-screen" aria-label="探偵ファイル">
+      <div id="detective-inner" class="detective-inner"></div>
     </section>
 
     <!-- ============ 交代画面 ============ -->
@@ -209,6 +216,10 @@
   <script src="js/mission-storage.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/tutorial-storage.js"></script>
+  <script src="js/records.js"></script>
+  <script src="js/achievement-config.js"></script>
+  <script src="js/achievements.js"></script>
+  <script src="js/records-storage.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/bgm.js"></script>
   <script src="js/effects.js"></script>
@@ -216,6 +227,9 @@
   <script src="js/card-view.js"></script>
   <script src="js/howto.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/achievement-badge.js"></script>
+  <script src="js/achievement-effects.js"></script>
+  <script src="js/detective-file-ui.js"></script>
   <script src="js/tutorial-ui.js"></script>
   <script src="js/story-ui.js"></script>
   <script src="js/ending-ui.js"></script>

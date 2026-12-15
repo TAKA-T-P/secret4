@@ -332,6 +332,24 @@ test('効果音: 指示書の20種類（＋対戦開始）と Ver.2.0.0 の comb
   eq(S4.Audio.history().map(function (x) { return x.id; }), ['mismatch', 'guardGet']);
 });
 
+test('効果音: 実績の獲得音（Ver.2.2.0）5種類が用意され、OFF・スキップ中は鳴らない。探偵ファイルの曲はタイトルと同じ', function () {
+  const ids = ['achievementUnlock', 'achievementRare', 'achievementUltra', 'achievementLegend', 'achievementComplete'];
+  ids.forEach(function (id) {
+    ok(S4.Audio.ids().indexOf(id) >= 0, 'missing ' + id);
+    ok(S4.AUDIO_CONFIG.se[id].volume <= 0.8, 'volume ' + id);
+  });
+  S4.Audio.clearHistory();
+  S4.Audio.setEnabled(false);
+  ids.forEach(function (id) { eq(S4.Audio.play(id), false); });
+  S4.Audio.setEnabled(true);
+  S4.Audio.setSuppressed(true);
+  ids.forEach(function (id) { eq(S4.Audio.play(id), false); });
+  S4.Audio.setSuppressed(false);
+  ids.forEach(function (id) { eq(S4.Audio.play(id), true); });
+  eq(S4.Audio.history().map(function (x) { return x.id; }), ids);
+  eq(S4.AUDIO_CONFIG.screenBgm.detective, 'title');
+});
+
 test('効果音: OFFなら鳴らない・ONで鳴る', function () {
   S4.Audio.clearHistory();
   S4.Audio.setEnabled(false);

@@ -299,6 +299,8 @@ async function storyChecks(page, label, vp, shot) {
 async function runViewport(browser, vp) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, hasTouch: vp.touch, isMobile: false });
   const page = await ctx.newPage();
+  // Ver.2.2.0：実績の獲得演出が出たら閉じる（演出の確認は e2e-achievements.js）
+  await page.addLocatorHandler(page.locator('[data-action="ach-ok"]'), (ok) => ok.click());
   // Ver.2.1.0：初回起動のチュートリアル案内を表示済みにする（案内の確認は e2e-tutorial.js）
   await page.addInitScript(() => { if (!localStorage.getItem('secret4.tutorial.v1')) localStorage.setItem('secret4.tutorial.v1', JSON.stringify({ schemaVersion: 1, introSeen: true, completed: false })); });
   const errors = [];
@@ -310,7 +312,7 @@ async function runViewport(browser, vp) {
 
   /* ---- タイトル ---- */
   const menu = await G(page, () => Array.from(document.querySelectorAll('.title-btn')).map((b) => b.dataset.menu + (b.classList.contains('is-mission') ? '*' : '')));
-  check(menu.join() === 'cpu,versus,mission*,howto,settings', L + 'title menu order ' + menu.join());
+  check(menu.join() === 'cpu,versus,mission*,detective,howto,settings', L + 'title menu order ' + menu.join());
   check(await within(page, '.title-btn[data-menu="mission"]'), L + 'mission button visible');
   if (vp.shots) { await page.waitForTimeout(900); await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-title.png`) }); }
 
