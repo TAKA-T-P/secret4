@@ -411,6 +411,7 @@
       const o = opts || {};
       S4.StoryUI.play(ids, {
         doneLabel: o.doneLabel,
+        series: o.series,
         onStoryEnd: function (id, how) {
           if (how === 'read') st.markStoryRead(id);
           else st.markStorySkipped(id);
@@ -431,14 +432,21 @@
 
     openCaseFile: function (tab) {
       const self = this;
+      const read = function (ids, series) {
+        self.playStories(ids, {
+          doneLabel: '事件ファイルに戻る',
+          series: series,
+          onDone: function () { self.openCaseFile('story'); }
+        });
+      };
       this.app.endBattle();
       renderCaseFile(tab || 'items', {
         onBack: function () { self.openSelect(); },
-        onStory: function (id) {
-          self.playStories([id], {
-            doneLabel: '事件ファイルに戻る',
-            onDone: function () { self.openCaseFile('story'); }
-          });
+        onStory: function (id) { read([id], false); },
+        // まとめて読む：プロローグから、いま解放されている話まで
+        onReadAll: function () {
+          const pr = store().progress();
+          read(S4.STORY_ORDER.filter(function (id) { return M().storyUnlocked(id, pr); }), true);
         },
         onTab: function (t) { self.openCaseFile(t); }
       });
@@ -829,7 +837,9 @@
     }));
     let body;
     if (tab === 'story') {
-      body = h('ul', { class: 'cf-stories' }, S4.STORY_ORDER.map(function (id) {
+      const all = h('button', { class: 'btn btn-gold btn-lg cf-read-all', type: 'button', text: 'まとめて読む', dataset: { action: 'read-all' } });
+      all.addEventListener('click', tap(handlers.onReadAll));
+      const list = h('ul', { class: 'cf-stories' }, S4.STORY_ORDER.map(function (id) {
         const s = S4.STORY_DATA[id];
         const open = M().storyUnlocked(id, pr);
         const read = state.readStoryIds.indexOf(id) >= 0;
@@ -843,6 +853,7 @@
         if (open) b.addEventListener('click', tap(function () { handlers.onStory(id); }));
         return h('li', {}, b);
       }));
+      body = h('div', { class: 'cf-stories-wrap' }, [list, all]);
     } else {
       const detail = h('div', { class: 'cf-detail', hidden: true });
       const grid = h('div', { class: 'cf-items' }, S4.MISSION_ITEMS.filter(function (it) { return !it.legend || pr.items[it.id]; }).map(function (it) {

@@ -159,6 +159,7 @@
     box.addEventListener('click', function () { S4.Audio.unlock(); advance(false); });
     state.keyHandler = function (e) {
       if (!$('screen-story').classList.contains('is-active')) return;
+      if (!$('modal').hidden) return; // スキップのメニューを表示中は、後ろのページを動かさない
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); advance(false); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); goPrev(); }
     };
@@ -275,7 +276,7 @@
     const more = state.queue.length > 0;
     e.pageNo.textContent = (state.page + 1) + ' / ' + story.pages.length;
     e.prev.disabled = state.page === 0;
-    e.next.textContent = last ? (more ? '次のお話へ ▶' : (state.opts.doneLabel || '閉じる')) : '次へ ▶';
+    e.next.textContent = last ? (more ? (state.opts.series ? '次の話へ ▶' : '次のお話へ ▶') : (state.opts.doneLabel || '閉じる')) : '次へ ▶';
     typeText(e.text, pageText(p), e.more);
   }
 
@@ -339,7 +340,30 @@
 
   function skipStory() {
     if (!state.story) return;
+    if (state.opts.series) return openSkipMenu();
     finishStory('skip');
+  }
+
+  /** まとめて読むときのスキップ：次の話の頭へ進む・やめて戻る・そのまま読み続ける、から選ぶ（最後の話では「次の話へ」を出さない） */
+  function openSkipMenu() {
+    function item(cls, text, action, fn) {
+      const b = h('button', { class: 'btn ' + cls + ' menu-item', type: 'button', text: text, dataset: { skip: action } });
+      b.addEventListener('click', function () {
+        S4.Audio.unlock();
+        S4.Audio.play('tap');
+        S4.UI.closeModal();
+        if (fn) fn();
+      });
+      return b;
+    }
+    S4.UI.openModal([
+      h('h3', { class: 'modal-title', text: 'スキップ' }),
+      h('div', { class: 'menu-list' }, [
+        state.queue.length ? item('btn-gold', '次の話へ', 'next', function () { finishStory('skip'); }) : null,
+        item('btn-ghost', state.opts.doneLabel || '戻る', 'quit', function () { state.queue = []; finishStory('skip'); }),
+        item('btn-ghost', '閉じる', 'close')
+      ])
+    ], 0);
   }
 
   function finishStory(how) {
@@ -374,7 +398,8 @@
   /**
    * ストーリーを順番に表示する。
    * @param {string[]} ids ストーリーID（STORY_DATA のキー）
-   * @param {object} opts { onStoryEnd(id, 'read'|'skip'), onDone(how: 'read'|'skip'|undefined), onCelebration(id), doneLabel }
+   * @param {object} opts { onStoryEnd(id, 'read'|'skip'), onDone(how: 'read'|'skip'|undefined), onCelebration(id), doneLabel,
+   *   series: true なら「まとめて読む」（話の終わりのボタンは「次の話へ」、スキップは次の話へ進むか戻るかを選ぶ） }
    */
   function play(ids, opts) {
     stop();

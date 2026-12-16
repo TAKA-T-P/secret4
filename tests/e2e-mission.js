@@ -618,12 +618,118 @@ async function runViewport(browser, vp) {
   check(await G(page, () => document.querySelector('.cf-story[data-story="ending"]').dataset.read === 'true'), L + 'ending marked read');
   check((await G(page, () => JSON.stringify(S4.MissionStore.state.stages))) === before, L + 'replay does not change records');
   check(await page.locator('#modal:not([hidden]) .celebration-box').count() === 0, L + 'replay does not re-run celebrations');
+  await readAllChecks(page, L + 'read all: ', vp);
+  check((await G(page, () => JSON.stringify(S4.MissionStore.state.stages))) === before, L + 'read all does not change records');
 
   check(await G(page, (v) => localStorage.getItem('secret4.mission.v1') === v, V1), L + 'legacy record still untouched at the end');
   // 演出の重なり・タイマーの残りがない
   check(await G(page, () => !S4.StoryUI.isActive()), L + 'story stopped');
   check(errors.length === 0, L + 'no console errors ' + errors.slice(0, 3).join(' | '));
   await ctx.close();
+}
+
+/** 事件ファイルの「まとめて読む」：プロローグから、解放済みの最後の話まで続けて読む */
+async function readAllChecks(page, L, vp) {
+  const cur = () => G(page, () => ({
+    id: document.getElementById('screen-story').dataset.story, page: Number(document.getElementById('screen-story').dataset.page),
+    next: document.querySelector('.st-next').textContent, modal: !document.getElementById('modal').hidden
+  }));
+  const toLast = async (id) => {
+    for (let i = 0; i < 40; i++) {
+      const s = await G(page, () => document.querySelector('.st-page').textContent.split('/').map(Number));
+      if (s[0] === s[1]) return cur();
+      check((await cur()).next === '次へ ▶', L + id + ' page button');
+      await page.locator('.st-next').click();
+    }
+    return cur();
+  };
+  const menu = async () => {
+    await page.locator('.st-skip').click();
+    return G(page, () => Array.from(document.querySelectorAll('#modal .menu-item')).map((b) => {
+      const r = b.getBoundingClientRect();
+      return b.textContent + (r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth ? '' : '（画面の外）');
+    }).join('/'));
+  };
+  // 記録を作り直す：プロローグは既読、ほかは未読。
+  const ids = await G(page, () => {
+    const s = S4.MissionStore.state; s.readStoryIds = ['prologue']; s.skippedStoryIds = [];
+    S4.MissionMode.openCaseFile('story');
+    return Array.from(document.querySelectorAll('.cf-story:not(:disabled)')).map((e) => e.dataset.story);
+  });
+  const btn = page.locator('.cf-read-all');
+  check((await btn.textContent()) === 'まとめて読む', L + 'button label');
+  check(await G(page, () => document.querySelector('.cf-read-all').getBoundingClientRect().top >= document.querySelector('.cf-stories').getBoundingClientRect().bottom), L + 'button is below the list');
+  await btn.scrollIntoViewIfNeeded();
+  if (vp.shots) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-read-all-button.png`) }); }
+  // 最後まで読み通す
+  await btn.click();
+  await waitScreen(page, 'story');
+  for (let i = 0; i < ids.length; i++) {
+    const s = await toLast(ids[i]);
+    check(s.id === ids[i], L + 'order ' + i + ' ' + s.id);
+    check(s.next === (i < ids.length - 1 ? '次の話へ ▶' : '事件ファイルに戻る'), L + ids[i] + ' last button ' + s.next);
+    await page.locator('.st-next').click();
+  }
+  await waitScreen(page, 'casefile');
+  check(await G(page, () => document.querySelector('.cf-tab.is-active').dataset.tab === 'story'), L + 'returns to story tab');
+  check((await G(page, () => S4.MissionStore.state.readStoryIds.length)) === ids.length, L + 'all stories marked read');
+  // スキップのメニュー
+  await G(page, () => { S4.MissionStore.state.readStoryIds = ['prologue']; });
+  await btn.click();
+  await waitScreen(page, 'story');
+  await page.locator('.st-next').click();
+  check((await menu()) === '次の話へ/事件ファイルに戻る/閉じる', L + 'skip menu');
+  if (vp.shots) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-read-all-skip.png`) }); }
+  await page.keyboard.press('ArrowRight');
+  let s = await cur();
+  check(s.id === 'prologue' && s.page === 1 && s.modal, L + 'keys do not turn the page behind the menu');
+  await page.locator('#modal [data-skip="close"]').click();
+  s = await cur();
+  check(s.id === 'prologue' && s.page === 1 && !s.modal, L + 'close keeps the page');
+  for (let i = 1; i < ids.length; i++) {
+    await menu();
+    await page.locator('#modal [data-skip="next"]').click();
+    s = await cur();
+    check(s.id === ids[i] && s.page === 0 && !s.modal, L + 'skip to the top of ' + ids[i]);
+  }
+  check((await menu()) === '事件ファイルに戻る/閉じる', L + 'skip menu on the last story');
+  await page.locator('#modal [data-skip="quit"]').click();
+  await waitScreen(page, 'casefile');
+  const rec = await G(page, () => ({ r: S4.MissionStore.state.readStoryIds.join(), s: S4.MissionStore.state.skippedStoryIds.length }));
+  check(rec.r === 'prologue' && rec.s === ids.length - 1, L + 'skipped stories stay unread ' + JSON.stringify(rec));
+  // 途中でやめる：その先の話は進まない
+  await G(page, () => { S4.MissionStore.state.skippedStoryIds = []; });
+  await btn.click();
+  await waitScreen(page, 'story');
+  await menu();
+  await page.locator('#modal [data-skip="quit"]').click();
+  await waitScreen(page, 'casefile');
+  check(await G(page, () => !S4.StoryUI.isActive() && !S4.MissionStore.state.skippedStoryIds.length), L + 'quit stops the series');
+  // 1話だけ読むときのスキップは、これまでどおりすぐ戻る
+  await page.locator('.cf-story[data-story="stage01"]').click();
+  await waitScreen(page, 'story');
+  await page.locator('.st-skip').click();
+  await waitScreen(page, 'casefile');
+  // 解放がプロローグだけ・途中までのとき
+  const few = await G(page, () => {
+    const real = S4.Mission.storyUnlocked; const out = [];
+    [['prologue'], ['prologue', 'stage01', 'stage02']].forEach((open) => {
+      S4.Mission.storyUnlocked = (id) => open.indexOf(id) >= 0;
+      S4.MissionMode.openCaseFile('story');
+      document.querySelector('.cf-read-all').click();
+      const seen = [];
+      for (let i = 0; i < 100 && S4.StoryUI.isActive(); i++) {
+        const t = document.querySelector('.st-next').textContent;
+        if (t !== '次へ ▶') seen.push(document.getElementById('screen-story').dataset.story + ':' + t);
+        document.querySelector('.st-next').click();
+      }
+      out.push(seen.join());
+    });
+    S4.Mission.storyUnlocked = real;
+    return out;
+  });
+  check(few[0] === 'prologue:事件ファイルに戻る', L + 'only prologue ' + few[0]);
+  check(few[1] === 'prologue:次の話へ ▶,stage01:次の話へ ▶,stage02:事件ファイルに戻る', L + 'until stage02 ' + few[1]);
 }
 
 (async () => {
