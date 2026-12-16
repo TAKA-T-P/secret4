@@ -22,6 +22,7 @@
 - すべての画面の文章と用語を見直し。むずかしい言い方を、短く分かりやすい言い方に変更（例：公開する→表にする、使用する数字→使う数字、未獲得→まだ、撃破→倒す）。
 - ストーリー・チュートリアル・あそびかたを、より読みやすく改善。
 - 対戦画面は、カード・ボタン・パネルの大きさと配置を 2.3.0 のまま維持。
+- 実機（iPhone・縦画面）でのテストプレイを受けた調整：ストーリーの「アイテム獲得」「EX STAGE UNLOCKED！」などが本文の枠に隠れないようにし、低い画面では自動で収まる大きさにする。「13 / 13」「事件ファイルに戻る」を1行で表示。「MISS… ペナルティ」の操作ボックスを、ペナルティを受けるプレイヤーの手札に重ならない位置へ移動（1P～4P・チュートリアル）。
 - 変更していないもの：ルール、CPUの強さ、ミッションと実績の条件・名前・レアリティ、ストーリーの内容と手がかり、英語の表記。これまでの記録と引き継ぎコードは、そのまま使えます。
 
 | 項目 | 内容 |
@@ -31,7 +32,7 @@
 | 付け方 | 3年生までに習う漢字には原則として付けない。`js/furigana.js` の読みの一覧を、画面側が指定した文章だけに当てはめる（ページ全体の一律の置き換えはしない。外部のサービスも使わない）。`<ruby>`・`<rt>` で表示し、文字の大きさは本文の約55％（小さい文章では7px以上） |
 | OFFのとき | ふりがなを表示せず、行間も元に戻す。本文は同じ |
 | 設定の保存 | `secret4.settings.v1` に `furiganaEnabled` を追加（ないときはON）。新しいキーは作らない。ほかの設定と同じく、データ引き継ぎの対象外。対戦中のメニューの設定には出さない |
-| 追加したファイル | `js/furigana.js`・`css/furigana.css`・`tests/furigana.test.js`・`tests/e2e-furigana.js`・`tests/e2e-playwright.js`・`tests/layout-compare.js` |
+| 追加したファイル | `js/furigana.js`・`css/furigana.css`・`tests/furigana.test.js`・`tests/e2e-furigana.js`・`tests/e2e-playwright.js`・`tests/e2e-fit.js`・`tests/layout-compare.js` |
 
 ### Ver.2.3.0（データ引き継ぎ：引き継ぎコード）
 
@@ -556,14 +557,14 @@ secret4/
 │   ├── furigana.js        ふりがな（S4.Furigana。読みの一覧と、ON／OFFの切り替え。2.3.1）
 │   └── storage.js         設定の保存（secret4.settings.v1）
 ├── tests/  game.test.js／cpu.test.js／audio.test.js／effects.test.js／mission.test.js／mission-storage.test.js／story.test.js／tutorial.test.js／records.test.js／records-storage.test.js／achievements.test.js／transfer-codec.test.js／transfer-validator.test.js／transfer-storage.test.js（Node.js。records-common.js・transfer-common.js は共通部品）
-│           e2e.js／e2e-multi.js／e2e-cpu.js／e2e-effects.js／e2e-mission.js／e2e-tutorial.js／e2e-ending.js／e2e-ending2.js／e2e-footer.js／e2e-achievements.js／e2e-single-flip.js／e2e-transfer.js／e2e-furigana.js（Playwright、任意）／e2e-playwright.js（共通：ふりがなを除いて文章を読む）／layout-compare.js（以前の版と画面の寸法を比べる）／furigana.test.js（Node.js）
+│           e2e.js／e2e-multi.js／e2e-cpu.js／e2e-effects.js／e2e-mission.js／e2e-tutorial.js／e2e-ending.js／e2e-ending2.js／e2e-footer.js／e2e-achievements.js／e2e-single-flip.js／e2e-transfer.js／e2e-furigana.js／e2e-fit.js（Playwright、任意）／e2e-playwright.js（共通：ふりがなを除いて文章を読む）／layout-compare.js（以前の版と画面の寸法を比べる）／furigana.test.js（Node.js）
 │           cpu-balance.js／mission-balance.js／balance-study.js／achievement-balance.js（開発者用の自動対戦）
 ├── assets/  audio/bgm/（7曲）・images/story/（7枚）
 └── README.md
 ```
 
 - `config.js`〜`game.js`・`cpu-*.js`・`special-results.js`・`mission*.js` は DOM に依存しないため Node.js でテストできます。ES Modules を使わず `<script>` で読み込むため、`index.html` を直接開いても動作します。
-- 2.3.1 で追加したファイル：`js/furigana.js`・`css/furigana.css`・`tests/furigana.test.js`・`tests/e2e-furigana.js`・`tests/e2e-playwright.js`・`tests/layout-compare.js`。
+- 2.3.1 で追加したファイル：`js/furigana.js`・`css/furigana.css`・`tests/furigana.test.js`・`tests/e2e-furigana.js`・`tests/e2e-playwright.js`・`tests/e2e-fit.js`・`tests/layout-compare.js`。
 - 2.3.0 で追加したファイル：`css/transfer.css`・`js/transfer-codec.js`・`js/transfer-validator.js`・`js/transfer-storage.js`・`js/transfer.js`・`js/transfer-ui.js`・`tests/transfer-common.js`・`tests/transfer-codec.test.js`・`tests/transfer-validator.test.js`・`tests/transfer-storage.test.js`・`tests/e2e-transfer.js`。
 - 2.2.0 で追加したファイル：`css/detective-file.css`・`css/achievements.css`・`js/records.js`・`js/records-storage.js`・`js/achievement-config.js`・`js/achievements.js`・`js/achievement-badge.js`・`js/achievement-effects.js`・`js/detective-file-ui.js`・`tests/records-common.js`・`tests/records.test.js`・`tests/records-storage.test.js`・`tests/achievements.test.js`・`tests/e2e-achievements.js`・`tests/e2e-single-flip.js`・`tests/achievement-balance.js`。
 - 2.1.0 で追加したファイル：`css/tutorial.css`・`js/tutorial-config.js`・`js/tutorial-data.js`・`js/tutorial-controller.js`・`js/tutorial-storage.js`・`js/tutorial-ui.js`・`js/ending-ui.js`・`css/ending.css`・`assets/audio/bgm/ending.mp3`・`tests/tutorial.test.js`・`tests/e2e-tutorial.js`・`tests/e2e-ending.js`・`tests/e2e-footer.js`。
@@ -617,6 +618,7 @@ secret4/
 | `tests/e2e-transfer.js` | **2.3.0**：設定の入口・発行・コピー・貼り付け・誤ったコードの案内・比較・警告と最終確認・完了・直前の記録に戻す・リセット・保存の失敗・中断からの復旧・複数タブ・Chromium と WebKit の間の引き継ぎ（両方向） | 440／440 成功 | 430／430 成功 |
 | `tests/e2e-furigana.js` | **2.3.1**：ふりがなの初期ON・切り替え・再読み込みでの維持・以前の設定データ・OFFですべて消えて余白が残らない・本文は同じ・あそびかた全30ページとストーリー全文のはみ出し・ボタンが画面内・対戦画面と作戦タイムにふりがながない。画面サイズは下の7種類 | 1729／1729 成功 | 1729／1729 成功 |
 | `tests/layout-compare.js` | **2.3.1**：2.3.0 との対戦画面の寸法の比較（下の説明） | 14378個 差なし | 14378個 差なし |
+| `tests/e2e-fit.js` | **2.3.1**：低い画面（ブラウザのバーが出ている iPhone の 375×517 など11種類）で、ストーリー全ページの特別な表示が隠れない・フッターが1行・ペナルティの操作ボックスが手札に重ならない（2～4人・全席・チュートリアルの高さ） | 2827／2827 成功 | 2827／2827 成功 |
 
 - **2.3.0 との寸法の比較（2.3.1）**：375×667・390×844・844×390・768×1024・1024×768・1280×720・1920×1080 の7種類 × 2人・3人・4人タッグ戦 × ふりがなON／OFF の42対戦を、同じ乱数で両方の版で進めて比べました。カード・プレイヤーエリア・操作パネル・数字ボタンの位置と大きさ、タイトルのボタン、ステージのカード、探偵ファイルの部品は同じです（0.5px以内）。差は、案内の文が短くなって行数が減った場所があることだけです（高くなった場所はありません）。
 - 2.3.1 のブラウザテストは、ふりがな（`<rt>`）を除いた本文を読んで確かめます（`tests/e2e-playwright.js`）。文言の変更に合わせて期待する文を更新し、判定の内容は変えていません。
@@ -980,7 +982,9 @@ Ver.2.0.0 の条件・300局での主な値：STAGE 08 特別（3 COMBO）勝利
 - [ ] Safari ⇔ Chrome、iPad ⇔ PC など、別のブラウザ・端末の間で引き継げる。
 - [ ] 記録の置き換え・「直前の記録に戻す」・途中でページを閉じたときの復旧が動く。
 
-### 16-3. ふりがなと文章の実機確認（Ver.2.3.1。すべて未確認）
+### 16-3. ふりがなと文章の実機確認（Ver.2.3.1）
+
+2026-12-17 に iPhone（縦画面・公開ページ）でテストプレイし、見つかった表示の問題（ストーリーの特別な表示・フッターの改行・ペナルティの操作ボックス）を修正しました。修正の後の実機確認と、下の項目は未確認です。
 
 - [ ] iPad の Safari（縦・横）で、ふりがなが漢字の上に正しく表示され、重なったり切れたりしない。
 - [ ] iPhone の Safari・Android の Chrome で、小さいふりがなが読める。

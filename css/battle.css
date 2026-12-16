@@ -133,7 +133,7 @@
   box-shadow: 0 0 0 3px var(--danger), 0 0 22px rgba(255, 90, 110, 0.9);
 }
 .hand-card.is-penalty-selected::after {
-  content: "公開する";
+  content: "表にする";
   position: absolute;
   left: 50%;
   top: -20px;
@@ -753,6 +753,7 @@
 .ap-mini-lbl { font-size: 10px; color: var(--text-dim); font-weight: 700; white-space: nowrap; }
 .co-title { font-family: var(--font-display); font-weight: 900; font-size: 20px; color: var(--gold-3); letter-spacing: 0.04em; }
 .co-penalty .co-title { color: #ffc2cc; }
+.co-penalty .dock-btns .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
 .co-note { font-size: 13px; color: var(--silver); line-height: 1.5; }
 .co-note b { color: var(--pc); }
 .co-box .dock-btns .btn { min-height: 46px; }
@@ -1085,3 +1086,9 @@
 }
 /* 人間1人のタッグ戦：横並び（wide）のエリアは高さが限られるため、チーム表示は中央のチーム情報にまとめる */
 .battle.solo .pa.al-wide .pa-team { display: none; }
+
+/* とても低い画面（ブラウザのバーが出ているスマートフォン横）：手元の案内と同じ文は省き、ペナルティの操作ボックスが手札に重ならない高さにする（Ver.2.3.1） */
+@media (max-height: 380px) {
+  .co-penalty .co-note { display: none; }
+  .co-box.co-penalty { padding-top: 6px; padding-bottom: 6px; }
+}

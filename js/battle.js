@@ -1188,18 +1188,39 @@
       const base = 'translate(-50%, -50%) rotate(' + deg + 'deg) translateY(calc(' + bottom + 'px - 50%))';
       st.transform = base;
       // 画面（対戦画面）の外にはみ出す場合は内側へずらす
-      const r = ov.box.getBoundingClientRect();
+      const q = ov.box.getBoundingClientRect();
       const b = this.root.getBoundingClientRect();
       const m = 4;
-      let dx = 0;
-      let dy = 0;
+      // ペナルティ：表にするカードを選ぶ場面なので、自分の手札に重ならないところまで中央側へ動かす（Ver.2.3.1）
+      const push = ov.box.classList.contains('co-penalty') ? this._clearOfHand(q, cur, side) : { x: 0, y: 0 };
+      const r = { left: q.left + push.x, right: q.right + push.x, top: q.top + push.y, bottom: q.bottom + push.y, width: q.width, height: q.height };
+      let dx = push.x;
+      let dy = push.y;
       if (r.width && r.height) {
-        if (r.left < b.left + m) dx = b.left + m - r.left;
-        else if (r.right > b.right - m) dx = b.right - m - r.right;
-        if (r.top < b.top + m) dy = b.top + m - r.top;
-        else if (r.bottom > b.bottom - m) dy = b.bottom - m - r.bottom;
+        if (r.left < b.left + m) dx += b.left + m - r.left;
+        else if (r.right > b.right - m) dx += b.right - m - r.right;
+        if (r.top < b.top + m) dy += b.top + m - r.top;
+        else if (r.bottom > b.bottom - m) dy += b.bottom - m - r.bottom;
       }
       if (dx || dy) st.transform = 'translate(' + Math.round(dx) + 'px, ' + Math.round(dy) + 'px) ' + base;
+    }
+
+    /** 操作ボックス（box：画面上の四角）を、現在のプレイヤーの手札から離すための移動量。選んだカードの拡大と印の分も空ける */
+    _clearOfHand(box, cur, side) {
+      const cr = this.centerArea.getBoundingClientRect();
+      const gap = 22;
+      let min = Infinity;
+      let max = -Infinity;
+      this.areas[cur.id].cards.forEach(function (el) {
+        const r = el.getBoundingClientRect();
+        const c = side ? (r.left + r.right) / 2 : (r.top + r.bottom) / 2;
+        // カードの高さ（拡大していない大きさ）は、どの向きでも中央の方向にある
+        min = Math.min(min, c - el.offsetHeight / 2);
+        max = Math.max(max, c + el.offsetHeight / 2);
+      });
+      const near = (min + max) / 2 < (side ? (cr.left + cr.right) / 2 : (cr.top + cr.bottom) / 2); // 手札が左・上にある
+      const d = near ? Math.max(0, max + gap - (side ? box.left : box.top)) : Math.min(0, min - gap - (side ? box.right : box.bottom));
+      return side ? { x: d, y: 0 } : { x: 0, y: d };
     }
 
     /** 多人数戦：攻撃内容（誰が・誰の・どのカードに・何の数字で）を全員に見せる */

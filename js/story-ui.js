@@ -149,6 +149,9 @@
     const next = h('button', { class: 'btn btn-gold st-next', type: 'button', text: '次へ ▶', dataset: { story: 'next' } });
     const nav = h('div', { class: 'st-nav' }, [prev, pageNo, next]);
     scr.appendChild(h('div', { class: 'st-wrap' }, [bg, h('div', { class: 'st-top' }, [head, skip]), stage, h('div', { class: 'st-bottom' }, [box, nav])]));
+    // 画面の向き・大きさや、本文の行数が変わって中央の欄の高さが変わったら合わせ直す
+    if (window.ResizeObserver) new ResizeObserver(fitSpecial).observe(stage);
+    else window.addEventListener('resize', fitSpecial);
 
     skip.addEventListener('click', function () { S4.Audio.unlock(); S4.Audio.play('tap'); skipStory(); });
     prev.addEventListener('click', function () { S4.Audio.unlock(); S4.Audio.play('tap'); goPrev(); });
@@ -212,6 +215,17 @@
     return null;
   }
 
+  /** 特別な表示が中央の欄より高いときは、全部が見える大きさまで縮める（低い画面・大きめの文字の端末のため。Ver.2.3.1） */
+  function fitSpecial() {
+    const stage = document.querySelector('#screen-story .st-stage');
+    const sp = stage && stage.querySelector('.st-special');
+    if (!sp) return;
+    const cs = getComputedStyle(stage);
+    const room = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    // offsetHeight は縮める前の高さ（scale の影響を受けない）
+    sp.style.scale = sp.offsetHeight > room && room > 0 ? String(Math.floor(room / sp.offsetHeight * 100) / 100) : '';
+  }
+
   function pageText(p) {
     if (p.kind === 'item') {
       const it = S4.MISSION_ITEMS.find(function (x) { return x.id === p.item; });
@@ -247,9 +261,12 @@
     }
     // 特別な表示（アイテム獲得・4つの秘宝・認定）
     e.stage.innerHTML = '';
+    e.scr.classList.toggle('is-special', !!p.kind);
+    e.scr.dataset.kind = p.kind || '';
     const sp = specialView(p);
     if (sp) {
       e.stage.appendChild(sp);
+      fitSpecial();
       if (!instantText()) sp.classList.add('pop-in');
       if (p.kind === 'special' || p.kind === 'item') S4.Audio.play(p.kind === 'item' ? 'pair' : 'perfectWin');
       if (p.celebration && state.opts.onCelebration) state.opts.onCelebration(p.celebration);

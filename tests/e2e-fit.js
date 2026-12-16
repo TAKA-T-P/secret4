@@ -1,0 +1,113 @@
+/* SECRET 4 - 低い画面での表示のブラウザテスト（Ver.2.3.1・Playwright）
+ *   node tests/e2e-fit.js [webkit|chromium] [出力フォルダ]
+ * 1. ストーリーの全ページ：特別な表示（アイテム獲得・4つの秘宝・認定）が本文の枠に隠れず、はみ出さない。
+ *    「13 / 13」「事件ファイルに戻る」「スキップ」が1行で、画面の中にある（ふりがなON／OFF）
+ * 2. ペナルティの操作ボックスが、そのプレイヤーの手札に重ならず、画面からはみ出さない（2～4人・全員の席・チュートリアル）
+ * 375×517 は、ブラウザの上下のバーが出ている iPhone（4.7インチ）の大きさ。
+ */
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const { chromium, webkit } = require('playwright');
+const engineName = process.argv[2] || 'webkit';
+const outDir = process.argv[3] || path.join(__dirname, 'screenshots');
+fs.mkdirSync(outDir, { recursive: true });
+const URL = 'file:///' + path.resolve(__dirname, '..', 'index.html').replace(/\\/g, '/');
+const SIZES = [[375, 517], [320, 454], [360, 560], [375, 667], [390, 844], [667, 331], [844, 390], [768, 954], [820, 1180], [1180, 820], [1440, 900]];
+let checks = 0; let failures = 0;
+function check(ok, msg) { checks++; if (!ok) { failures++; console.log('    FAIL: ' + msg); } }
+
+async function open(browser, [w, h], furigana) {
+  const page = await browser.newPage({ viewport: { width: w, height: h } });
+  page.on('pageerror', (e) => check(false, 'エラー ' + e.message));
+  await page.addInitScript((f) => {
+    localStorage.setItem('secret4.tutorial.v1', JSON.stringify({ schemaVersion: 1, completed: false, introSeen: true }));
+    localStorage.setItem('secret4.settings.v1', JSON.stringify({ effectMode: 'simple', cpuSpeechEnabled: false, furiganaEnabled: f }));
+  }, furigana);
+  await page.goto(URL);
+  return page;
+}
+
+async function story(browser, size, furigana) {
+  const page = await open(browser, size, furigana);
+  const L = `${size.join('×')} ふりがな${furigana ? 'ON' : 'OFF'} `;
+  for (const id of await page.evaluate(() => Object.keys(S4.STORY_DATA))) {
+    await page.evaluate((x) => S4.StoryUI.play([x], { onDone() {}, doneLabel: '事件ファイルに戻る' }), id);
+    for (;;) {
+      await page.waitForTimeout(40);
+      const r = await page.evaluate(() => {
+        const q = (s) => document.querySelector('#screen-story ' + s); const R = (e) => e.getBoundingClientRect();
+        const bad = []; const st = R(q('.st-stage')); const sp = q('.st-special'); const head = R(q('.st-head')); const skip = R(q('.st-skip'));
+        if (sp) {
+          [sp].concat(Array.from(sp.querySelectorAll('*'))).some((e) => { const c = R(e); const o = c.height && (c.top < st.top - 1 || c.bottom > st.bottom + 1 || c.left < -1 || c.right > innerWidth + 1); if (o) bad.push('はみ出し ' + e.className); return o; });
+          const box = sp.querySelector('.item-card') || sp;
+          if (Array.from(box.querySelectorAll('*')).some((e) => R(e).bottom > R(box).bottom + 1)) bad.push('カードの中身');
+          const c = R(box);
+          if ((c.left < head.right && c.top < head.bottom) || (c.right > skip.left && c.top < skip.bottom)) bad.push('見出しかスキップに重なる');
+          if ((parseFloat(sp.style.scale) || 1) < 0.7) bad.push('縮みすぎ ' + sp.style.scale);
+        }
+        ['.st-page', '.st-next', '.st-prev', '.st-skip'].forEach((s) => {
+          const g = document.createRange(); g.selectNodeContents(q(s)); const c = R(q(s));
+          if (g.getBoundingClientRect().height > 30 || c.right > innerWidth || c.bottom > innerHeight + 1 || q(s).scrollWidth > q(s).clientWidth + 1) bad.push('1行でない ' + s);
+        });
+        return { bad, pg: q('.st-page').textContent.split('/').map(Number) };
+      });
+      check(!r.bad.length, L + id + ' ' + r.pg.join('/') + ' ' + r.bad.join('・'));
+      if (r.pg[0] >= r.pg[1]) break;
+      await page.click('.st-next');
+    }
+  }
+  await page.close();
+}
+
+const measure = (page, seat, sel) => page.evaluate(([i, card]) => {
+  const g = S4.App.game; const B = S4.App.battle;
+  g.currentPlayerIndex = i; g.phase = 'penalty_select'; g.turn.penaltyCard = card; B.locked = false; B.render();
+  const R = (e) => e.getBoundingClientRect(); const el = document.querySelector('.co-box'); const x = R(el); const root = R(B.root);
+  return {
+    shown: !el.hidden,
+    over: Math.round(Math.max.apply(null, B.areas[i].cards.map(R).map((k) => Math.min(Math.min(k.right, x.right) - Math.max(k.left, x.left), Math.min(k.bottom, x.bottom) - Math.max(k.top, x.top))))),
+    out: x.left < root.left - 1 || x.right > root.right + 1 || x.top < root.top - 1 || x.bottom > root.bottom + 1,
+    scroll: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1
+  };
+}, [seat, sel]);
+
+async function penalty(browser, size, mode, count, tutorial) {
+  const page = await open(browser, size, true);
+  await page.evaluate(([m, c]) => Object.assign(S4.App.modeSettings[m], { playerCount: c, firstPlayer: 0 }), [mode, count]);
+  await page.click(`[data-menu=${mode}]`);
+  await page.click('#setup-start');
+  for (let i = 0; i < 15 && !(await page.evaluate(() => !!document.querySelector('#screen-battle.is-active'))); i++) {
+    await page.evaluate(() => {
+      const v = Array.from(document.querySelectorAll('#screen-pass.is-active button, #screen-hand.is-active .hs-sub-actions .btn-ghost, #screen-hand.is-active .hs-confirm')).filter((e) => e.offsetParent && !e.disabled);
+      const b = v.find((e) => e.matches('.hs-confirm')) || v[0]; if (b) b.click();
+    });
+    await page.waitForTimeout(150);
+  }
+  await page.waitForFunction(() => S4.App.battle && S4.App.game.phase === 'memory_first' && !S4.App.battle.locked, null, { timeout: 20000 });
+  if (tutorial) {
+    // 説明パネルを出して、対戦画面の高さをチュートリアルと同じにする
+    await page.evaluate(() => { document.getElementById('app').classList.add('tut-on'); window.dispatchEvent(new Event('resize')); });
+    await page.waitForTimeout(500);
+  }
+  for (let i = 0; i < (mode === 'cpu' ? 1 : count); i++) {
+    for (const sel of [null, 0, 3]) {
+      const r = await measure(page, i, sel);
+      check(r.shown && r.over <= 0 && !r.out && !r.scroll, `${size.join('×')} ${mode}${tutorial ? '（チュートリアルの高さ）' : ''} ${count}人 ${i + 1}P ペナルティ ` + JSON.stringify(r));
+    }
+    if (size[1] === 517) { await page.waitForTimeout(300); await page.screenshot({ path: path.join(outDir, `${engineName}-fit-penalty-${mode}${tutorial ? '-tut' : ''}-${count}p-P${i + 1}.png`) }); }
+  }
+  await page.close();
+}
+
+(async () => {
+  const browser = await { chromium, webkit }[engineName].launch();
+  const guard = async (name, fn) => { try { await fn(); } catch (e) { check(false, name + ' ' + e.message.split('\n').slice(0, 3).join(' / ')); } };
+  for (const s of SIZES) {
+    for (const f of [true, false]) await guard(s.join('×') + ' story', () => story(browser, s, f));
+    for (const [m, c, t] of [['versus', 3], ['versus', 4], ['cpu', 2], ['cpu', 2, true], ['cpu', 3], ['cpu', 4]]) await guard(s.join('×') + ' ' + m + c, () => penalty(browser, s, m, c, t));
+  }
+  await browser.close();
+  console.log(`${engineName}: ${checks} checks, ${failures} failed`);
+  process.exit(failures ? 1 : 0);
+})();
