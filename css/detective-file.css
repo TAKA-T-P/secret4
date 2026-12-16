@@ -103,6 +103,8 @@ html.fx-simple .is-glow::after, html.fx-reduced .is-glow::after { display: none;
 .df-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(200, 208, 228, 0.1); font-weight: 700; }
 .df-row:first-child { border-top: 0; }
 .df-row-label { min-width: 0; font-size: 15px; }
+.df-row.has-desc { align-items: center; }
+.df-row-desc { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; font-weight: 500; color: var(--text-dim); }
 .df-row b { font-family: var(--font-display); font-size: 20px; white-space: nowrap; }
 .df-row b small { margin-left: 3px; font-family: var(--font); font-size: 12px; color: var(--text-dim); }
 @media (min-width: 700px) { .df-sections { grid-template-columns: 1fr 1fr; align-items: start; } }

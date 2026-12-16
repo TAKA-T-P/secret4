@@ -51,15 +51,6 @@
     return p.type === 'cpu' && String(p.level) === 'MAX';
   }
 
-  /** DOUBLE KNOCKOUT の回数：本人が、同じターンの攻撃で2人以上を脱落させたターンの数（ペナルティでの脱落は含めない） */
-  function doubleKnockouts(eliminationOrder, playerId) {
-    const byTurn = {};
-    (eliminationOrder || []).forEach(function (e) {
-      if (e.cause === 'attack' && e.by === playerId && e.playerId !== playerId) byTurn[e.turn] = (byTurn[e.turn] || 0) + 1;
-    });
-    return Object.keys(byTurn).filter(function (t) { return byTurn[t] >= 2; }).length;
-  }
-
   /**
    * 対戦の成果。本人（タッグ戦はチーム）の勝敗がまだ決まっていなければ null。
    *   2人・3人：決着、または本人が脱落した時点で確定（残りのCPUどうしの結果は影響しない）
@@ -87,7 +78,7 @@
       specials: zeros(SPECIAL_KEYS),
       challenges: zeros(CHALLENGE_KEYS)
     };
-    d.specials.doubleKnockout = doubleKnockouts(over ? res.eliminationOrder : game.eliminationOrder, id);
+    d.specials.doubleKnockout = S4.countDoubleKnockouts(over ? res.eliminationOrder : game.eliminationOrder, id);
     if (!won) return d;
 
     const Sp = S4.Special;

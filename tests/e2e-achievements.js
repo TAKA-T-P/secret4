@@ -280,6 +280,10 @@ async function run(browser, vp) {
 
     await page.locator('.df-tab[data-tab="records"]').click();
     check(await noteLast(), L + 'プレイ記録の一番下の説明');
+    const desc = await page.locator('.df-row-desc').allTextContents();
+    check(desc.join('|') === '手札を4枚残して勝利する|手札が残り1枚で勝利する|ファントムのいる相手に勝利する|チームの手札を8枚残して勝利する|チームの手札が残り1枚で勝利する|チームの1人が脱落した状態で勝利する|1ターンに相手を2人脱落させる', L + '特別な成果の説明 ' + desc.join('|'));
+    await page.locator('[data-record="doubleKnockout"]').scrollIntoViewIfNeeded();
+    await shot('records-special');
     const t = await page.locator('.df-body').textContent();
     check(/ここには、これから君が積み重ねていく成果が記録されるよ/.test(t), L + '記録なしの案内');
     check(!/敗|勝率|失敗|総対戦/.test(t), L + '敗北・勝率・失敗を表示しない');

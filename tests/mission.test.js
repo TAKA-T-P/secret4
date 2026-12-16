@@ -163,10 +163,10 @@ test('ステージ定義：タッグ戦は 9・15・18。人間1P♠、味方CPU
 
 test('ステージ定義：各ステージに特別ミッションが1つ（種類・目標値が指示書どおり）', function () {
   const want = {
-    // Ver.2.0.2：5＝50％・7＝55％・9＝チーム4回・11＝60％・13＝2 COMBO・14＝65％・16＝70％／Ver.2.1.0：EX＝4 COMBO
+    // Ver.2.0.2：5＝50％・7＝55％・9＝チーム4回・11＝60％・13＝2 COMBO・14＝65％・16＝70％／Ver.2.3.0：EX＝DOUBLE KNOCKOUT
     1: 'hits2', 2: 'maxCombo2', 3: 'hits3', 4: 'pairs1', 5: 'accuracy50', 6: 'hits4', 7: 'accuracy55', 8: 'maxCombo2', 9: 'teamHits4',
     10: 'pairs1', 11: 'accuracy60', 12: 'knockouts1', 13: 'maxCombo2', 14: 'accuracy65', 15: 'teamKnockouts2', 16: 'accuracy70', 17: 'maxCombo3',
-    18: 'teamMaxCombo3', EX: 'maxCombo4'
+    18: 'teamMaxCombo3', EX: 'doubleKnockout1'
   };
   S4.MISSION_STAGES.forEach(function (s) {
     eq(s.specialMission.type + s.specialMission.target, want[s.id], 'special ' + s.id);
@@ -181,7 +181,7 @@ test('ステージ定義：各ステージに特別ミッションが1つ（種�
   eq(M.specialText(SP(14)), '攻撃を3回以上行い、成功率65％以上で勝利する');
   eq(M.specialText(SP(16)), '攻撃を3回以上行い、成功率70％以上で勝利する');
   eq(M.specialText(SP(12)), '自分の攻撃でCPUを1人以上撃破して勝利する');
-  eq(M.specialText(SP('EX')), '4 COMBO以上を達成して勝利する');
+  eq(M.specialText(SP('EX')), 'DOUBLE KNOCKOUTを達成する');
 });
 
 test('ステージ定義：STAGE 1 のみ人間（1P）が先攻、ほかはランダム', function () {
@@ -405,7 +405,7 @@ test('タッグ戦：ミッション文言はチーム単位（勝利・防御3�
   eq(M.missionList(M.stage(9)).map(function (m) { return m.text; }), ['チームで勝利する', 'チームの手札を3枚以上残して勝利する', 'チームで攻撃に4回以上成功して勝利する']);
   ok(/チームで敵を2人撃破/.test(M.specialText(SP(15))));
   ok(/チームで3 COMBO以上/.test(M.specialText(SP(18))));
-  eq(M.missionList(M.stage('EX')).map(function (m) { return m.text; }), ['勝利する', '手札を2枚以上残して勝利する', '4 COMBO以上を達成して勝利する'], 'EX は個人戦の文言');
+  eq(M.missionList(M.stage('EX')).map(function (m) { return m.text; }), ['勝利する', '手札を2枚以上残して勝利する', 'DOUBLE KNOCKOUTを達成する'], 'EX は個人戦の文言');
   eq(M.defenseMin(M.stage(9)), 3);
   eq(M.defenseMin(M.stage('EX')), 2);
   eq(S4.MISSION_DEFENSE_TARGETS, { individual: 2, tag: 3 });
@@ -752,17 +752,54 @@ test('EX（2.0.1）：CPU同士も互いに攻撃できる（Lv.MAX ×3 の自�
   }
   ok(cpuVsCpu > 0, 'CPU どうしの攻撃 ' + cpuVsCpu);
 });
-test('EX（2.1.0）：防御は自分の手札2枚以上、特別は自分の4 COMBO以上（CPUのコンボは含めない）', function () {
+test('EX（2.3.0）：防御は自分の手札2枚以上、特別は自分の DOUBLE KNOCKOUT（同じターンの攻撃で2人。4 COMBO では達成しない）', function () {
   const st = M.stage('EX');
-  const r1 = M.evaluate(st, res({ winner: 0, players: [{ remaining: 2, stats: { maxCombo: 4 } }, { remaining: 0, stats: { maxCombo: 0 } }, { remaining: 0, stats: { maxCombo: 0 } }] }), 0);
-  eq(r1.missions, { win: true, defense: true, special: true });
-  eq(r1.stars, 3);
-  const r2 = M.evaluate(st, res({ winner: 0, players: [{ remaining: 1, stats: { maxCombo: 3, knockouts: 2 } }, { remaining: 0, stats: { maxCombo: 6 } }, { remaining: 0, stats: { maxCombo: 5 } }] }), 0);
-  eq(r2.missions, { win: true, defense: false, special: false }, '自分は3 COMBO（CPUの4 COMBO以上・撃破数は含めない）・手札1枚は防御未達成');
-  const r3 = M.evaluate(st, res({ winner: 1, players: [{ remaining: 0, stats: { maxCombo: 5 } }, { remaining: 4, stats: { maxCombo: 1 } }, { remaining: 0 }] }), 0);
-  eq(r3.missions, { win: false, defense: false, special: false }, '敗北では★なし');
-  eq(r3.conditions.special, true, '条件は満たしても敗北なので★にはならない');
+  const ko = function (id, turn, by, cause) { return { playerId: id, turn: turn, cause: cause || 'attack', by: by }; };
+  const judge = function (order, remaining, winner) {
+    const r = res({ winner: winner || 0, players: [{ remaining: winner ? 0 : remaining, stats: { maxCombo: 5, knockouts: 2 } }, { remaining: winner === 1 ? 4 : 0 }, { remaining: 0 }] });
+    r.eliminationOrder = order;
+    return M.evaluate(st, r, 0);
+  };
+  const r1 = judge([ko(1, 8, 0), ko(2, 8, 0)], 2);
+  eq([r1.missions, r1.stars], [{ win: true, defense: true, special: true }, 3]);
+  eq(judge([ko(1, 8, 0), ko(2, 8, 0)], 1).missions, { win: true, defense: false, special: true }, '手札1枚は防御だけ未達成');
+  eq(judge([ko(1, 5, 0), ko(2, 8, 0)], 2).missions.special, false, '別のターンの撃破（コンボ・撃破数が足りていても未達成）');
+  eq(judge([ko(1, 8, 2), ko(2, 8, 0)], 2).missions.special, false, 'ほかのCPUによる撃破は数えない');
+  eq(judge([ko(1, 8, 1, 'penalty'), ko(2, 8, 0)], 2).missions.special, false, 'ペナルティでの脱落は数えない');
+  eq(judge([ko(2, 6, 1), ko(0, 8, 1)], 0, 1).missions, { win: false, defense: false, special: false }, '敗北では★なし');
   ok(!r1.tag, 'タッグ戦の判定を使わない');
+});
+test('EX（2.3.0）：対戦中のミッション確認（挑戦中 → 1人目を撃破 → 達成／別のターンに脱落したら達成不可）', function () {
+  const g = exGame(7);
+  g.startBattle();
+  const sp = function () { return M.liveStatus(M.stage('EX'), g, 0).items[2]; };
+  eq([sp().text, sp().state], ['DOUBLE KNOCKOUTを達成する', 'pending']);
+  ok(/0／2人/.test(sp().note));
+  g.eliminationOrder.push({ playerId: 1, turn: g.turnCount, cause: 'attack', by: 0 });
+  ok(sp().state === 'pending' && /1／2人/.test(sp().note), sp().note);
+  g.eliminationOrder.push({ playerId: 2, turn: g.turnCount, cause: 'attack', by: 0 });
+  eq(sp().state, 'met');
+  g.eliminationOrder.pop();
+  g.turnCount++;
+  ok(sp().state === 'failed' && /達成できません/.test(sp().note), sp().note);
+});
+test('EX（2.3.0）：自動対戦で、エンジンの DOUBLE KNOCKOUT と特別ミッションの判定が一致する', function () {
+  let met = 0;
+  for (let s = 1; s <= 150; s++) {
+    const levels = ['MAX', 'MAX', 'MAX'];
+    const g = new S4.Game({ playerCount: 3, difficulty: 'basic', firstPlayer: 'random', types: ['cpu', 'cpu', 'cpu'], levels: levels, rng: S4.CPU.seededRng(s), now: function () { return 0; } });
+    let dko = false;
+    const orig = g.confirmAttack;
+    g.confirmAttack = function () { const r = orig.apply(g, arguments); if (r && r.ok && r.doubleKnockout && r.attacker === 0) dko = true; return r; };
+    const cpus = S4.CPU.setupCpus(g, levels, s * 31 + 7);
+    g.startBattle();
+    new S4.CpuDriver(g, cpus).runToEnd({ maxTurns: S4.CPU_MAX_TURNS });
+    if (g.phase !== S4.GAME_PHASE.GAME_OVER) continue;
+    const ev = M.evaluate(M.stage('EX'), g.result, 0);
+    eq(ev.missions.special, dko, 'seed ' + s);
+    if (dko) { met++; ok(ev.won, '達成すると必ず勝利'); }
+  }
+  ok(met > 0, '達成した対戦 ' + met);
 });
 test('EX（2.0.1）：人間が脱落した時点でミッションの敗北が確定する（個人戦の扱い）', function () {
   const g = exGame(7);

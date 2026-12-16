@@ -85,6 +85,8 @@
       case 'accuracy': return '攻撃を' + S4.MISSION_ACCURACY_MIN_ATTACKS + '回以上行い、成功率' + sm.target + '％以上で勝利する';
       // 2人以上は「2人撃破」（EX：3人対戦の相手2人をどちらも自分で撃破）。1人は「1人以上」
       case 'knockouts': return '自分の攻撃でCPUを' + sm.target + (sm.target >= 2 ? '人撃破して勝利する' : '人以上撃破して勝利する');
+      // 3人対戦では、達成した時点で相手が残っていないので必ず勝利になる
+      case 'doubleKnockout': return 'DOUBLE KNOCKOUTを達成する';
       case 'perfectWin': return 'PERFECT WIN（手札を1枚も公開されずに勝利）';
       case 'teamHits': return 'チームで攻撃に' + sm.target + '回以上成功して勝利する';
       case 'teamMaxCombo': return 'チームで' + sm.target + ' COMBO以上を達成して勝利する';
@@ -132,8 +134,9 @@
    * @param {object} sm specialMission
    * @param {{remaining:number, stats:object, pairs?:number}} p 勝敗確定時のプレイヤー（スナップショット）
    * @param {{remainingCards:number, stats:object}} [team] タッグ戦：勝敗確定時の自チーム（S4.teamResult の形）
+   * @param {number} [doubleKnockouts] 本人の DOUBLE KNOCKOUT の回数（S4.countDoubleKnockouts）
    */
-  function specialMet(sm, p, team) {
+  function specialMet(sm, p, team, doubleKnockouts) {
     const s = statOf(p);
     const ts = (team && team.stats) || {};
     switch (sm.type) {
@@ -147,6 +150,7 @@
       case 'pairs': return s.pairs >= sm.target;
       case 'accuracy': return accuracyMet(s.hits, s.attacks, sm.target);
       case 'knockouts': return s.knockouts >= sm.target;
+      case 'doubleKnockout': return (doubleKnockouts || 0) >= sm.target;
       case 'perfectWin': return p.remaining === S4.HAND_SIZE;
     }
     return false;
@@ -167,7 +171,7 @@
     const remaining = p.remaining;
     const cond = {
       defense: remaining >= S4.MISSION_DEFENSE_MIN,
-      special: specialMet(st.specialMission, p)
+      special: specialMet(st.specialMission, p, null, S4.countDoubleKnockouts(result.eliminationOrder, humanId))
     };
     const missions = { win: won, defense: won && cond.defense, special: won && cond.special };
     return {
@@ -223,7 +227,7 @@
     return {
       won: false,
       missions: { win: false, defense: false, special: false },
-      conditions: { defense: false, special: specialMet(st.specialMission, { remaining: 0, stats: p.stats, pairs: s.pairs }) },
+      conditions: { defense: false, special: specialMet(st.specialMission, { remaining: 0, stats: p.stats, pairs: s.pairs }, null, S4.countDoubleKnockouts(game.eliminationOrder, humanId)) },
       stars: 0,
       remainingCards: 0,
       turns: game.turnCount,
@@ -278,6 +282,14 @@
         state = s.knockouts >= sm.target ? 'met' : 'pending';
         note = '撃破：' + s.knockouts + '／' + sm.target + '人';
         break;
+      case 'doubleKnockout': {
+        // 別のターンで相手が脱落していたら、残りの1人を倒しても2人にならない
+        const now = game.eliminationOrder.filter(function (e) { return e.cause === 'attack' && e.by === humanId && e.turn === game.turnCount; }).length;
+        if (S4.countDoubleKnockouts(game.eliminationOrder, humanId) >= sm.target) { state = 'met'; note = 'DOUBLE KNOCKOUT 達成'; }
+        else if (game.eliminationOrder.length > now) { state = 'failed'; note = '相手の1人がすでに脱落したため、今回は達成できません'; }
+        else note = 'このターンの撃破：' + now + '／2人（1ターンに相手を2人脱落させると達成）';
+        break;
+      }
       case 'accuracy': {
         const pct = s.attacks ? Math.round(s.hits * 100 / s.attacks) : 0;
         state = accuracyMet(s.hits, s.attacks, sm.target) ? 'holding' : 'pending';

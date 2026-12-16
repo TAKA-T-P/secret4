@@ -798,5 +798,15 @@
     }
   }
 
+  /** DOUBLE KNOCKOUT の回数：本人が、同じターンの攻撃で2人以上を脱落させたターンの数（ペナルティでの脱落は含めない）。記録・実績とミッションで共通 */
+  function doubleKnockouts(eliminationOrder, playerId) {
+    const byTurn = {};
+    (eliminationOrder || []).forEach(function (e) {
+      if (e.cause === 'attack' && e.by === playerId && e.playerId !== playerId) byTurn[e.turn] = (byTurn[e.turn] || 0) + 1;
+    });
+    return Object.keys(byTurn).filter(function (t) { return byTurn[t] >= 2; }).length;
+  }
+
+  S4.countDoubleKnockouts = doubleKnockouts;
   S4.Game = Game;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

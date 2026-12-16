@@ -74,9 +74,9 @@
 
   function recordsBody() {
     const r = store().state.records;
-    const row = function (key, label, value, unit, icon) {
-      return h('div', { class: 'df-row', dataset: { record: key } }, [
-        h('span', { class: 'df-row-label' }, [icon ? h('span', { class: 'df-ico', text: icon }) : null, label]),
+    const row = function (key, label, value, unit, icon, desc) {
+      return h('div', { class: 'df-row' + (desc ? ' has-desc' : ''), dataset: { record: key } }, [
+        h('span', { class: 'df-row-label' }, [icon ? h('span', { class: 'df-ico', text: icon }) : null, label, desc ? h('small', { class: 'df-row-desc', text: desc }) : null]),
         h('b', {}, [String(value), h('small', { text: unit })])
       ]);
     };
@@ -106,13 +106,13 @@
           return row('cpu-' + lv, ch.name, r.duelWinsByCpu[lv], '勝', ch.icon);
         })),
         section('特別な成果', null, [
-          row('perfectWin', 'PERFECT WIN', s.perfectWin, '回'),
-          row('miracleWin', 'MIRACLE WIN', s.miracleWin, '回'),
-          row('giantKilling', 'GIANT KILLING', s.giantKilling, '回'),
-          row('teamPerfectWin', 'TEAM PERFECT WIN', s.teamPerfectWin, '回'),
-          row('teamMiracleWin', 'TEAM MIRACLE WIN', s.teamMiracleWin, '回'),
-          row('teamComeback', 'TEAM COMEBACK', s.teamComeback, '回'),
-          row('doubleKnockout', 'DOUBLE KNOCKOUT', s.doubleKnockout, '回')
+          row('perfectWin', 'PERFECT WIN', s.perfectWin, '回', null, '手札を4枚残して勝利する'),
+          row('miracleWin', 'MIRACLE WIN', s.miracleWin, '回', null, '手札が残り1枚で勝利する'),
+          row('giantKilling', 'GIANT KILLING', s.giantKilling, '回', null, 'ファントムのいる相手に勝利する'),
+          row('teamPerfectWin', 'TEAM PERFECT WIN', s.teamPerfectWin, '回', null, 'チームの手札を8枚残して勝利する'),
+          row('teamMiracleWin', 'TEAM MIRACLE WIN', s.teamMiracleWin, '回', null, 'チームの手札が残り1枚で勝利する'),
+          row('teamComeback', 'TEAM COMEBACK', s.teamComeback, '回', null, 'チームの1人が脱落した状態で勝利する'),
+          row('doubleKnockout', 'DOUBLE KNOCKOUT', s.doubleKnockout, '回', null, '1ターンに相手を2人脱落させる')
         ])
       ]),
       note()
