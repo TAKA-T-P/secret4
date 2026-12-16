@@ -123,6 +123,13 @@ test('実績：攻略記録をリセットした後に残った攻略の実績�
   eq(check(d), null);
   d.records.achievements.completeSeen = false;
   eq(check(d), null);
+  // 完全制覇のエンディングを見た印：ない記録（以前の版のコード）も正しい。true 以外は断る
+  delete d.records.achievements.endingSeen;
+  eq(check(d), null);
+  d.records.achievements.endingSeen = true;
+  eq(check(d), null);
+  d.records.achievements.endingSeen = false;
+  eq(check(d), 'invalid');
 });
 
 test('攻略記録：ステージID・項目・回数・達成フラグの矛盾を断る', function () {

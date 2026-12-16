@@ -118,7 +118,8 @@
     const stars = ['win', 'defense', 'special'];
     lost(missing(flags(cur, stars), flags(next, stars)), '獲得した★のうち#個');
     lost(missing(cur.mission.readStoryIds, next.mission.readStoryIds), '読んだストーリーのうち#話');
-    lost((cur.mission.prologueSeen && !next.mission.prologueSeen) || (cur.mission.endingSeen && !next.mission.endingSeen), 'プロローグやエンディングを見た記録');
+    lost((cur.mission.prologueSeen && !next.mission.prologueSeen) || (cur.mission.endingSeen && !next.mission.endingSeen) ||
+      (cur.records.achievements.endingSeen && !next.records.achievements.endingSeen), 'プロローグやエンディングを見た記録');
     lost(cur.tutorial.completed && !next.tutorial.completed, 'チュートリアルのクリア');
     return out;
   }

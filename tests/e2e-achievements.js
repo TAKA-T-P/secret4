@@ -537,9 +537,12 @@ async function run(browser, vp) {
     await c.page.waitForTimeout(900);
     const t = await c.page.locator('.ach-box').textContent();
     check(/ALL ACHIEVEMENTS COMPLETE！/.test(t) && /実績コレクション完全制覇！/.test(t) && /80／80/.test(t), L + '全コンプリートの演出');
-    check(await reachable(c.page, '[data-action="ach-ok"]'), L + '全コンプリートのOK');
+    check(await reachable(c.page, '[data-action="ach-ending"]'), L + '全コンプリートの「エンディングへ」');
     await shot('complete');
-    await c.page.locator('[data-action="ach-ok"]').click();
+    await c.page.locator('[data-action="ach-ending"]').click();
+    await active(c.page, 'ending'); // 内容は e2e-ending2.js で確認
+    await c.page.locator('.en-close').click();
+    await active(c.page, 'title');
     await c.page.locator('.title-btn[data-menu="detective"]').click();
     check(await c.page.locator('.df-complete').isVisible() && await c.page.locator('.df-cell.is-got').count() === 80, L + '探偵ファイルに完全制覇');
     await shot('collection-complete');

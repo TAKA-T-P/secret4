@@ -79,6 +79,7 @@ function sample(o) {
   if (o.ids) rs.achievements.unlockedIds = o.ids.slice();
   rs.achievements.unseenIds = (o.unseen || []).slice();
   rs.achievements.completeSeen = !!o.completeSeen;
+  if (o.ending && o.completeSeen) rs.achievements.endingSeen = true;
   let t = 1780000000000;
   let n = 0;
   const ms = S4.MissionStorage.createStore(() => ls, () => (t += 1 + pick(9e7)));

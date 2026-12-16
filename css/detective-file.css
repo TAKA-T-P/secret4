@@ -195,6 +195,9 @@ html.fx-simple .is-glow::after, html.fx-reduced .is-glow::after { display: none;
   .df-top { width: auto; flex: 1; margin: 0; }
   .df-top .head-spacer { display: none; }
   .df-tabs { width: auto; flex: 1; margin: 0; }
+  /* 王冠があるときは、タブの右（画面の右上）に置く */
+  .df-top:has(.ms-crown) { display: contents; }
+  .df-top .ms-crown { order: 1; }
   .modal-box.df-detail { flex-direction: row; width: min(640px, 100%); padding: 14px 18px; gap: 18px; }
   .dd-name { margin-top: 4px; font-size: 18px; }
   .dd-desc { margin-bottom: 6px; }

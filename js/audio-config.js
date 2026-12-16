@@ -24,14 +24,15 @@
   }
 
   S4.AUDIO_CONFIG = {
-    /** BGM（ending 以外はループ再生） */
+    /** BGM（ending・ending2 以外はループ再生） */
     bgm: {
       title: track('title'), // タイトル・メニュー
       setup: track('setup'), // 手札選択・作戦準備
       battle: track('battle'), // 通常対戦
       climax: track('climax'), // 終盤戦
       result: track('result'), // リザルト
-      ending: track('ending', false) // エンディング演出（EXクリア後。1回だけ再生。ending-ui.js）
+      ending: track('ending', false), // エンディング演出（EXクリア後。1回だけ再生。ending-ui.js）
+      ending2: track('ending2', false) // エンディング演出その2（実績の完全制覇後。1回だけ再生。ending-ui.js）
     },
 
     /** 画面 → 再生するBGM（null は変更しない） */

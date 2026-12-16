@@ -7,7 +7,7 @@
  * - 1回の対戦で獲得した分はまとめて1枚で表示する（何度もOKを押さなくてよい）。
  *   NORMAL だけなら、画面の操作を止めない小さな通知。RARE 以上が含まれれば、最もレアなバッジを中心に表示。
  *   攻略記録から自動で付いた分（起動時など）は「これまでの冒険の成果」としてまとめて案内する。
- * - 80種類すべて獲得したら、最後に完全制覇の演出を1回だけ表示する。
+ * - 80種類すべて獲得したら、最後に完全制覇の演出を1回だけ表示し、エンディング演出（ending-ui.js）へ進む。
  * 光・粒子の位置は番号から計算し、乱数は使わない（ゲーム用・演出用の乱数の順序を変えない）。
  * ========================================================= */
 (function (root) {
@@ -27,6 +27,7 @@
   let noticeTimer = null;
   let onOpenFile = null;
   let onClosed = null;
+  let onComplete = null;
 
   function layer() {
     let el = document.getElementById('ach-layer');
@@ -57,7 +58,7 @@
   }
   function attempt() {
     const modal = document.getElementById('modal');
-    if (isOpen() || (modal && !modal.hidden)) return schedule(WAIT_MS);
+    if (isOpen() || S4.EndingUI.isActive() || (modal && !modal.hidden)) return schedule(WAIT_MS);
     if (queue.length) return showUnlocked();
     if (completePending()) showComplete();
   }
@@ -187,7 +188,9 @@
     const all = S4.Achievements.counts(S4.RecordsStore.state.achievements.unlockedIds).all;
     S4.RecordsStore.markCompleteSeen();
     S4.Audio.play('achievementComplete');
-    const ok = btn('btn-gold btn-lg', 'OK！', 'ach-ok');
+    S4.BGM.prepare('ending2');
+    const from = screen;
+    const ok = btn('btn-gold btn-lg', 'エンディングへ ▶', 'ach-ending', function () { if (onComplete) onComplete(from); });
     show('full', 'is-complete', [
       particles(40),
       h('div', { class: 'ach-title', text: 'ALL ACHIEVEMENTS COMPLETE！' }),
@@ -206,8 +209,8 @@
     enqueue: enqueue,
     isOpen: isOpen,
     rarityTag: rarityTag,
-    /** 探偵ファイルを開く処理と、演出を閉じた後の処理（NEW表示の更新）を登録する */
-    init: function (o) { onOpenFile = o.onOpenFile; onClosed = o.onClosed; },
+    /** 探偵ファイルを開く処理・演出を閉じた後の処理（NEW表示の更新）・完全制覇の画面の次（エンディング）を登録する */
+    init: function (o) { onOpenFile = o.onOpenFile; onClosed = o.onClosed; onComplete = o.onComplete; },
     /** 表示待ちを捨てる（記録のリセット） */
     clear: function () { queue = []; }
   };

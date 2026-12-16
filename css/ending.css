@@ -1,6 +1,7 @@
 /* =========================================================
  * SECRET 4 - ending.css（Ver.2.1.0）
- * STAGE EX クリア後のエンディング演出（下から上へ流れるスタッフロール）と、ステージ選択の王冠ボタン。
+ * エンディング演出（STAGE EX クリア後・実績の完全制覇後。下から上へ流れるスタッフロール）と、
+ * もう一度見るための王冠ボタン（ステージ選択・探偵ファイルの右上）。
  * スクロールの動きは ending-ui.js（Web Animations API）が付ける。
  * ========================================================= */
 
@@ -39,11 +40,22 @@
 .en-you-icon { font-size: 48px; line-height: 1.1; }
 .en-stars { margin-top: 8px; font-weight: 900; color: var(--gold); }
 .en-thanks { font-family: var(--font-display); font-weight: 900; font-size: clamp(20px, 5vmin, 30px); color: #fff1b8; }
+/* 実績の完全制覇：全実績の一覧。長い一覧を軽く動かすため、バッジの影は付けない */
+.is-achievements .en-kicker { letter-spacing: 0.12em; }
+.is-achievements .en-sec { width: min(920px, 100%); }
+.en-achs { gap: 18px 28px !important; }
+.en-ach { display: flex; align-items: center; gap: 14px; min-width: 0; text-align: left; }
+.en-ach .ach-badge { --badge: 68px; }
+.en-ach .ach-badge svg { filter: none; }
+.en-ach-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.en-ach-rar { font-family: var(--font-display); font-size: 11px; font-weight: 900; letter-spacing: 0.08em; color: var(--rar); }
+.en-track .en-ach small { line-height: 1.45; }
 /* 最後は製作者名だけが画面に残るように、前の行との間を画面の半分以上あける */
 .en-credit { margin-top: 50vh; font-size: clamp(17px, 5vw, 32px); font-weight: 900; white-space: nowrap; letter-spacing: 0.04em; color: #fff1b8; text-shadow: 0 0 18px rgba(242, 201, 76, 0.55), 0 2px 8px rgba(0, 0, 0, 0.85); }
 @media (min-width: 700px) {
   .en-cast { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .en-treasures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .en-achs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .en-close { position: absolute; z-index: 3; right: calc(12px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); min-height: 44px; }
@@ -53,17 +65,18 @@
 .en-bgm-hint { position: absolute; z-index: 3; top: calc(22px + var(--safe-t)); right: calc(62px + var(--safe-r)); font-size: 12px; font-weight: 800; color: var(--silver); pointer-events: none; text-shadow: 0 1px 4px #000; }
 .en-bgm-hint:has(+ .title-bgm[data-sound="bgm"]) { display: none; }
 
-/* ステージ選択の右上：エンディングをもう一度見る（一度見た後だけ表示） */
+/* ステージ選択・探偵ファイルの右上：エンディングをもう一度見る（一度見た後だけ表示） */
 .ms-head-right { display: inline-flex; justify-content: flex-end; gap: 6px; }
 /* 幅の狭いスマートフォンで王冠とスピーカーが並んでも、見出しを折り返さず、ボタンもつぶさない */
 .ms-crown { flex: none; }
-.ms-head .back-btn, .ms-titles { white-space: nowrap; }
+.ms-head .back-btn, .df-top .back-btn, .ms-titles { white-space: nowrap; }
 @media (max-width: 360px) {
   .ms-head { gap: 4px; }
   .ms-head .back-btn { min-width: 0; padding-right: 0; font-size: 13px; }
   .ms-head .ms-title { font-size: 15px; letter-spacing: 0.02em; }
   .ms-head .ms-subtitle { letter-spacing: 0.05em; }
   .ms-head-right { gap: 4px; }
+  .df-top .back-btn { min-width: 0; padding-left: 4px; padding-right: 0; }
 }
 .ms-crown {
   width: 44px; height: 44px; padding: 0; border-radius: 50%; cursor: pointer; font-size: 22px; line-height: 1;

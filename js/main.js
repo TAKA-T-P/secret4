@@ -77,7 +77,14 @@
       this.preventZoom();
       S4.AchievementEffects.init({
         onOpenFile: function () { self.goDetective(); },
-        onClosed: function () { self.updateNew(); }
+        onClosed: function () { self.updateNew(); },
+        // 見終わったら、完全制覇の画面が出たところ（リザルトなど）に戻る
+        onComplete: function (from) {
+          self.playAchievementEnding(function () {
+            if (from === 'detective') self.goDetective();
+            else self.show(from);
+          });
+        }
       });
       // 別のタブで記録が増えたら、NEW表示を合わせる
       root.addEventListener('storage', function (e) {
@@ -132,11 +139,20 @@
       S4.DetectiveFileUI.refresh();
     },
 
+    /** 実績の完全制覇のエンディング演出。見終わった・スキップしたら「見た」と記録し、探偵ファイルに王冠を出す */
+    playAchievementEnding: function (done) {
+      S4.EndingUI.play({ program: 'achievements', onDone: function () { S4.RecordsStore.markEndingSeen(); done(); } });
+    },
+
     goDetective: function () {
       const self = this;
+      const again = function () { self.goDetective(); };
       this.syncAchievements('sync');
+      // 以前に完全制覇した人・途中で閉じた人：探偵ファイルを開いたときに一度だけ流す
+      if (S4.RecordsStore.needsEnding()) return this.playAchievementEnding(again);
       S4.DetectiveFileUI.open({
         onBack: function () { self.goTitle(); },
+        onEnding: function () { self.playAchievementEnding(again); },
         onSeen: function () { self.updateNew(); }
       });
       this.show('detective');

@@ -172,6 +172,26 @@ test('完全制覇：80種類すべて獲得したときだけ complete。演出
   eq(C.newStore(ls).load().achievements.completeSeen, true);
 });
 
+test('完全制覇のエンディング：見たときだけ印が付き、見る前の記録の形は変わらない。リセットで消える', function () {
+  const ls = C.fakeStorage();
+  const st = C.newStore(ls);
+  const S = require('./records-common.js').S4.RecordsStorage;
+  eq(Object.keys(S.emptyState().achievements), ['unlockedIds', 'unseenIds', 'completeSeen']);
+  st.markCompleteSeen();
+  eq(st.needsEnding(), false, '80種類そろっていない');
+  const d = st.load();
+  d.achievements.unlockedIds = A.ids();
+  ls.setItem(S.KEY, S.serialize(d));
+  st.load();
+  eq(st.needsEnding(), true, '以前に完全制覇した記録');
+  eq(S.sanitize(d).repaired, false);
+  st.markEndingSeen();
+  eq([st.needsEnding(), C.newStore(ls).load().achievements.endingSeen], [false, true]);
+  eq('endingSeen' in S.sanitize({ schemaVersion: 1, records: d.records, achievements: Object.assign({}, d.achievements, { endingSeen: 1 }) }).state.achievements, false);
+  st.reset(A.emptyContext());
+  eq('endingSeen' in st.load().achievements, false);
+});
+
 /* ---------- 進み具合の表示 ---------- */
 
 test('進み具合：累積型は「現在：7／10回」「あと3回で獲得！」と割合', function () {

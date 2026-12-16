@@ -26,6 +26,7 @@
         unlockedIds: [],
         unseenIds: [], // まだ詳細を見ていない実績（NEW表示）
         completeSeen: false // 全実績コンプリートの演出を表示した
+        // endingSeen: true …完全制覇のエンディング演出を見た（Ver.2.3.0）。見たときだけ付ける（これまでの記録・引き継ぎコードの形を変えない）
       }
     };
   }
@@ -65,6 +66,7 @@
     state.achievements.unlockedIds = list(a.unlockedIds, S4.Achievements.ids());
     state.achievements.unseenIds = list(a.unseenIds, state.achievements.unlockedIds);
     state.achievements.completeSeen = a.completeSeen === true;
+    if (a.endingSeen === true) state.achievements.endingSeen = true;
     return { state: state, repaired: repaired };
   }
 
@@ -179,6 +181,16 @@
 
       markCompleteSeen: function () {
         return this._update(function (s) { s.achievements.completeSeen = true; }).saved;
+      },
+
+      /** 完全制覇のエンディング演出を見た（スキップを含む）。探偵ファイルに王冠を出す */
+      markEndingSeen: function () {
+        return this._update(function (s) { s.achievements.endingSeen = true; }).saved;
+      },
+      /** 完全制覇の画面は表示済みで、エンディング演出をまだ見ていない（この機能が付く前に達成した人・途中で閉じた人） */
+      needsEnding: function () {
+        const a = this.state.achievements;
+        return a.completeSeen && !a.endingSeen && S4.Achievements.counts(a.unlockedIds).complete;
       },
 
       /**

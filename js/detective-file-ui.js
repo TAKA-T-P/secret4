@@ -50,7 +50,8 @@
       h('header', { class: 'df-top' }, [
         button({ class: 'btn btn-text back-btn' }, '‹ タイトル', handlers.onBack),
         h('h2', { text: '探偵ファイル' }),
-        h('span', { class: 'head-spacer' })
+        // 一度エンディング演出を見たら、右上の王冠からもう一度見られる（ステージ選択の王冠と同じ）
+        ach().endingSeen ? button({ class: 'ms-crown', title: 'エンディングを見る', 'aria-label': '実績コンプリートのエンディングをもう一度見る', dataset: { action: 'ending' } }, '👑', handlers.onEnding) : h('span', { class: 'head-spacer' })
       ]),
       h('div', { class: 'df-tabs', role: 'tablist' }, tabs.map(function (t) {
         const on = view.tab === t[0];
