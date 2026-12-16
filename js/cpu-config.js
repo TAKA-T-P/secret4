@@ -36,6 +36,8 @@
    *   flipEnemyFirst         ペアの記憶がないとき、相手の列を先にめくる（情報を集める）確率
    *   flipTargetAware        相手の列のうち、手札候補が少ない（攻撃に近い）相手の列を選ぶ
    *   enemyRowInference      相手の列に数字がある確率を手札候補から推定する
+   *   flipProtectOwnRow      3人対戦で、自分の列の未公開の場札をめくらない（手札の手がかりを相手に与えない）。
+   *                          ペアが確実に揃うときと、めくっても手札の情報が増えないときは例外
    *   teamAware              タッグ戦で味方の生存状況に応じて連続攻撃の基準を調整する
    */
   S4.CPU_PROFILE_DEFAULTS = {
@@ -62,6 +64,7 @@
     flipEnemyFirst: 0,
     flipTargetAware: false,
     enemyRowInference: false,
+    flipProtectOwnRow: false,
     teamAware: false
   };
 
@@ -167,6 +170,7 @@
       flipEnemyFirst: 1,
       flipTargetAware: true,
       enemyRowInference: true,
+      flipProtectOwnRow: true,
       teamAware: true
     }
   };

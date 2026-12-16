@@ -768,6 +768,45 @@ test('2枚目の推理：自分の列の数字の構成（使用数字−手札�
   });
 });
 
+test('Lv.MAX の3人対戦：自分の列の未公開の場札は、ペアが確実・情報が増えない・ほかに選べないときだけめくる', function () {
+  const n = { flips: 0, own: 0, seen: 0, pair: 0, exposed: 0, forced: 0 };
+  for (let seed = 1; seed <= 300; seed++) {
+    const m = makeGame({ players: 3, levels: [['MAX', 'MAX', 'MAX'], ['1', '3', 'MAX'], ['5', 'MAX', 'MAX']][seed % 3], seed: seed, rule: seed % 4 ? 'basic' : 'beginner', first: seed % 3 });
+    const d = startAll(m);
+    let steps = 0;
+    while (m.g.phase !== P.GAME_OVER && steps++ < 600) {
+      const plan = d.plan();
+      if (plan.kind === 'flip' && m.cpus[plan.actor].level === 'MAX') {
+        n.flips++;
+        const g = m.g;
+        const me = plan.actor;
+        const cpu = m.cpus[me];
+        const slot = g.center[plan.slot];
+        if (slot.ownerId === me) {
+          n.own++;
+          const first = g.center.find(function (s) { return s.faceUp && !s.matched; });
+          const legal = g.getLegalMemorySlots();
+          if (g.publicLog.some(function (e) { return e.type === 'center_flip' && e.slot === plan.slot; })) n.seen++;
+          else if (first && first.card.value === slot.card.value) n.pair++;
+          else if (STR.knowledgeOf(cpu, S4.CPU.makeContext(g, me), me).cands.length <= 1) n.exposed++;
+          else {
+            ok(legal.every(function (i) { return g.center[i].ownerId === me && !cpu.memory.isKnownSlot(i); }), '自分の列を不要にめくった seed ' + seed);
+            n.forced++;
+          }
+        }
+      }
+      d.stepHeadless();
+    }
+  }
+  ok(n.flips > 1000 && n.seen > 0 && n.pair > 0, JSON.stringify(n));
+  ok(n.own < n.flips * 0.2, JSON.stringify(n));
+  if (process.env.SHOW) console.log(JSON.stringify(n));
+});
+
+test('自分の列を守る設定は Lv.MAX だけ', function () {
+  eq(S4.CPU_LEVELS.filter(function (lv) { return S4.cpuProfile(lv).flipProtectOwnRow; }), ['MAX']);
+});
+
 console.log('\n[CPU 設定]');
 
 test('CPUレベルは 1～5・MAX、既定は Lv.3、名前つき', function () {

@@ -329,6 +329,29 @@
     return slot.ownerId !== ctx.self && !isTeammate(view, ctx.self, slot.ownerId) && !p.eliminated;
   }
 
+  /**
+   * 3人対戦で自分の列を守るとき（flipProtectOwnRow）、「めくると自分の手札の手がかりを相手に与える場札か」の判定関数を返す。
+   * 対象外の対戦・レベルでは null。
+   *   与える：自分の列の、まだ一度も見えていない場札
+   *   与えない：ほかの列の場札、すでに一度めくられた場札、自分の手札がもう公開情報だけで確定しているときの自分の列
+   */
+  function ownRowLeak(cpu, ctx) {
+    if (!cpu.profile.flipProtectOwnRow || ctx.view.players.length !== 3) return null;
+    const k = selfExposure(cpu, ctx);
+    const exposed = !k.fallback && k.cands.length <= 1;
+    return function (i) {
+      return !exposed && ctx.view.center[i].ownerId === ctx.self && !cpu.memory.isKnownSlot(i);
+    };
+  }
+
+  /** 自分の列を守るときの「とりあえずめくる」1枚：ほかの列の未確認 → 手がかりを与えない場札 → どれでも */
+  function pickProtected(cpu, ctx, all, leak) {
+    const safe = all.filter(function (i) { return !leak(i); });
+    const others = safe.filter(function (i) { return ctx.view.center[i].ownerId !== ctx.self; });
+    const unseen = others.filter(function (i) { return !cpu.memory.isKnownSlot(i); });
+    return pick([unseen, others, safe, all].find(function (a) { return a.length; }), cpu.rng);
+  }
+
   function chooseFirstFlip(cpu, ctx) {
     const view = ctx.view;
     const rng = cpu.rng;
@@ -342,6 +365,7 @@
     }
     const unknown = all.filter(function (s) { return !cpu.memory.isKnownSlot(s); });
     const cache = {};
+    const leak = ownRowLeak(cpu, ctx);
     if (prof.flipRowLogic) {
       // 覚えている場札のうち、同じ数字が分かっている列（自分・味方）にありそうなもの → 先にめくって2枚目で探す
       let bestSlot = null;
@@ -353,7 +377,9 @@
         view.center.forEach(function (s) {
           if (!s.present || s.faceUp || groupOf(view, s) === g || cpu.memory.isKnownSlot(s.index)) return;
           if (!knownRowSet(ctx, s.ownerId)) return;
-          p = Math.max(p, slotValueProb(cpu, ctx, s.index, m.value, cache));
+          const q = slotValueProb(cpu, ctx, s.index, m.value, cache);
+          if (leak && leak(s.index) && q < 0.9999) return; // 自分の列を見せるのは、ペアが確実に揃うときだけ
+          p = Math.max(p, q);
         });
         if (p > bestP) { bestP = p; bestSlot = m.slotId; }
       });
@@ -382,6 +408,7 @@
       }
       return pick(enemyUnknown, rng);
     }
+    if (leak) return pickProtected(cpu, ctx, all, leak);
     if (view.memorySingle && prof.flipStrategy === 'strategic' && !enemyUnknown.length) {
       // 1枚だけめくるターンで、相手の情報が増えない：すでに見たカードを選び、新しい情報を与えない
       const known = all.filter(function (i) { return cpu.memory.isKnownSlot(i); });
@@ -404,18 +431,21 @@
     if (match.length && !(prof.flipRandom && rng() < prof.flipRandom * 0.5)) return pick(match, rng).slotId;
     if (prof.flipRandom && rng() < prof.flipRandom) return pick(all, rng);
     const unknown = all.filter(function (s) { return !cpu.memory.isKnownSlot(s); });
+    const leak = ownRowLeak(cpu, ctx);
     if (prof.flipRowLogic && v != null) {
       const cache = {};
       let bestP = 0;
       let best = [];
       unknown.forEach(function (i) {
         const p = slotValueProb(cpu, ctx, i, v, cache);
+        if (leak && leak(i) && p < 0.9999) return; // 自分の列を見せるのは、ペアが確実に揃うときだけ
         if (p > bestP + 1e-9) { bestP = p; best = [i]; } else if (p > 0 && Math.abs(p - bestP) <= 1e-9) best.push(i);
       });
       if (best.length && bestP >= prof.flipRowMin) return pick(best, rng);
       // ペアが望めない：相手の列の未確認のカードで情報を集める。なければ既に見たカード（新しい情報を与えない）
       const enemyUnknown = unknown.filter(function (i) { return isEnemyRow(ctx, view.center[i]); });
       if (enemyUnknown.length) return pick(enemyUnknown, rng);
+      if (leak) return pickProtected(cpu, ctx, all, leak);
       if (prof.flipStrategy === 'strategic') {
         const knownFriendly = all.filter(function (i) { return cpu.memory.isKnownSlot(i) && !isEnemyRow(ctx, view.center[i]); });
         if (knownFriendly.length) return pick(knownFriendly, rng);
