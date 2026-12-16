@@ -163,10 +163,10 @@ test('ステージ定義：タッグ戦は 9・15・18。人間1P♠、味方CPU
 
 test('ステージ定義：各ステージに特別ミッションが1つ（種類・目標値が指示書どおり）', function () {
   const want = {
-    // Ver.2.0.2：5＝50％・7＝55％・9＝チーム4回・11＝60％・13＝2 COMBO・14＝65％・16＝70％／Ver.2.3.0：EX＝3 COMBO
+    // Ver.2.0.2：5＝50％・7＝55％・9＝チーム4回・11＝60％・13＝2 COMBO・14＝65％・16＝70％／Ver.2.1.0：EX＝4 COMBO
     1: 'hits2', 2: 'maxCombo2', 3: 'hits3', 4: 'pairs1', 5: 'accuracy50', 6: 'hits4', 7: 'accuracy55', 8: 'maxCombo2', 9: 'teamHits4',
     10: 'pairs1', 11: 'accuracy60', 12: 'knockouts1', 13: 'maxCombo2', 14: 'accuracy65', 15: 'teamKnockouts2', 16: 'accuracy70', 17: 'maxCombo3',
-    18: 'teamMaxCombo3', EX: 'maxCombo3'
+    18: 'teamMaxCombo3', EX: 'maxCombo4'
   };
   S4.MISSION_STAGES.forEach(function (s) {
     eq(s.specialMission.type + s.specialMission.target, want[s.id], 'special ' + s.id);
@@ -181,7 +181,7 @@ test('ステージ定義：各ステージに特別ミッションが1つ（種�
   eq(M.specialText(SP(14)), '攻撃を3回以上行い、成功率65％以上で勝利する');
   eq(M.specialText(SP(16)), '攻撃を3回以上行い、成功率70％以上で勝利する');
   eq(M.specialText(SP(12)), '自分の攻撃でCPUを1人以上撃破して勝利する');
-  eq(M.specialText(SP('EX')), '3 COMBO以上を達成して勝利する');
+  eq(M.specialText(SP('EX')), '4 COMBO以上を達成して勝利する');
 });
 
 test('ステージ定義：STAGE 1 のみ人間（1P）が先攻、ほかはランダム', function () {
@@ -405,7 +405,7 @@ test('タッグ戦：ミッション文言はチーム単位（勝利・防御3�
   eq(M.missionList(M.stage(9)).map(function (m) { return m.text; }), ['チームで勝利する', 'チームの手札を3枚以上残して勝利する', 'チームで攻撃に4回以上成功して勝利する']);
   ok(/チームで敵を2人撃破/.test(M.specialText(SP(15))));
   ok(/チームで3 COMBO以上/.test(M.specialText(SP(18))));
-  eq(M.missionList(M.stage('EX')).map(function (m) { return m.text; }), ['勝利する', '手札を2枚以上残して勝利する', '3 COMBO以上を達成して勝利する'], 'EX は個人戦の文言');
+  eq(M.missionList(M.stage('EX')).map(function (m) { return m.text; }), ['勝利する', '手札を2枚以上残して勝利する', '4 COMBO以上を達成して勝利する'], 'EX は個人戦の文言');
   eq(M.defenseMin(M.stage(9)), 3);
   eq(M.defenseMin(M.stage('EX')), 2);
   eq(S4.MISSION_DEFENSE_TARGETS, { individual: 2, tag: 3 });
@@ -653,6 +653,20 @@ test('ランク：全18ステージ勝利でシークレットマスター（★
   ok(pr.allCleared && !pr.legend);
 });
 
+test('アイテム：レジェンドダイヤは通常ステージの★54個で獲得（EXの★・EXのクリアは関係しない）', function () {
+  const item = S4.MISSION_ITEMS[S4.MISSION_ITEMS.length - 1];
+  eq([item.id, item.name, item.icon, item.text], ['legend_diamond', 'レジェンドダイヤ', '💎', 'すべてのミッションを達成した伝説の探偵の証。']);
+  eq(S4.MISSION_ITEMS[S4.MISSION_ITEMS.length - 2].id, 'extra_trophy', '「究極の推理戦の証」の次');
+  const map = {};
+  for (let i = 1; i <= 18; i++) map[i] = 'wds';
+  const full = stateWith(map);
+  eq([M.progress(full).items.legend_diamond, M.progress(full).items.extra_trophy], [true, false]);
+  eq(M.progress(full).clueTotal, 4);
+  map[7] = 'wd';
+  map.EX = 'wds';
+  const less = stateWith(map);
+  eq([M.progress(less).items.legend_diamond, M.progress(less).items.extra_trophy], [false, true], '★53個＋EX');
+});
 test('ランク：全54個の★でレジェンドマスター。EXの★は含めない（EX未クリアでもなれる）', function () {
   const pr = M.progress(stateWith(winsUpTo(18, 'wds')));
   ok(pr.legend && !pr.exCleared);
@@ -687,7 +701,7 @@ test('特別演出：STAGE 18 の初勝利と全54★が同時に成立しても
   ok(d.allClearedNow && d.legendNow && d.exUnlockedNow);
   eq(d.rankUp, { from: 6, to: 8 });
   eq(d.newStories, ['stage18', 'ending', 'epilogue']);
-  eq(d.newItems, ['case_solved']);
+  eq(d.newItems, ['case_solved', 'legend_diamond']);
   eq(d.newStages, ['EX']);
   eq(M.pendingCelebrations(after, []), ['rank-2', 'rank-3', 'rank-4', 'rank-5', 'rank-6', 'rank-7', 'ex-unlock', 'legend']);
 });
@@ -752,12 +766,12 @@ test('EX（2.0.1）：CPU同士も互いに攻撃できる（Lv.MAX ×3 の自�
   }
   ok(cpuVsCpu > 0, 'CPU どうしの攻撃 ' + cpuVsCpu);
 });
-test('EX（2.3.0）：防御は自分の手札2枚以上、特別は自分の3 COMBO以上（CPUのコンボは含めない）', function () {
+test('EX（2.1.0）：防御は自分の手札2枚以上、特別は自分の4 COMBO以上（CPUのコンボは含めない）', function () {
   const judge = function (winner, remaining, combo) {
     return M.evaluate(M.stage('EX'), res({ winner: winner, players: [{ remaining: remaining, stats: { maxCombo: combo, knockouts: 2 } }, { remaining: winner ? 4 : 0, stats: { maxCombo: 6 } }, { remaining: 0, stats: { maxCombo: 5 } }] }), 0);
   };
-  eq([judge(0, 2, 3).missions, judge(0, 2, 3).stars], [{ win: true, defense: true, special: true }, 3]);
-  eq(judge(0, 1, 2).missions, { win: true, defense: false, special: false }, '自分は2 COMBO・手札1枚');
+  eq([judge(0, 2, 4).missions, judge(0, 2, 4).stars], [{ win: true, defense: true, special: true }, 3]);
+  eq(judge(0, 1, 3).missions, { win: true, defense: false, special: false }, '自分は3 COMBO・手札1枚');
   eq(judge(1, 0, 5).missions, { win: false, defense: false, special: false }, '敗北では★なし');
 });
 /** 特別ミッションの種類 doubleKnockout（今のステージでは使っていない）を、EX の対戦で確かめるための定義 */

@@ -495,7 +495,7 @@
     }
     if (legend) rank = 8;
     const items = {};
-    S4.MISSION_ITEMS.forEach(function (it) { items[it.id] = !!cleared[it.stageId]; });
+    S4.MISSION_ITEMS.forEach(function (it) { items[it.id] = it.legend ? legend : !!cleared[it.stageId]; });
     const clues = S4.MISSION_ITEMS.filter(function (it) { return it.clue && items[it.id]; }).length;
     return {
       cleared: cleared,

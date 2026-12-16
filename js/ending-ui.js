@@ -59,7 +59,7 @@
       section('4つの秘宝', [h('ul', { class: 'en-treasures' }, treasures)]),
       section('獲得アイテム', [h('ul', { class: 'en-items' }, items)]),
       section('そして、名探偵', [
-        h('div', { class: 'en-you' }, [h('span', { class: 'en-you-icon', text: rank.icon }), h('b', { text: S4.MISSION_PLAYER_NAME }), h('small', { text: rank.name })]),
+        h('div', { class: 'en-you' }, [h('span', { class: 'en-you-icon' + (pr.legend ? ' gem-shine' : ''), text: rank.icon }), h('b', { text: S4.MISSION_PLAYER_NAME }), h('small', { text: rank.name })]),
         h('div', { class: 'en-stars', text: '獲得★ ' + pr.allStars + '／' + (pr.maxNormalStars + 3) })
       ]),
       h('div', { class: 'en-sec en-thanks', text: 'Thank you for playing!' }),

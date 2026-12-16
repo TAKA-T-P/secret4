@@ -168,6 +168,7 @@ async function run(browser, vp, url) {
   await page.locator('.title-btn[data-menu="mission"]').click();
   await active(page, 'mission');
   await page.waitForTimeout(400);
+  check(await page.locator('.gem-shine').count() === 0, L + 'no shine below legend rank');
   const crown = await page.locator('.ms-crown').boundingBox();
   check(crown && crown.y < 60 && crown.x > vp.width / 2 && crown.x + crown.width <= vp.width && crown.width >= 44, L + 'crown at top right ' + JSON.stringify(crown));
   await shot('crown');
@@ -222,6 +223,9 @@ async function run(browser, vp, url) {
   await toMission();
   await active(page, 'mission');
   check(await page.locator('#modal').isHidden(), L + 'legend not shown on just opening');
+  // 💎 のキラッと光る演出（レジェンドマスターだけ）
+  const shine = (sel) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && e.textContent === '💎' && getComputedStyle(e, '::before').animationName === 'gem-shine' && getComputedStyle(e, '::after').animationName === 'gem-shine'; }, sel);
+  check(await shine('#screen-mission .ms-rank .gem-shine'), L + 'diamond shines on stage select');
   const legend = async (how, name) => {
     const d = await page.evaluate(() => {
       const box = document.querySelector('#modal:not([hidden]) .cel-legend');
@@ -242,6 +246,7 @@ async function run(browser, vp, url) {
       };
     });
     check(d && d.br && d.lines === 2 && d.chars.length === 6 && d.chars.every(Boolean) && d.okIn && d.wide, L + 'legend screen (' + how + ') ' + JSON.stringify(d));
+    check(await shine('#modal .cel-icon.gem-shine'), L + 'diamond shines on legend screen');
     await page.waitForTimeout(400);
     await shot(name || 'legend');
     await page.locator('[data-action="celebration-ok"]').click();
@@ -252,7 +257,10 @@ async function run(browser, vp, url) {
   await page.locator('.en-close').click();
   await active(page, 'mission');
   await legend('skip');
+  check(await page.locator('#modal .gem-shine').count() === 0, L + 'legend closed');
   await page.locator('.ms-crown').click();
+  await active(page, 'ending');
+  check(await shine('#screen-ending .en-you-icon.gem-shine'), L + 'diamond shines in ending');
   await page.waitForSelector('#screen-ending.is-ended', { timeout: 40000 });
   check((await page.locator('.en-close').textContent()) === 'つぎへ ▶', L + 'end button leads to legend');
   await page.locator('.en-close').click();
@@ -277,6 +285,28 @@ async function run(browser, vp, url) {
   await active(page, 'mission');
   check((await texts()).indexOf(SUM) >= 0, L + 'legend text with 57 stars');
   await legend('57 stars', 'legend57');
+
+  /* ---- 事件ファイル：レジェンドダイヤ ---- */
+  const file = async () => {
+    await page.locator('.ms-file-btn').first().click();
+    await active(page, 'casefile');
+    return page.evaluate(() => Array.from(document.querySelectorAll('.cf-item')).map((e) => e.dataset.item));
+  };
+  const its = await file();
+  check(its.length === 8 && its.slice(-2).join() === 'extra_trophy,legend_diamond', L + 'legend diamond next to EX trophy ' + its.join());
+  check(await shine('.cf-item[data-item="legend_diamond"] .gem-shine'), L + 'legend diamond shines');
+  await page.locator('.cf-item[data-item="legend_diamond"]').click();
+  const dt = await page.locator('.cf-detail').innerText();
+  check(/レジェンドダイヤ/.test(dt) && /すべてのミッションを達成した伝説の探偵の証。/.test(dt) && /通常ステージの★54個をすべて達成/.test(dt), L + 'legend diamond detail ' + dt);
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && Array.from(document.querySelectorAll('.cf-item')).every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), L + 'case file fits');
+  await page.locator('.cf-detail').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await shot('casefile');
+  all.stages[7].missions.special = false;
+  await open(page, url, all);
+  await toMission();
+  await page.locator('[data-action="celebration-ok"]').click({ timeout: 3000 }).catch(() => {});
+  check((await file()).indexOf('legend_diamond') < 0, L + 'no legend diamond below 54 stars');
 
   check(errors.length === 0, L + 'no console errors ' + errors.slice(0, 3).join(' | '));
   await ctx.close();

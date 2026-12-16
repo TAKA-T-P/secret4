@@ -55,6 +55,28 @@
 .ms-rank { display: inline-flex; align-items: center; gap: 6px; font-weight: 900; color: var(--gold-3); }
 .ms-rank .rk-icon { font-size: 1.2em; }
 .ms-rank.is-large { font-size: 20px; }
+/* レジェンドマスターの 💎：十字の光が2か所で交互にキラッと光る（大きさは文字の大きさに合わせる。操作の邪魔はしない） */
+.gem-shine { position: relative; display: inline-block; }
+.gem-shine::before, .gem-shine::after {
+  content: ""; position: absolute; width: 0.7em; height: 0.7em; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, #fff 30%, #d9f4ff 100%);
+  clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%);
+  animation: gem-shine 3.2s ease-in-out infinite;
+}
+.gem-shine::before { top: 0; right: -0.08em; }
+.gem-shine::after { left: 0.08em; bottom: 0.18em; width: 0.5em; height: 0.5em; animation-delay: 0.45s; }
+@keyframes gem-shine {
+  0% { opacity: 0; transform: scale(0.2) rotate(-45deg); }
+  15% { opacity: 1; transform: scale(1.15) rotate(0deg); }
+  30%, 100% { opacity: 0; transform: scale(0.2) rotate(45deg); }
+}
+/* シンプル演出・視差効果を減らす設定：動かさず、小さな光を1つだけ置く */
+html.fx-simple .gem-shine::before, html.fx-reduced .gem-shine::before { animation: none; opacity: 0.9; }
+html.fx-simple .gem-shine::after, html.fx-reduced .gem-shine::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .gem-shine::before { animation: none; opacity: 0.9; }
+  .gem-shine::after { display: none; }
+}
 
 /* ---------------- ステージ選択 ---------------- */
 .ms-head, .md-head, .cf-head {

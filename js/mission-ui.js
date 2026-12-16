@@ -83,7 +83,7 @@
   }
   function rankEl(rank, cls) {
     const r = M().rankInfo(rank);
-    return h('span', { class: 'ms-rank ' + (cls || ''), dataset: { rank: r.rank } }, [h('span', { class: 'rk-icon', text: r.icon }), h('span', { class: 'rk-name', text: r.name })]);
+    return h('span', { class: 'ms-rank ' + (cls || ''), dataset: { rank: r.rank } }, [h('span', { class: 'rk-icon' + (r.rank === 8 ? ' gem-shine' : ''), text: r.icon }), h('span', { class: 'rk-name', text: r.name })]);
   }
   function pct(hits, attacks) {
     return attacks ? Math.round(hits * 100 / attacks) + '%' : '－';
@@ -845,7 +845,7 @@
       }));
     } else {
       const detail = h('div', { class: 'cf-detail', hidden: true });
-      const grid = h('div', { class: 'cf-items' }, S4.MISSION_ITEMS.map(function (it) {
+      const grid = h('div', { class: 'cf-items' }, S4.MISSION_ITEMS.filter(function (it) { return !it.legend || pr.items[it.id]; }).map(function (it) {
         const got = pr.items[it.id];
         const b = h('button', { class: 'cf-item' + (got ? ' is-got' : ' is-locked') + (it.clue ? ' is-clue' : ''), type: 'button', disabled: !got, dataset: { item: it.id } }, got
           ? [S4.StoryUI.itemCard(it, { small: true, hideText: true })]
@@ -855,7 +855,7 @@
             detail.innerHTML = '';
             detail.hidden = false;
             detail.appendChild(S4.StoryUI.itemCard(it));
-            detail.appendChild(h('p', { class: 'cf-from', text: '獲得：STAGE ' + M().stageLabel(it.stageId) + '　' + M().stage(it.stageId).name }));
+            detail.appendChild(h('p', { class: 'cf-from', text: it.legend ? '獲得：通常ステージの★' + pr.maxNormalStars + '個をすべて達成' : '獲得：STAGE ' + M().stageLabel(it.stageId) + '　' + M().stage(it.stageId).name }));
           }));
         }
         return b;
@@ -905,7 +905,7 @@
       content = [
         h('div', { class: 'cel-title', text: 'ALL STAGES PERFECT！' }),
         h('div', { class: 'cel-stars', text: pr.starTotal + ' / ' + pr.maxNormalStars + ' STARS' }),
-        h('div', { class: 'cel-rank-to' }, [h('span', { class: 'cel-icon', text: '💎' }), h('b', { text: 'LEGEND MASTER' })]),
+        h('div', { class: 'cel-rank-to' }, [h('span', { class: 'cel-icon gem-shine', text: '💎' }), h('b', { text: 'LEGEND MASTER' })]),
         h('div', { class: 'cel-sub', text: 'レジェンドマスター認定！' }),
         h('p', { class: 'cel-text', text: 'すべてのミッションを達成した！' }),
         h('p', { class: 'cel-text' }, ['記憶・勇気・推理・知恵を極めた、', h('br'), '伝説の名探偵だ！']),

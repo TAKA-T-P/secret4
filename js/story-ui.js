@@ -57,7 +57,7 @@
   function itemCard(it, opts) {
     const o = opts || {};
     return h('div', { class: 'item-card' + (it.clue ? ' is-clue color-' + it.color : ' is-relic') + (o.small ? ' is-small' : ''), dataset: { item: it.id } }, [
-      h('div', { class: 'ic-mark', text: it.icon }),
+      h('div', { class: 'ic-mark' + (it.legend ? ' gem-shine' : ''), text: it.icon }),
       h('div', { class: 'ic-name', text: it.name }),
       o.hideText ? null : h('div', { class: 'ic-text', text: '「' + it.text + '」' })
     ]);
