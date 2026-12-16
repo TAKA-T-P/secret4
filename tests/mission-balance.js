@@ -212,7 +212,7 @@ if (asJson) {
   const exRows = rows.filter((r) => r.id === S4.MISSION_EX_ID);
   if (exRows.length) {
     console.log('\n===== 新EX（3人個人戦：1P vs Lv.MAX ×2）の詳細 =====');
-    console.log('1P役   勝率   防御(2枚)  特別(DKO)     勝利時コンボ3+ 4+ 5+        PERFECT  DOUBLE KO(全対戦)  ★3    平均T 未決着  手番順の勝率（1番目／2番目／3番目）');
+    console.log('1P役   勝率   防御(2枚)  特別(3COMBO)  勝利時コンボ3+ 4+ 5+        PERFECT  DOUBLE KO(全対戦)  ★3    平均T 未決着  手番順の勝率（1番目／2番目／3番目）');
     exRows.forEach(function (r) {
       console.log('Lv.' + r.as.padEnd(4) + f(r.winRate) + '   ' + f(r.defenseOnWin) + '    ' + f(r.specialOnWin) + '      ' + f(r.combo3OnWin) + ' ' + f(r.combo4OnWin) + ' ' + f(r.combo5OnWin) +
         '   ' + f(r.perfectOnWin) + '   ' + f(r.doubleKoRate) + '（勝利 ' + r.doubleKoWins + '回）  ' + f(r.threeStars) + '  ' + String(r.avgTurns).padStart(5) + ' ' + String(r.unfinished).padStart(4) + '   ' +

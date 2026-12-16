@@ -94,8 +94,8 @@
     st(17, 6, '究極の一騎打ち', 'basic', ['MAX'], { type: 'maxCombo', target: 3 }, '手加減はしない。これが最後の一騎打ちだ。'),
     tagSt(18, 6, 'シークレットマスター', '5', ['MAX', 'MAX'], { type: 'teamMaxCombo', target: 3 }, '最後の推理バトルだね。一緒に真実へたどり着こう。', { rewardItemId: 'case_solved' }),
     // EX（Ver.2.0.1）：3人個人戦。1P ♠ YOU、2P ♥ ファントム Lv.MAX、3P ♦ ファントム Lv.MAX（CPUどうしも攻撃し合う）
-    // 特別ミッション：Ver.2.1.0 で「自分の攻撃でCPUを2人撃破」から「4 COMBO以上」に、Ver.2.3.0 で「DOUBLE KNOCKOUT」に変更（1ターンに自分の攻撃で相手2人を脱落させる）
-    st(EX_ID, 'EX', '最強探偵決定戦', 'basic', ['MAX', 'MAX'], { type: 'doubleKnockout', target: 1 }, '2人の最強探偵を相手に、究極の推理バトルに挑め！', { rewardItemId: 'extra_trophy' })
+    // 特別ミッション：Ver.2.1.0 で「自分の攻撃でCPUを2人撃破」から「4 COMBO以上」に、Ver.2.3.0 で「3 COMBO以上」に変更（自分のコンボだけを数える）
+    st(EX_ID, 'EX', '最強探偵決定戦', 'basic', ['MAX', 'MAX'], { type: 'maxCombo', target: 3 }, '2人の最強探偵を相手に、究極の推理バトルに挑め！', { rewardItemId: 'extra_trophy' })
   ];
   S4.MISSION_EX_ID = EX_ID;
 
