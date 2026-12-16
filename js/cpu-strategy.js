@@ -329,25 +329,42 @@
     return slot.ownerId !== ctx.self && !isTeammate(view, ctx.self, slot.ownerId) && !p.eliminated;
   }
 
-  /**
-   * 3人対戦で自分の列を守るとき（flipProtectOwnRow）、「めくると自分の手札の手がかりを相手に与える場札か」の判定関数を返す。
-   * 対象外の対戦・レベルでは null。
-   *   与える：自分の列の、まだ一度も見えていない場札
-   *   与えない：ほかの列の場札、すでに一度めくられた場札、自分の手札がもう公開情報だけで確定しているときの自分の列
-   */
-  function ownRowLeak(cpu, ctx) {
-    if (!cpu.profile.flipProtectOwnRow || ctx.view.players.length !== 3) return null;
-    const k = selfExposure(cpu, ctx);
-    const exposed = !k.fallback && k.cands.length <= 1;
-    return function (i) {
-      return !exposed && ctx.view.center[i].ownerId === ctx.self && !cpu.memory.isKnownSlot(i);
-    };
+  /** 自分側の列か（個人戦：自分の列、タッグ戦：自分のチームの2列） */
+  function isOwnGroup(ctx, slotIdx) {
+    const me = ctx.view.players[ctx.self];
+    const mine = ctx.view.rule.memoryRule === 'differentTeam' ? me.teamId : me.id;
+    return groupOf(ctx.view, ctx.view.center[slotIdx]) === mine;
   }
 
-  /** 自分の列を守るときの「とりあえずめくる」1枚：ほかの列の未確認 → 手がかりを与えない場札 → どれでも */
+  /**
+   * 自分側の列を守るとき（flipProtectOwnRow）、「めくると自分側の手札の手がかりを相手に与える場札か」の判定関数を返す。
+   * 対象外のレベルと、手がかりを与えずに済む選び方がないときは null（通常の選び方をする）。
+   *   与える：自分側の列の、まだ一度も見えていない場札
+   *   与えない：相手の列の場札、すでに一度めくられた場札、持ち主の手札がもう公開情報だけで確定している列（脱落者を含む）
+   */
+  function ownRowLeak(cpu, ctx, all, step) {
+    if (!cpu.profile.flipProtectOwnRow) return null;
+    const view = ctx.view;
+    const exposed = {};
+    const leak = function (i) {
+      if (!isOwnGroup(ctx, i) || cpu.memory.isKnownSlot(i)) return false;
+      const o = view.center[i].ownerId;
+      if (!(o in exposed)) {
+        const k = knowledgeOf(cpu, ctx, o);
+        exposed[o] = !k.fallback && k.cands.length <= 1;
+      }
+      return !exposed[o];
+    };
+    // 2人対戦・タッグ戦の1枚目：自分側からも必ず1枚めくるので、自分側に安全な場札がなければ避けられない
+    const mustUseOwn = step === 1 && view.players.length !== 3;
+    const usable = mustUseOwn ? all.filter(function (i) { return isOwnGroup(ctx, i); }) : all;
+    return usable.length && usable.every(leak) ? null : leak;
+  }
+
+  /** 自分側の列を守るときの「とりあえずめくる」1枚：相手の列の未確認 → 相手の列 → 手がかりを与えない自分側の場札 → どれでも */
   function pickProtected(cpu, ctx, all, leak) {
     const safe = all.filter(function (i) { return !leak(i); });
-    const others = safe.filter(function (i) { return ctx.view.center[i].ownerId !== ctx.self; });
+    const others = safe.filter(function (i) { return !isOwnGroup(ctx, i); });
     const unseen = others.filter(function (i) { return !cpu.memory.isKnownSlot(i); });
     return pick([unseen, others, safe, all].find(function (a) { return a.length; }), cpu.rng);
   }
@@ -365,7 +382,7 @@
     }
     const unknown = all.filter(function (s) { return !cpu.memory.isKnownSlot(s); });
     const cache = {};
-    const leak = ownRowLeak(cpu, ctx);
+    const leak = ownRowLeak(cpu, ctx, all, 1);
     if (prof.flipRowLogic) {
       // 覚えている場札のうち、同じ数字が分かっている列（自分・味方）にありそうなもの → 先にめくって2枚目で探す
       let bestSlot = null;
@@ -378,7 +395,7 @@
           if (!s.present || s.faceUp || groupOf(view, s) === g || cpu.memory.isKnownSlot(s.index)) return;
           if (!knownRowSet(ctx, s.ownerId)) return;
           const q = slotValueProb(cpu, ctx, s.index, m.value, cache);
-          if (leak && leak(s.index) && q < 0.9999) return; // 自分の列を見せるのは、ペアが確実に揃うときだけ
+          if (leak && leak(s.index) && q < 0.9999) return; // 自分側の未公開の場札を見せるのは、ペアが確実に揃うときだけ
           p = Math.max(p, q);
         });
         if (p > bestP) { bestP = p; bestSlot = m.slotId; }
@@ -431,14 +448,14 @@
     if (match.length && !(prof.flipRandom && rng() < prof.flipRandom * 0.5)) return pick(match, rng).slotId;
     if (prof.flipRandom && rng() < prof.flipRandom) return pick(all, rng);
     const unknown = all.filter(function (s) { return !cpu.memory.isKnownSlot(s); });
-    const leak = ownRowLeak(cpu, ctx);
+    const leak = ownRowLeak(cpu, ctx, all, 2);
     if (prof.flipRowLogic && v != null) {
       const cache = {};
       let bestP = 0;
       let best = [];
       unknown.forEach(function (i) {
         const p = slotValueProb(cpu, ctx, i, v, cache);
-        if (leak && leak(i) && p < 0.9999) return; // 自分の列を見せるのは、ペアが確実に揃うときだけ
+        if (leak && leak(i) && p < 0.9999) return; // 自分側の未公開の場札を見せるのは、ペアが確実に揃うときだけ
         if (p > bestP + 1e-9) { bestP = p; best = [i]; } else if (p > 0 && Math.abs(p - bestP) <= 1e-9) best.push(i);
       });
       if (best.length && bestP >= prof.flipRowMin) return pick(best, rng);
