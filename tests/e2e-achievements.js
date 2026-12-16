@@ -15,7 +15,7 @@
 'use strict';
 const path = require('path');
 const fs = require('fs');
-const { chromium, webkit } = require('playwright');
+const { chromium, webkit } = require('./e2e-playwright');
 
 const engineName = process.argv[2] || 'webkit';
 const outDir = process.argv[3] || path.join(__dirname, 'screenshots');
@@ -274,7 +274,7 @@ async function run(browser, vp) {
     });
     check(!bad.length, L + '全80種類の詳細が収まる ' + bad);
     await page.locator('.df-cell[data-id="A05"]').click();
-    check(/現在：0／20勝/.test(await page.locator('.df-detail').textContent()) && /あと20勝/.test(await page.locator('.df-detail').textContent()), L + '未獲得の進み具合');
+    check(/今の記録：0／20勝/.test(await page.locator('.df-detail').textContent()) && /あと20勝/.test(await page.locator('.df-detail').textContent()), L + '未獲得の進み具合');
     await shot('detail-locked');
     await page.locator('[data-action="detail-close"]').click();
 
@@ -285,7 +285,7 @@ async function run(browser, vp) {
     await page.locator('[data-record="doubleKnockout"]').scrollIntoViewIfNeeded();
     await shot('records-special');
     const t = await page.locator('.df-body').textContent();
-    check(/ここには、これから君が積み重ねていく成果が記録されるよ/.test(t), L + '記録なしの案内');
+    check(/ここには、これからの君の成果が記録されるよ/.test(t), L + '記録なしの案内');
     check(!/敗|勝率|失敗|総対戦/.test(t), L + '敗北・勝率・失敗を表示しない');
     check(await page.locator('.df-row').count() === 21 && await noOverflow(page), L + 'プレイ記録の項目 ' + await page.locator('.df-row').count());
     await page.locator('#detective-inner .back-btn').click();
@@ -359,7 +359,7 @@ async function run(browser, vp) {
     await page.locator('[data-action="reset-records"]').scrollIntoViewIfNeeded();
     await page.locator('[data-action="reset-records"]').click();
     const msg = await page.locator('#modal').textContent();
-    check(/プレイ記録と実績をリセットしますか？/.test(msg) && /消去されます/.test(msg) && /チュートリアルのクリア記録は消去されません/.test(msg), L + 'リセットの確認文');
+    check(/プレイ記録と実績をリセットしますか？/.test(msg) && /獲得した実績が消えます/.test(msg) && /チュートリアルのクリア記録は消えません/.test(msg), L + 'リセットの確認文');
     check(await reachable(page, '#modal .btn-danger') && await reachable(page, '#modal .btn-ghost'), L + 'リセット確認のボタンが画面内');
     await shot('reset-confirm');
     await page.locator('#modal .btn-ghost').click();

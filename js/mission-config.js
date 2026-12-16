@@ -85,7 +85,7 @@
     st(8, 3, 'ベテランの実力', 'basic', ['3'], { type: 'maxCombo', target: 2 }, '面白い勝負になりそうだ。'),
     tagSt(9, 3, '探偵たちの集い', '1', ['2', '3'], { type: 'teamHits', target: 4 }, 'ぼくもいっしょに戦うよ！ 2人で力を合わせよう！', { rewardItemId: 'clue_club' }),
     st(10, 4, '鋭い観察眼', 'beginner', ['4'], { type: 'pairs', target: 1 }, 'わずかな手がかりも見逃すな。'),
-    st(11, 4, '冷静なる判断', 'basic', ['4'], { type: 'accuracy', target: 60 }, '焦りは推理を曇らせる。冷静にいこう。'),
+    st(11, 4, '冷静なる判断', 'basic', ['4'], { type: 'accuracy', target: 60 }, 'あせりは推理をくもらせる。冷静にいこう。'),
     st(12, 4, '敏腕探偵バトル', 'basic', ['3', '4'], { type: 'knockouts', target: 1 }, '油断はしない。全力で来い。', { rewardItemId: 'clue_diamond' }),
     st(13, 5, '完全記憶への挑戦', 'beginner', ['5'], { type: 'maxCombo', target: 2 }, '一度見たものは、忘れないよ。'),
     st(14, 5, '名探偵との対決', 'basic', ['5'], { type: 'accuracy', target: 65 }, '君の推理、楽しみにしていたよ。'),

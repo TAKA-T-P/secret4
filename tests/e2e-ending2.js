@@ -12,7 +12,7 @@
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
-const { chromium, webkit } = require('playwright');
+const { chromium, webkit } = require('./e2e-playwright');
 const { S4 } = require('./records-common.js');
 
 const engineName = process.argv[2] || 'webkit';

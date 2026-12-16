@@ -18,13 +18,13 @@
     tooNew: 'このコードを読み込むには、アプリを新しいバージョンにする必要があります。',
     tooOld: 'この形式のコードには対応していません。',
     invalid: 'コードの中に正しくない記録が含まれています。',
-    localInvalid: 'この端末の記録に正しくない部分があるため、コードを発行できませんでした。',
-    unsaved: 'まだ保存できていない記録があります。記録を守るため、中止しました。',
+    localInvalid: 'この端末の記録に正しくない部分があるので、コードを作れませんでした。',
+    unsaved: 'まだ保存できていない記録があります。記録を守るために、やめました。',
     unavailable: 'この端末のブラウザに保存した記録を読み込めませんでした。',
     noBackup: '戻せる記録がありません。',
     changed: '記録が新しくなっていたので、もう一度くらべ直しました。内容を確認してね。',
-    backup: '現在の記録を安全にバックアップできませんでした。\n記録を守るため、引き継ぎを中止しました。',
-    write: '記録を保存できませんでした。\n引き継ぎに失敗したため、元の記録に戻しました。',
+    backup: '今の記録をバックアップできませんでした。\n記録を守るために、引き継ぎをやめました。',
+    write: '記録を保存できませんでした。\n引き継ぎができなかったので、元の記録に戻しました。',
     conflict: 'ほかのタブを閉じて、もう一度試してください。',
     busy: '引き継ぎの途中です。少し待ってね。'
   };
@@ -57,7 +57,7 @@
     return r.icon + ' ' + r.name;
   }
   function lines(cls, list) {
-    return h('div', { class: cls }, list.map(function (t) { return h('p', { text: t }); }));
+    return h('div', { class: cls }, list.map(function (t) { return h('p', { ruby: t }); }));
   }
   function draw(view, title, onBack, children) {
     const w = wrap();
@@ -69,21 +69,21 @@
     document.getElementById('screen-transfer').scrollTop = 0;
   }
   function note(kind, text) {
-    return h('p', { class: 'tr-note is-' + kind, role: kind === 'error' ? 'alert' : 'status', text: text });
+    return h('p', { class: 'tr-note is-' + kind, role: kind === 'error' ? 'alert' : 'status', ruby: text });
   }
 
   /** 記録の概要（表示の並び）。[キー, 見出し, 値の文字列] */
   function items(s) {
     return [
-      ['wins', '累計勝利数', s.wins + '勝'],
+      ['wins', '合計の勝利数', s.wins + '勝'],
       ['achievements', '実績', s.achievements + '／' + s.achievementTotal],
       ['stages', '通常ステージ', s.stages + '／' + s.stageTotal],
       ['stars', '通常★', s.stars + '／' + s.starTotal],
       ['exStars', 'EX★', s.exStars + '／' + s.exStarTotal],
       ['maxCombo', '最高コンボ', s.maxCombo + ' COMBO'],
       ['rank', '探偵ランク', rankText(s.rank)],
-      ['exCleared', 'EXステージ', s.exCleared ? 'クリア済み' : '未クリア'],
-      ['tutorial', 'チュートリアル', s.tutorial ? 'クリア済み' : '未クリア']
+      ['exCleared', 'EXステージ', s.exCleared ? 'クリア済み' : 'まだ'],
+      ['tutorial', 'チュートリアル', s.tutorial ? 'クリア済み' : 'まだ']
     ];
   }
   function summaryList(s, keys) {
@@ -96,7 +96,7 @@
 
   function copy(area, status) {
     const done = function (ok) {
-      status.textContent = ok ? '✓ コピーしました！' : 'コードを自動でコピーできませんでした。コード欄を長押し、または全選択してコピーしてください。';
+      status.textContent = ok ? '✓ コピーしました！' : 'コードを自動でコピーできませんでした。コードを長押しして、コピーしてください。';
       status.className = 'tr-copy-status ' + (ok ? 'is-ok' : 'is-error');
       if (ok) {
         S4.Audio.play('pair');
@@ -122,9 +122,9 @@
     area.value = r.code;
     const status = h('p', { class: 'tr-copy-status', role: 'status' });
     return h('div', { class: 'tr-issued' }, [
-      h('h4', { text: '引き継ぎコードを発行しました！' }),
-      h('p', { class: 'tr-issued-info', text: '発行日時：' + dateText(r.exportedAt) }),
-      h('p', { class: 'tr-issued-info', text: '累計勝利数：' + r.summary.wins + '勝　実績：' + r.summary.achievements + '／' + r.summary.achievementTotal +
+      h('h4', { ruby: '引き継ぎコードができました！' }),
+      h('p', { class: 'tr-issued-info', text: '作った日時：' + dateText(r.exportedAt) }),
+      h('p', { class: 'tr-issued-info', text: '合計の勝利数：' + r.summary.wins + '勝　実績：' + r.summary.achievements + '／' + r.summary.achievementTotal +
         '　獲得★：' + (r.summary.stars + r.summary.exStars) + '／' + (r.summary.starTotal + r.summary.exStarTotal) }),
       area,
       h('div', { class: 'tr-buttons' }, [
@@ -136,9 +136,9 @@
       ]),
       status,
       lines('tr-small', [
-        'このコードには、発行した時点の記録が入っています。その後に増えた勝利数や実績は、自動では反映されません。',
-        '大切な記録が増えたら、新しいコードを発行して保存してね。',
-        'コードを発行しても、この端末の記録は消えません。'
+        'このコードには、作ったときの記録が入っています。そのあとに増えた勝利数や実績は、入っていません。',
+        '大切な記録が増えたら、新しいコードを作って保存してね。',
+        'コードを作っても、この端末の記録は消えません。'
       ])
     ]);
   }
@@ -179,17 +179,17 @@
 
     draw('main', 'データ引き継ぎ', handlers.onBack, [
       h('section', { class: 'tr-section' }, [
-        h('h3', { text: '📁 現在の記録' }),
+        h('h3', { ruby: '📁 今の記録' }),
         cur ? summaryList(cur.summary) : note('error', failure)
       ]),
       h('section', { class: 'tr-section' }, [
-        h('h3', { text: '🔑 記録を保存する' }),
-        lines('tr-text', ['今まで集めた実績や攻略記録を、引き継ぎコードとして保存できるよ！', '発行したコードは、メモなどにコピーして大切に保管してね。']),
-        h('div', { class: 'tr-buttons' }, [button('btn-gold', '引き継ぎコードを発行する', 'issue', function (b) { issueInto(issueBox, b); })]),
+        h('h3', { ruby: '🔑 記録を保存する' }),
+        lines('tr-text', ['今まで集めた実績や攻略記録を、引き継ぎコードとして保存できるよ！', '作ったコードは、メモなどにコピーして大切にとっておいてね。']),
+        h('div', { class: 'tr-buttons' }, [button('btn-gold', '引き継ぎコードを作る', 'issue', function (b) { issueInto(issueBox, b); })]),
         issueBox
       ]),
       h('section', { class: 'tr-section' }, [
-        h('h3', { text: '📥 記録を引き継ぐ' }),
+        h('h3', { ruby: '📥 記録を引き継ぐ' }),
         lines('tr-text', ['保存しておいた引き継ぎコードを貼り付けてね。']),
         area,
         msg,
@@ -217,11 +217,11 @@
             renderConfirm(p);
           })
         ]),
-        lines('tr-small', ['「コードを確認する」を押しても、まだ記録は変わりません。', 'ほかのタブでシークレット4を開いている場合は、閉じてから実行してください。'])
+        lines('tr-small', ['「コードを確認する」を押しても、まだ記録は変わりません。', 'ほかのタブでシークレット4を開いている場合は、閉じてから引き継いでください。'])
       ]),
       backup ? h('section', { class: 'tr-section tr-undo' }, [
-        h('h3', { text: '直前の記録に戻す' }),
-        lines('tr-text', ['前回の引き継ぎを行う直前の記録に戻すことができます。', 'バックアップの日時：' + dateText(backup.createdAt)]),
+        h('h3', { ruby: '直前の記録に戻す' }),
+        lines('tr-text', ['前に引き継ぎをする直前の記録に戻すことができます。', 'バックアップの日時：' + dateText(backup.createdAt)]),
         h('div', { class: 'tr-buttons' }, [button('btn-ghost', '戻す記録を確認する', 'undo', function () {
           let p;
           try { p = T.checkBackup(); } catch (e) { return renderMain(note('error', messageOf(e))); }
@@ -245,12 +245,12 @@
       ]);
     };
     const issueBox = h('div', {});
-    const goLabel = undo ? '直前の記録に戻す' : (p.losses.length ? 'それでも引き継ぐ' : '引き継ぎを実行する');
+    const goLabel = undo ? '直前の記録に戻す' : (p.losses.length ? 'それでも引き継ぐ' : 'この記録を引き継ぐ');
     const cancel = button('btn-ghost', 'キャンセル', 'cancel', function () { renderMain(); });
     const go = button(p.losses.length ? 'btn-danger' : 'btn-gold', goLabel, 'apply', function () {
       if (!p.losses.length) return run();
       // 失われる記録があるとき：もう一度だけ確かめる
-      S4.UI.confirmDialog((undo ? '直前の記録に戻しますか？' : '本当に引き継ぎますか？') + '\n現在の記録の一部が失われます。', 0, undo ? '戻す' : '引き継ぐ', 'やめる').then(function (ok) { if (ok) run(); });
+      S4.UI.confirmDialog((undo ? '直前の記録に戻しますか？' : '本当に引き継ぎますか？') + '\n今の記録の一部が消えます。', 0, undo ? '戻す' : '引き継ぐ', 'やめる').then(function (ok) { if (ok) run(); });
     });
     const run = function () {
       go.disabled = cancel.disabled = true;
@@ -266,26 +266,26 @@
 
     draw('confirm', undo ? '直前の記録に戻す' : '引き継ぎの確認', function () { renderMain(); }, [
       message ? note('error', message) : null,
-      h('p', { class: 'tr-lead', text: undo ? '戻す記録を確認してください' : '引き継ぎ内容を確認してください' }),
-      h('p', { class: 'tr-date', text: (undo ? 'バックアップの日時：' : 'コード発行日時：') + dateText(p.at) }),
+      h('p', { class: 'tr-lead', ruby: undo ? '戻す記録を確認してください' : '引き継ぎ内容を確認してください' }),
+      h('p', { class: 'tr-date', text: (undo ? 'バックアップの日時：' : 'コードを作った日時：') + dateText(p.at) }),
       h('div', { class: 'tr-table', role: 'table', 'aria-label': '記録の比較' }, [
-        h('div', { class: 'tr-row tr-head', role: 'row' }, [h('span', { role: 'columnheader', text: '項目' }), h('span', { role: 'columnheader', text: '現在の記録' }), h('span', { role: 'columnheader', text: undo ? '戻した後' : '引き継ぎ後' })])
+        h('div', { class: 'tr-row tr-head', role: 'row' }, [h('span', { role: 'columnheader', text: '項目' }), h('span', { role: 'columnheader', text: '今の記録' }), h('span', { role: 'columnheader', text: undo ? '戻した後' : '引き継ぎ後' })])
       ].concat(before.map(row))),
       p.losses.length ? h('div', { class: 'tr-warning', role: 'alert' }, [
-        h('h4', { text: undo ? '⚠ 現在の記録の一部が失われます。' : '⚠ 現在の記録の一部が、引き継ぎによって失われます。' }),
-        h('ul', {}, p.losses.map(function (t) { return h('li', { text: t }); })),
-        h('p', { text: '必要であれば、先に現在の記録の引き継ぎコードを発行しておいてください。' }),
-        h('div', { class: 'tr-buttons' }, [button('btn-ghost', '現在のコードを発行する', 'issue-current', function (b) { issueInto(issueBox, b); })]),
+        h('h4', { ruby: undo ? '⚠ 今の記録の一部が消えます。' : '⚠ 引き継ぐと、今の記録の一部が消えます。' }),
+        h('ul', {}, p.losses.map(function (t) { return h('li', { ruby: t }); })),
+        h('p', { ruby: '残しておきたいときは、先に今の記録の引き継ぎコードを作っておいてください。' }),
+        h('div', { class: 'tr-buttons' }, [button('btn-ghost', '今の記録のコードを作る', 'issue-current', function (b) { issueInto(issueBox, b); })]),
         issueBox
       ]) : null,
       lines('tr-explain', undo ? [
         '引き継ぎ後に増えた記録も、バックアップの内容に置き換わります。',
-        '必要であれば、先に現在の記録をコードとして保存してください。',
-        '記録を戻すと、このバックアップは使い終わりになります。'
+        '残しておきたいときは、先に今の記録をコードにして保存してください。',
+        'このバックアップが使えるのは、1回だけです。'
       ] : [
-        '引き継ぎを実行すると、この端末の記録がコードに入っている記録に置き換わります。',
-        '2つの端末の記録が合算されるわけではありません。',
-        '現在の記録は、引き継ぎ直前のバックアップとして保存されます。'
+        '引き継ぐと、この端末の記録が、コードに入っている記録に置き換わります。',
+        '2つの端末の記録が、合わさるわけではありません。',
+        '今の記録は、引き継ぎ直前のバックアップとして保存されます。'
       ]),
       h('div', { class: 'tr-foot' }, [cancel, go])
     ]);
@@ -302,8 +302,8 @@
       h('div', { class: 'tr-done' + (S4.FxPrefs.isSimple() ? ' is-simple' : '') }, [
         h('div', { class: 'tr-check', 'aria-hidden': 'true', text: '✓' }),
         h('div', { class: 'tr-done-en', text: undo ? 'DATA RESTORED！' : 'DATA TRANSFER COMPLETE！' }),
-        h('div', { class: 'tr-done-ja', text: undo ? '直前の記録に戻しました！' : 'データ引き継ぎ完了！' }),
-        undo ? null : h('p', { text: 'これまでの冒険の記録を引き継いだよ！' })
+        h('div', { class: 'tr-done-ja', ruby: undo ? '直前の記録に戻しました！' : 'データ引き継ぎ完了！' }),
+        undo ? null : h('p', { ruby: 'これまでの冒険の記録を引き継いだよ！' })
       ]),
       summaryList(T.current().summary, ['wins', 'achievements', 'stages', 'stars', 'exStars', 'maxCombo', 'rank']),
       h('div', { class: 'tr-buttons tr-done-buttons' }, [
@@ -330,8 +330,8 @@
       });
     });
     S4.UI.openModal([
-      h('h3', { class: 'modal-title', text: '記録の復旧が終わっていません' }),
-      h('p', { class: 'modal-text', text: '引き継ぎの途中で、記録を保存できなくなりました。\n引き継ぐ前の記録は、この端末に残っています。\n\nほかのタブを閉じたり、端末の空き容量を増やしたりしてから、下のボタンを押してください。\nページを開き直しても、もう一度復旧を試します。\n（ブラウザのデータは消さないでください）' }),
+      h('h3', { class: 'modal-title', ruby: '記録をまだ元に戻せていません' }),
+      h('p', { class: 'modal-text', ruby: '引き継ぎの途中で、記録を保存できなくなりました。\n引き継ぐ前の記録は、この端末に残っています。\n\nほかのタブを閉じたり、端末の空き容量を増やしたりしてから、下のボタンを押してください。\nページを開き直しても、もう一度、元に戻すことを試します。\n（ブラウザのデータは消さないでください）' }),
       h('div', { class: 'menu-list' }, [again])
     ], 0).classList.add('tr-recover');
   }

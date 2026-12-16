@@ -80,17 +80,17 @@
   function specialText(sm) {
     switch (sm.type) {
       case 'hits': return '攻撃に' + sm.target + '回以上成功して勝利する';
-      case 'maxCombo': return sm.target + ' COMBO以上を達成して勝利する';
-      case 'pairs': return 'ペアを' + sm.target + '組以上獲得して勝利する';
-      case 'accuracy': return '攻撃を' + S4.MISSION_ACCURACY_MIN_ATTACKS + '回以上行い、成功率' + sm.target + '％以上で勝利する';
+      case 'maxCombo': return sm.target + ' COMBO以上を出して勝利する';
+      case 'pairs': return 'ペアを' + sm.target + '組以上そろえて勝利する';
+      case 'accuracy': return S4.MISSION_ACCURACY_MIN_ATTACKS + '回以上攻撃し、そのうち' + (sm.target === 50 ? '半分' : sm.target + '％') + '以上を当てて勝利する';
       // 2人以上は「2人撃破」（EX：3人対戦の相手2人をどちらも自分で撃破）。1人は「1人以上」
-      case 'knockouts': return '自分の攻撃でCPUを' + sm.target + (sm.target >= 2 ? '人撃破して勝利する' : '人以上撃破して勝利する');
+      case 'knockouts': return '自分の攻撃でCPUを' + sm.target + (sm.target >= 2 ? '人倒して勝利する' : '人以上倒して勝利する');
       // 3人対戦では、達成した時点で相手が残っていないので必ず勝利になる
       case 'doubleKnockout': return 'DOUBLE KNOCKOUTを達成する';
-      case 'perfectWin': return 'PERFECT WIN（手札を1枚も公開されずに勝利）';
+      case 'perfectWin': return 'PERFECT WIN（手札を1枚も表にされずに勝利）';
       case 'teamHits': return 'チームで攻撃に' + sm.target + '回以上成功して勝利する';
-      case 'teamMaxCombo': return 'チームで' + sm.target + ' COMBO以上を達成して勝利する';
-      case 'teamKnockouts': return 'チームで敵を' + sm.target + '人撃破して勝利する';
+      case 'teamMaxCombo': return 'チームで' + sm.target + ' COMBO以上を出して勝利する';
+      case 'teamKnockouts': return 'チームの攻撃で相手を' + sm.target + '人倒して勝利する';
       case 'teamRemainingCards': return 'チームの手札を' + sm.target + '枚以上残して勝利する';
     }
     return '';
@@ -255,13 +255,13 @@
     const out = me.eliminated;
     const sm = st.specialMission;
     const items = [];
-    items.push({ key: 'win', text: '勝利する', state: out ? 'failed' : 'pending', note: out ? '脱落したため達成できません' : '勝利で達成' });
+    items.push({ key: 'win', text: '勝利する', state: out ? 'failed' : 'pending', note: out ? '脱落したので、今回は達成できません' : '勝利で達成' });
     const defOk = remaining >= S4.MISSION_DEFENSE_MIN;
     items.push({
       key: 'defense',
       text: missionList(st)[1].text,
       state: out ? 'failed' : (defOk ? 'holding' : 'failed'),
-      note: out ? '脱落したため達成できません' : '現在：' + remaining + '枚 / 必要：' + S4.MISSION_DEFENSE_MIN + '枚' + (defOk ? '（勝利待ち）' : '（今回は達成できません）')
+      note: out ? '脱落したので、今回は達成できません' : '現在：' + remaining + '枚 / 必要：' + S4.MISSION_DEFENSE_MIN + '枚' + (defOk ? '' : '（今回は達成できません）')
     });
     let state = 'pending';
     let note = '';
@@ -276,35 +276,34 @@
         break;
       case 'pairs':
         state = s.pairs >= sm.target ? 'met' : 'pending';
-        note = '獲得ペア：' + s.pairs + '／' + sm.target + '組';
+        note = 'そろえたペア：' + s.pairs + '／' + sm.target + '組';
         break;
       case 'knockouts':
         state = s.knockouts >= sm.target ? 'met' : 'pending';
-        note = '撃破：' + s.knockouts + '／' + sm.target + '人';
+        note = '倒した人数：' + s.knockouts + '／' + sm.target + '人';
         break;
       case 'doubleKnockout': {
         // 別のターンで相手が脱落していたら、残りの1人を倒しても2人にならない
         const now = game.eliminationOrder.filter(function (e) { return e.cause === 'attack' && e.by === humanId && e.turn === game.turnCount; }).length;
         if (S4.countDoubleKnockouts(game.eliminationOrder, humanId) >= sm.target) { state = 'met'; note = 'DOUBLE KNOCKOUT 達成'; }
-        else if (game.eliminationOrder.length > now) { state = 'failed'; note = '相手の1人がすでに脱落したため、今回は達成できません'; }
-        else note = 'このターンの撃破：' + now + '／2人（1ターンに相手を2人脱落させると達成）';
+        else if (game.eliminationOrder.length > now) { state = 'failed'; note = '相手の1人がもう脱落したので、今回は達成できません'; }
+        else note = 'このターンに倒した人数：' + now + '／2人（1ターンに相手を2人脱落させると達成）';
         break;
       }
       case 'accuracy': {
         const pct = s.attacks ? Math.round(s.hits * 100 / s.attacks) : 0;
         state = accuracyMet(s.hits, s.attacks, sm.target) ? 'holding' : 'pending';
-        note = '途中経過：' + s.hits + '／' + s.attacks + '回成功' + (s.attacks ? '（' + pct + '％）' : '') +
+        note = 'ここまで：' + s.hits + '／' + s.attacks + '回成功' + (s.attacks ? '（' + pct + '％）' : '') +
           (s.attacks < S4.MISSION_ACCURACY_MIN_ATTACKS ? '・あと' + (S4.MISSION_ACCURACY_MIN_ATTACKS - s.attacks) + '回以上の攻撃が必要' : '') +
-          '。成功率は対戦終了まで変わります';
+          '。成功率は対戦が終わるまで変わります';
         break;
       }
       case 'perfectWin':
         state = remaining === S4.HAND_SIZE ? 'holding' : 'failed';
-        note = remaining === S4.HAND_SIZE ? '条件達成中（1枚も公開されていない）' : '手札が公開されたため、今回は達成できません';
+        note = remaining === S4.HAND_SIZE ? '1枚も表になっていません' : '手札が表になったので、今回は達成できません';
         break;
     }
-    if (out) { state = 'failed'; note = '脱落したため達成できません'; }
-    else if (state === 'met') note += '（勝利待ち）';
+    if (out) { state = 'failed'; note = '脱落したので、今回は達成できません'; }
     items.push({ key: 'special', text: specialText(sm), state: state, note: note });
     return { eliminated: out, remaining: remaining, stats: s, items: items };
   }
@@ -334,13 +333,13 @@
     const selfOut = me.eliminated;
     const sm = st.specialMission;
     const items = [];
-    items.push({ key: 'win', text: missionList(st)[0].text, state: lost ? 'failed' : 'pending', note: lost ? 'チームが敗れたため達成できません' : (selfOut ? 'あなたは脱落しましたが、味方が戦っています' : 'チームの勝利で達成') });
+    items.push({ key: 'win', text: missionList(st)[0].text, state: lost ? 'failed' : 'pending', note: lost ? 'チームが負けたので達成できません' : (selfOut ? 'あなたは脱落しましたが、味方が戦っています' : 'チームの勝利で達成') });
     const defOk = teamRemaining >= S4.MISSION_TEAM_DEFENSE_MIN;
     items.push({
       key: 'defense',
       text: missionList(st)[1].text,
       state: lost || !defOk ? 'failed' : 'holding',
-      note: lost ? 'チームが敗れたため達成できません' : '現在：' + teamRemaining + '枚 / 必要：' + S4.MISSION_TEAM_DEFENSE_MIN + '枚' + (defOk ? '（勝利待ち）' : '（今回は達成できません）')
+      note: lost ? 'チームが負けたので達成できません' : '現在：' + teamRemaining + '枚 / 必要：' + S4.MISSION_TEAM_DEFENSE_MIN + '枚' + (defOk ? '' : '（今回は達成できません）')
     });
     let state = 'pending';
     let note = '';
@@ -355,15 +354,14 @@
         break;
       case 'teamKnockouts':
         state = ts.knockouts >= sm.target ? 'met' : 'pending';
-        note = 'チームの撃破：' + ts.knockouts + '／' + sm.target + '人';
+        note = 'チームで倒した人数：' + ts.knockouts + '／' + sm.target + '人';
         break;
       case 'teamRemainingCards':
         state = teamRemaining >= sm.target ? 'holding' : 'failed';
-        note = teamRemaining >= sm.target ? 'チームの残り手札：' + teamRemaining + '枚（勝利待ち）' : 'チームの残り手札が' + teamRemaining + '枚のため、今回は達成できません';
+        note = teamRemaining >= sm.target ? 'チームの残り手札：' + teamRemaining + '枚' : 'チームの残り手札が' + teamRemaining + '枚なので、今回は達成できません';
         break;
     }
-    if (lost) { state = 'failed'; note = 'チームが敗れたため達成できません'; }
-    else if (state === 'met') note += '（勝利待ち）';
+    if (lost) { state = 'failed'; note = 'チームが負けたので達成できません'; }
     items.push({ key: 'special', text: specialText(sm), state: state, note: note });
     return {
       tag: true,

@@ -27,40 +27,40 @@
 
   const GUIDE = {};
   GUIDE[P.TURN_START] = '';
-  GUIDE[P.MEMORY_FIRST] = '1枚目の場札を選んでください。';
-  GUIDE[P.MEMORY_SECOND] = '反対側の列から1枚選んでください。';
-  GUIDE[P.MEMORY_RESULT] = 'カードをよく覚えよう！';
-  GUIDE[P.ATTACK_TARGET] = '相手のカードを選ぼう！';
+  GUIDE[P.MEMORY_FIRST] = '1枚目の場札をえらぼう！';
+  GUIDE[P.MEMORY_SECOND] = '反対の列から1枚えらぼう！';
+  GUIDE[P.MEMORY_RESULT] = 'カードをよくおぼえよう！';
+  GUIDE[P.ATTACK_TARGET] = '相手のカードをえらぼう！';
   GUIDE[P.ATTACK_NUMBER] = '数字を予想しよう！';
   GUIDE[P.ATTACK_RESULT] = '';
   GUIDE[P.COMBO_CHOICE] = '連続攻撃する？';
-  GUIDE[P.PENALTY_SELECT] = '公開する自分のカードを選ぼう！';
+  GUIDE[P.PENALTY_SELECT] = '表にする自分のカードをえらぼう！';
   GUIDE[P.PENALTY_RESULT] = '';
   GUIDE[P.TURN_END] = '';
 
   /** CPUのターン中の案内 */
   const CPU_GUIDE = {};
-  CPU_GUIDE[P.MEMORY_FIRST] = 'めくるカードを選んでいます';
-  CPU_GUIDE[P.MEMORY_SECOND] = 'もう1枚を選んでいます';
-  CPU_GUIDE[P.ATTACK_TARGET] = '攻撃するカードを推理中';
-  CPU_GUIDE[P.ATTACK_NUMBER] = '数字を推理中';
+  CPU_GUIDE[P.MEMORY_FIRST] = 'めくるカードをえらんでいます';
+  CPU_GUIDE[P.MEMORY_SECOND] = 'もう1枚をえらんでいます';
+  CPU_GUIDE[P.ATTACK_TARGET] = '攻撃するカードを考え中';
+  CPU_GUIDE[P.ATTACK_NUMBER] = '数字を考え中';
   CPU_GUIDE[P.COMBO_CHOICE] = '連続攻撃するか考え中';
-  CPU_GUIDE[P.PENALTY_SELECT] = '公開するカードを選んでいます';
+  CPU_GUIDE[P.PENALTY_SELECT] = '表にするカードをえらんでいます';
 
   /** 合法な2枚の組み合わせがなく、1枚だけめくるターンの案内（Ver.2.2.0） */
   const SINGLE_GUIDE = '残っている場札から1枚だけめくろう！';
 
   /** 2枚目の案内（対戦形式ごと） */
   const SECOND_GUIDE = {
-    duel: '反対側の列から1枚選んでください。',
-    free: '異なるマークの列から1枚選んでください。',
-    tag: '反対のチームの場札から1枚選んでください。'
+    duel: '反対の列から1枚えらぼう！',
+    free: 'ちがうマークの列から1枚えらぼう！',
+    tag: '反対のチームの場札から1枚えらぼう！'
   };
   /** めくれない場札をタップしたときの短い案内 */
   const SAME_GROUP_HINT = {
-    duel: '同じ列の場札は選べません。',
-    free: '同じマークの場札は選べません。',
-    tag: '同じチームの場札は選べません。'
+    duel: '同じ列の場札はえらべません。',
+    free: '同じマークの場札はえらべません。',
+    tag: '同じチームの場札はえらべません。'
   };
 
   /** 場札の列の枠（余白＋枠線、上下・左右それぞれの合計）とラベルの幅（battle.css と対応） */
@@ -282,7 +282,7 @@
       panel.root = h('div', { class: 'attack-panel', hidden: true }, [
         h('div', { class: 'ap-head' }, [
           h('div', { class: 'ap-target' }, [
-            h('span', { class: 'ap-lbl', text: '攻撃対象' }),
+            h('span', { class: 'ap-lbl', text: '攻撃相手' }),
             panel.targetName,
             h('span', { class: 'ap-mini-wrap' }, [panel.miniLbl = h('span', { class: 'ap-mini-lbl', text: '相手の手札（小さい順）', hidden: true }), panel.mini])
           ]),
@@ -607,7 +607,7 @@
       const el = h('div', { class: 'size-notice', role: 'status' }, [
         '3～4人対戦では、タブレットでのプレイをおすすめします。',
         portrait ? h('br') : null,
-        portrait ? '端末を横向きにすると、操作しやすくなる場合があります。' : null
+        portrait ? '画面を横向きにすると、遊びやすくなることがあります。' : null
       ]);
       this.fx.appendChild(el);
       this.sch.set(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 6000);
@@ -1036,7 +1036,7 @@
         } else if (!isCur) {
           d.classList.add('dock-wait');
           const allyTurn = this.tag && g.currentPlayer && g.currentPlayer.teamId === p.teamId;
-          d.appendChild(h('div', { class: 'guide muted', text: p.type === 'cpu' ? '待機中' : (allyTurn ? '味方のターン' : '相手のターン') }));
+          d.appendChild(h('div', { class: 'guide muted', text: p.type === 'cpu' ? '順番待ち' : (allyTurn ? '味方のターン' : '相手のターン') }));
         } else if (key.indexOf('cpu|') === 0) {
           // CPUのターン：考えている様子だけを表示（候補数や確率などの内部情報は表示しない）
           d.classList.add('dock-cpu');
@@ -1048,20 +1048,20 @@
           if (ph === P.COMBO_CHOICE) guide = S4.Special.comboInfo(g.turn.combo).title + ' 次はどの秘密を見破る？';
           if (guide) d.appendChild(h('div', { class: 'guide', text: guide }));
           if (ph === P.ATTACK_TARGET) {
-            if (g.turn.memorySkipped) d.appendChild(h('div', { class: 'note', text: 'めくれる場札がないため、めくるフェーズはお休み' }));
+            if (g.turn.memorySkipped) d.appendChild(h('div', { class: 'note', text: 'めくれる場札がないので、今回はめくりません' }));
             // ガード中の案内バッジ（「ガード発動中！ 最初の攻撃は…」）は表示しない（Ver.2.1.0）。ガードは名前の横の GUARD で示す
           }
           if (this.multi) {
             // 多人数戦：ボタンは中央の操作ボックスに表示（ここは案内のみ）
           } else if (ph === P.COMBO_CHOICE) {
             d.classList.add('dock-actions', 'dock-combo');
-            d.appendChild(h('div', { class: 'combo-warn', text: '次の攻撃に失敗すると、自分のカードを1枚公開します。' }));
+            d.appendChild(h('div', { class: 'combo-warn', text: '次の攻撃をはずすと、自分のカードを1枚表にします。' }));
             d.appendChild(h('div', { class: 'dock-btns' }, Battle.comboButtons()));
           }
           if (!this.multi && ph === P.PENALTY_SELECT) {
             d.classList.add('dock-actions', 'dock-penalty');
-            d.appendChild(h('div', { class: 'note', text: '公開するカードを選んでください' }));
-            a.penaltyBtn = h('button', { class: 'btn btn-danger', type: 'button', text: 'このカードを公開する', dataset: { action: 'penalty' } });
+            d.appendChild(h('div', { class: 'note', text: '表にするカードをえらぼう！' }));
+            a.penaltyBtn = h('button', { class: 'btn btn-danger', type: 'button', text: 'このカードを表にする', dataset: { action: 'penalty' } });
             d.appendChild(h('div', { class: 'dock-btns' }, a.penaltyBtn));
           }
         }
@@ -1139,12 +1139,12 @@
           const ci = S4.Special.comboInfo(g.turn.combo);
           d.appendChild(h('div', { class: 'co-title co-combo-title tier-' + ci.tier, text: ci.title }));
           d.appendChild(h('div', { class: 'co-q', text: '次はどの秘密を見破る？' }));
-          d.appendChild(h('div', { class: 'co-note combo-warn', text: '次の攻撃に失敗すると、自分のカードを1枚公開します。' }));
+          d.appendChild(h('div', { class: 'co-note combo-warn', text: '次の攻撃をはずすと、自分のカードを1枚表にします。' }));
           d.appendChild(h('div', { class: 'dock-btns' }, Battle.comboButtons()));
         } else if (kind === 'penalty') {
           d.appendChild(h('div', { class: 'co-title', text: 'MISS… ペナルティ' }));
-          d.appendChild(h('div', { class: 'co-note', text: '公開するカードを選んでください' }));
-          ov.penaltyBtn = h('button', { class: 'btn btn-danger', type: 'button', text: 'このカードを公開する', dataset: { action: 'penalty' } });
+          d.appendChild(h('div', { class: 'co-note', text: '表にするカードをえらぼう！' }));
+          ov.penaltyBtn = h('button', { class: 'btn btn-danger', type: 'button', text: 'このカードを表にする', dataset: { action: 'penalty' } });
           d.appendChild(h('div', { class: 'dock-btns' }, ov.penaltyBtn));
         }
       }
@@ -1374,7 +1374,7 @@
         const first = g.center[g.turn.firstSlot];
         if (first && g.slotGroup(first) === g.slotGroup(slot)) text = SAME_GROUP_HINT[g.rule.battleType];
       } else if (g.phase === P.MEMORY_FIRST) {
-        text = 'この場札は今は選べません。';
+        text = 'この場札は今はえらべません。';
       }
       if (!text) return;
       this._hint(text, this.centerEls[i]);
@@ -1637,7 +1637,7 @@
         const b = S4.BattleFX.centerOf(this.fx, els[1]);
         S4.BattleFX.link(this.fx, a, b, { ms: T.PAIR_SHOW_MS + 200, scheduler: this.sch });
         this._say(cur, 'pair');
-        await this._banner({ title: 'PAIR GET！', sub: 'ペア成立！', kind: 'pair', ms: T.PAIR_SHOW_MS });
+        await this._banner({ title: 'PAIR GET！', sub: 'ペアがそろった！', kind: 'pair', ms: T.PAIR_SHOW_MS });
         // ペアの2枚は取り除かず、表向きのまま場札に残る（Ver.2.0.2）
         g.resolveMemory();
         els.forEach(function (el) { el.classList.remove('is-pair'); });
@@ -1757,7 +1757,7 @@
       // 公開されたカードを確認する時間（PENALTY_RESULT_MS）は従来どおり
       await this._banner({
         title: 'SECRET LOST...',
-        sub: '秘密のカードを1枚公開！',
+        sub: '秘密のカードを1枚表にする！',
         kind: 'penalty',
         rotation: this._rot(this.game.players[r.player]),
         ms: T.PENALTY_RESULT_MS
@@ -1783,7 +1783,7 @@
         FX.pulse(self.areas[pi].root, 'elim-flash', 1000);
         return self._banner({
           title: 'ELIMINATED！',
-          sub: 'シークレット4がすべて公開された！',
+          sub: 'シークレット4がすべて表になった！',
           kind: 'elim',
           rotation: self._rot(p),
           at: self._areaPoint(pi),

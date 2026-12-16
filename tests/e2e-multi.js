@@ -18,7 +18,7 @@
 'use strict';
 const path = require('path');
 const fs = require('fs');
-const { chromium, webkit } = require('playwright');
+const { chromium, webkit } = require('./e2e-playwright');
 
 const engineName = process.argv[2] || 'webkit';
 const outDir = process.argv[3] || path.join(__dirname, 'screenshots');
@@ -52,8 +52,8 @@ const HAND_ORDER = { 3: [0, 1, 2], 4: [0, 2, 1, 3] };
 const TEAM_OF = ['black', 'red', 'black', 'red'];
 const TEAM_LABEL = { black: 'BLACK TEAM', red: 'RED TEAM' };
 const BTYPE_LABEL = { 2: '1対1の推理バトル', 3: '三つ巴の推理バトル', 4: '2対2のタッグバトル' };
-const SECOND_GUIDE = { free: '異なるマークの列から1枚選んでください。', tag: '反対のチームの場札から1枚選んでください。' };
-const SAME_HINT = { free: '同じマークの場札は選べません。', tag: '同じチームの場札は選べません。' };
+const SECOND_GUIDE = { free: 'ちがうマークの列から1枚えらぼう！', tag: '反対のチームの場札から1枚えらぼう！' };
+const SAME_HINT = { free: '同じマークの場札はえらべません。', tag: '同じチームの場札はえらべません。' };
 
 let failures = 0;
 let checks = 0;
@@ -173,7 +173,7 @@ function layoutChecks(r, cfg, label) {
   check(r.areas.length === cfg.n, label + 'area count');
   // Ver.2.0.1：小さい画面の案内（表示されている間だけ文言を確認。縦画面のときだけ横向きの案内を付ける）
   if (r.sizeNotice != null) {
-    const want = '3～4人対戦では、タブレットでのプレイをおすすめします。' + (r.doc.h > r.doc.w ? '端末を横向きにすると、操作しやすくなる場合があります。' : '');
+    const want = '3～4人対戦では、タブレットでのプレイをおすすめします。' + (r.doc.h > r.doc.w ? '画面を横向きにすると、遊びやすくなることがあります。' : '');
     check(r.sizeNotice === want, label + 'small-screen notice text: ' + r.sizeNotice);
   }
   // Ver.2.0.0：3～4人の対人戦は場札を各エリアの中に置く（旧 lay-wide/lay-tall はエリアごとの al-wide/al-tall に）
@@ -389,7 +389,7 @@ async function flipMemory(page, cfg, wantPair, probe, label) {
     }, slots[0]);
     check(st.legal === st.legalEls && st.dimLegal === 0 && st.s0legal, label + `legal slots marked is-legal, not dimmed (${st.legalEls}/${st.legal})`);
     check(st.legalRows === 0, label + 'no row highlighted before the 1st flip');
-    check(st.guide === '1枚目の場札を選んでください。', label + '1st flip guide: ' + st.guide);
+    check(st.guide === '1枚目の場札をえらぼう！', label + '1st flip guide: ' + st.guide);
   }
   await tapSafe(page, `.slot[data-slot="${slots[0]}"]`);
   if (probe) {
@@ -547,7 +547,7 @@ async function runConfig(browser, vp, cfg) {
   await page.locator(`.choice-card[data-difficulty="${cfg.diff}"]`).click();
   const info = await page.locator(`.choice-card[data-difficulty="${cfg.diff}"]`).textContent();
   // Ver.2.0.2：ルールのカードは「使用する数字」とコメントだけ
-  check(info.indexOf('使用する数字：1～' + cfg.max) >= 0 && info.indexOf('場札：') < 0 && info.indexOf('使用カード：') < 0 && info.indexOf('1人の手札：') < 0, label + ' rule card info ' + info);
+  check(info.indexOf('使う数字：1～' + cfg.max) >= 0 && info.indexOf('場札：') < 0 && info.indexOf('使用カード：') < 0 && info.indexOf('1人の手札：') < 0, label + ' rule card info ' + info);
   // 長い名前・HTMLのような名前も文字として表示される
   await page.locator('.name-input').nth(0).fill('<b>X</b>長い名前のプレイヤー');
   await page.locator('#setup-first .seg-btn').nth(0).click(); // ランダム
@@ -844,7 +844,7 @@ async function winAndResult(page, cfg, label, shot) {
   const rt = await G(page, () => getComputedStyle(document.getElementById('result-inner')).transform);
   check(matrixDeg(rt) === winRot, label + ' result faces winner');
   const head = await page.locator('.res-table').textContent();
-  check(head.indexOf('撃破人数') >= 0 && head.indexOf('生存ターン') >= 0 && head.indexOf('ガード成功回数') < 0, label + ' result has knockouts & survival turns');
+  check(head.indexOf('倒した人数') >= 0 && head.indexOf('生存ターン') >= 0 && head.indexOf('ガード成功回数') < 0, label + ' result has knockouts & survival turns');
   if (tag) check(head.indexOf('チーム') >= 0 && head.indexOf('BLACK') >= 0 && head.indexOf('RED') >= 0, label + ' result table has team row');
   await page.waitForTimeout(300);
   await shot('09-result');

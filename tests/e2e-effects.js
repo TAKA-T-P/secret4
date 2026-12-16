@@ -13,7 +13,7 @@
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
-const { chromium, webkit } = require('playwright');
+const { chromium, webkit } = require('./e2e-playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const engineName = process.argv[2] || 'webkit';
@@ -410,7 +410,7 @@ async function checkSoundMenu(page, label, vp, shot) {
             return b ? b.textContent : 'NONE';
           });
           // Ver.2.0.0：連続攻撃の質問は「次はどの秘密を見破る？」（§21）
-          check(/COMBO！|HIT！/.test(txt) && /次はどの秘密を見破る？/.test(txt) && /次の攻撃に失敗すると、自分のカードを1枚公開します。/.test(txt), label + 'combo choice text: ' + txt.slice(0, 80));
+          check(/COMBO！|HIT！/.test(txt) && /次はどの秘密を見破る？/.test(txt) && /次の攻撃をはずすと、自分のカードを1枚表にします。/.test(txt), label + 'combo choice text: ' + txt.slice(0, 80));
           await shot('combochoice');
           await page.locator('[data-action="continue"]:visible').first().click();
         } else if (st.ph === 'penalty_select') {

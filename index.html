@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="css/detective-file.css">
   <link rel="stylesheet" href="css/achievements.css">
   <link rel="stylesheet" href="css/transfer.css">
+  <link rel="stylesheet" href="css/furigana.css">
   <link rel="stylesheet" href="css/responsive.css">
 </head>
 <body>
@@ -51,7 +52,7 @@
           <p class="logo-catch">記憶 × 推理 × 駆け引き ― 相手の秘密を見破れ！</p>
         </div>
         <nav id="title-menu" class="title-menu" aria-label="メニュー"></nav>
-        <div class="title-foot">ver 2.3.0<small class="title-copy">©2026　T.TAKEMOTO / KEC Glows</small></div>
+        <div class="title-foot">ver 2.3.1<small class="title-copy">©2026　T.TAKEMOTO / KEC Glows</small></div>
       </div>
     </section>
 
@@ -74,7 +75,7 @@
             <div id="setup-difficulty" class="choice-cards"></div>
           </div>
           <div class="field">
-            <div class="field-label">先攻</div>
+            <div class="field-label"><ruby>先攻<rt>せんこう</rt></ruby></div>
             <div id="setup-first" class="seg"></div>
           </div>
           <div class="field">
@@ -84,7 +85,7 @@
           </div>
         </div>
         <div class="page-foot">
-          <button id="setup-start" class="btn btn-gold btn-lg" type="button">手札を選ぶ ▶</button>
+          <button id="setup-start" class="btn btn-gold btn-lg" type="button">手札をえらぶ ▶</button>
         </div>
       </div>
     </section>
@@ -99,7 +100,7 @@
         </header>
         <div id="howto-menu" class="howto-menu">
           <div id="howto-tutorial" class="howto-tutorial" hidden></div>
-          <p class="howto-menu-lead">知りたい項目を選んでください。</p>
+          <p class="howto-menu-lead">知りたい<ruby>項目<rt>こうもく</rt></ruby>をえらぼう！</p>
           <div id="howto-cats" class="howto-cats"></div>
         </div>
         <div id="howto-view" class="howto-view" hidden>
@@ -232,6 +233,7 @@
   <script src="js/transfer.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/bgm.js"></script>
+  <script src="js/furigana.js"></script>
   <script src="js/effects.js"></script>
   <script src="js/battle-effects.js"></script>
   <script src="js/card-view.js"></script>

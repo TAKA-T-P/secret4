@@ -25,7 +25,7 @@
 'use strict';
 const path = require('path');
 const fs = require('fs');
-const { chromium, webkit } = require('playwright');
+const { chromium, webkit } = require('./e2e-playwright');
 
 const engineName = process.argv[2] || 'webkit';
 const outDir = process.argv[3] || path.join(__dirname, 'screenshots');
@@ -214,7 +214,7 @@ async function playToEnd(page, style, label, opts) {
         }));
         check(box.items.length === 3 && /^win:/.test(box.items[0]) && /^defense:/.test(box.items[1]) && /^special:/.test(box.items[2]), label + 'check modal lists 3 missions ' + box.items.join());
         check(/残り手札/.test(box.stats), label + 'check modal shows remaining cards');
-        if (opts.tag) check(/味方の残り手札/.test(box.stats) && /チームの残り手札/.test(box.stats) && /チームの攻撃成功/.test(box.stats) && /チーム最大コンボ/.test(box.stats) && /チームの撃破/.test(box.stats), label + 'check modal shows team stats ' + box.stats);
+        if (opts.tag) check(/味方の残り手札/.test(box.stats) && /チームの残り手札/.test(box.stats) && /チームの攻撃成功/.test(box.stats) && /チーム最大コンボ/.test(box.stats) && /チームで倒した人数/.test(box.stats), label + 'check modal shows team stats ' + box.stats);
         if (opts.shot) await page.screenshot({ path: path.join(outDir, `${engineName}-${opts.shot}-mission-check.png`) });
         const n0 = await G(page, () => S4.App.game.publicLog.length + ':' + S4.App.game.phase + ':' + S4.App.game.currentPlayerIndex);
         await page.waitForTimeout(1000);
@@ -322,7 +322,7 @@ async function runViewport(browser, vp) {
   await page.locator('.title-btn[data-menu="mission"]').click();
   await page.waitForSelector('#modal:not([hidden]) .mission-legacy-box', { timeout: 5000 }).then(() => check(true, ''), () => check(false, L + 'legacy notice shown'));
   const legacy = await G(page, () => (document.querySelector('.mission-legacy-box') || {}).textContent || '');
-  check(/ルールが新しくなりました/.test(legacy) && /攻略記録を新しく開始/.test(legacy) && /端末内に保持/.test(legacy), L + 'legacy notice text');
+  check(/ルールが新しくなりました/.test(legacy) && /攻略記録も新しく始まります/.test(legacy) && /この端末に残っています/.test(legacy), L + 'legacy notice text');
   if (vp.shots) await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-legacy-notice.png`) });
   await page.locator('#modal [data-action="legacy-ok"]').click();
   check(await G(page, (v) => localStorage.getItem('secret4.mission.v1') === v, V1), L + 'legacy record untouched');
@@ -454,7 +454,7 @@ async function runViewport(browser, vp) {
   await page.waitForSelector('#modal:not([hidden]) .menu-stage', { timeout: 5000 });
   await page.locator('#modal .menu-stage').click();
   const confirmText = await page.locator('#modal').textContent();
-  check(/今回の挑戦を終了しますか/.test(confirmText) && /失われません/.test(confirmText), L + 'quit confirm text');
+  check(/今回の挑戦を終了しますか/.test(confirmText) && /消えません/.test(confirmText), L + 'quit confirm text');
   await page.locator('#modal .modal-actions .btn-danger').first().click();
   await waitScreen(page, 'mission');
   const rec2b = await G(page, () => S4.MissionStore.record(2));
@@ -524,7 +524,7 @@ async function runViewport(browser, vp) {
   const starsBefore = await G(page, (k) => Object.values(JSON.parse(localStorage.getItem(k)).stages).map((s) => [s.missions.win, s.missions.defense, s.missions.special].filter(Boolean).length).reduce((a, b) => a + b, 0), KEY);
   await page.waitForSelector('#modal:not([hidden]) .mission-update-box', { timeout: 5000 }).then(() => check(true, ''), () => check(false, L + 'update notice shown'));
   const upd = await G(page, () => (document.querySelector('.mission-update-box') || {}).textContent || '');
-  check(/ミッションが遊びやすくなりました！/.test(upd) && /一部のステージのミッションを調整しました。/.test(upd) && /獲得した★や攻略記録は、そのまま引き継がれます。/.test(upd) && /新しいミッションにも挑戦してみよう！/.test(upd), L + 'update notice text');
+  check(/ミッションが遊びやすくなりました！/.test(upd) && /一部のステージのミッションを調整しました。/.test(upd) && /獲得した★や攻略記録は、そのまま残ります。/.test(upd) && /新しいミッションにも挑戦してみよう！/.test(upd), L + 'update notice text');
   check(await within(page, '#modal [data-action="update-ok"]'), L + 'update notice OK visible');
   if (vp.shots) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-update-notice.png`) }); }
   await page.locator('#modal [data-action="update-ok"]').click();
@@ -572,12 +572,12 @@ async function runViewport(browser, vp) {
       opps: Array.from(document.querySelectorAll('.md-opp .md-opp-text b')).map((e) => e.textContent),
       teams: document.querySelectorAll('.md-team').length
     }));
-    if (id === '8') check(d.missions[2] === '2 COMBO以上を達成して勝利する', L + 'stage8 special ' + d.missions[2]);
-    if (id === '14') check(d.missions[2] === '攻撃を3回以上行い、成功率65％以上で勝利する', L + 'stage14 special ' + d.missions[2]);
+    if (id === '8') check(d.missions[2] === '2 COMBO以上を出して勝利する', L + 'stage8 special ' + d.missions[2]);
+    if (id === '14') check(d.missions[2] === '3回以上攻撃し、そのうち65％以上を当てて勝利する', L + 'stage14 special ' + d.missions[2]);
     if (id === 'EX') {
       check(d.teams === 0 && d.opps.join('/') === '♥ ファントム①/♦ ファントム②', L + 'EX lineup (3p individual) ' + d.opps.join('/'));
       check(/3人対戦/.test(d.text) && !/基本ルール/.test(d.text) && /Lv\.MAX/.test(d.text) && /2人の最強探偵を相手に、究極の推理バトルに挑め！/.test(d.text), L + 'EX detail text');
-      check(d.missions.join('|') === '勝利する|手札を2枚以上残して勝利する|4 COMBO以上を達成して勝利する', L + 'EX missions ' + d.missions.join('|'));
+      check(d.missions.join('|') === '勝利する|手札を2枚以上残して勝利する|4 COMBO以上を出して勝利する', L + 'EX missions ' + d.missions.join('|'));
     }
     check(await page.locator('.md-start').isVisible(), L + 'detail ' + id + ' start visible');
     if (vp.shots) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-detail-stage${id}.png`), fullPage: true }); }

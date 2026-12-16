@@ -2,7 +2,7 @@
  * SECRET 4 - storage.js
  * localStorage による設定保存。
  * 保存するもの：
- *   BGM（ON/OFF・音量）・効果音（ON/OFF・音量）・演出モード・CPUのセリフ ON/OFF・CPUの速さ
+ *   BGM（ON/OFF・音量）・効果音（ON/OFF・音量）・演出モード・CPUのセリフ ON/OFF・CPUの速さ・ふりがな ON/OFF
  *   みんなで対戦：最後の難易度・先攻設定・人数・各プレイヤーの種類（人間/CPU）・各CPUのレベル
  *   CPU対戦　　：最後の難易度・先攻設定・人数・最後に選んだCPUレベル・各CPUのレベル
  * （古い保存データに無い項目は既定値を使う。CPU対戦と「みんなで対戦」の設定は別々に保存する）
@@ -26,6 +26,7 @@
     effectMode: 'standard',
     cpuSpeechEnabled: true,
     cpuSpeed: 'normal',
+    furiganaEnabled: true, // ふりがな（Ver.2.3.1。保存データに無ければ ON）
     // みんなで対戦
     lastDifficulty: S4.DEFAULT_SETTINGS.difficulty,
     lastFirstPlayer: S4.DEFAULT_SETTINGS.firstPlayer,
@@ -75,6 +76,7 @@
     if (volumeOf(data.seVolume) != null) out.seVolume = volumeOf(data.seVolume);
     if (EFFECT_MODES.indexOf(data.effectMode) >= 0) out.effectMode = data.effectMode;
     if (typeof data.cpuSpeechEnabled === 'boolean') out.cpuSpeechEnabled = data.cpuSpeechEnabled;
+    if (typeof data.furiganaEnabled === 'boolean') out.furiganaEnabled = data.furiganaEnabled;
     if (S4.CPU_SPEEDS && S4.CPU_SPEEDS[data.cpuSpeed]) out.cpuSpeed = data.cpuSpeed;
 
     if (data.lastDifficulty === 'beginner' || data.lastDifficulty === 'basic') out.lastDifficulty = data.lastDifficulty;
@@ -103,7 +105,7 @@
     if (volumeOf(next.bgmVolume) == null) next.bgmVolume = DEFAULTS.bgmVolume; else next.bgmVolume = volumeOf(next.bgmVolume);
     if (volumeOf(next.seVolume) == null) next.seVolume = DEFAULTS.seVolume; else next.seVolume = volumeOf(next.seVolume);
     if (EFFECT_MODES.indexOf(next.effectMode) < 0) next.effectMode = DEFAULTS.effectMode;
-    ['bgmEnabled', 'seEnabled', 'cpuSpeechEnabled'].forEach(function (k) { next[k] = !!next[k]; });
+    ['bgmEnabled', 'seEnabled', 'cpuSpeechEnabled', 'furiganaEnabled'].forEach(function (k) { next[k] = !!next[k]; });
     try {
       root.localStorage && root.localStorage.setItem(KEY, JSON.stringify(next));
     } catch (e) {

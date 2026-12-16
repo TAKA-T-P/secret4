@@ -174,14 +174,14 @@ test('ステージ定義：各ステージに特別ミッションが1つ（種�
     ok(M.specialText(s.specialMission).length > 0);
   });
   ok(/3回以上/.test(M.specialText(SP(7))) && /55％以上/.test(M.specialText(SP(7))), 'accuracy text');
-  eq(M.specialText(SP(5)), '攻撃を3回以上行い、成功率50％以上で勝利する');
+  eq(M.specialText(SP(5)), '3回以上攻撃し、そのうち半分以上を当てて勝利する');
   eq(M.specialText(SP(9)), 'チームで攻撃に4回以上成功して勝利する');
-  eq(M.specialText(SP(11)), '攻撃を3回以上行い、成功率60％以上で勝利する');
-  eq(M.specialText(SP(13)), '2 COMBO以上を達成して勝利する');
-  eq(M.specialText(SP(14)), '攻撃を3回以上行い、成功率65％以上で勝利する');
-  eq(M.specialText(SP(16)), '攻撃を3回以上行い、成功率70％以上で勝利する');
-  eq(M.specialText(SP(12)), '自分の攻撃でCPUを1人以上撃破して勝利する');
-  eq(M.specialText(SP('EX')), '4 COMBO以上を達成して勝利する');
+  eq(M.specialText(SP(11)), '3回以上攻撃し、そのうち60％以上を当てて勝利する');
+  eq(M.specialText(SP(13)), '2 COMBO以上を出して勝利する');
+  eq(M.specialText(SP(14)), '3回以上攻撃し、そのうち65％以上を当てて勝利する');
+  eq(M.specialText(SP(16)), '3回以上攻撃し、そのうち70％以上を当てて勝利する');
+  eq(M.specialText(SP(12)), '自分の攻撃でCPUを1人以上倒して勝利する');
+  eq(M.specialText(SP('EX')), '4 COMBO以上を出して勝利する');
 });
 
 test('ステージ定義：STAGE 1 のみ人間（1P）が先攻、ほかはランダム', function () {
@@ -403,9 +403,9 @@ test('判定：実際の対戦（全ステージ×10局、人間役もCPU）で�
 
 test('タッグ戦：ミッション文言はチーム単位（勝利・防御3枚・特別）', function () {
   eq(M.missionList(M.stage(9)).map(function (m) { return m.text; }), ['チームで勝利する', 'チームの手札を3枚以上残して勝利する', 'チームで攻撃に4回以上成功して勝利する']);
-  ok(/チームで敵を2人撃破/.test(M.specialText(SP(15))));
+  ok(/チームの攻撃で相手を2人倒して勝利する/.test(M.specialText(SP(15))));
   ok(/チームで3 COMBO以上/.test(M.specialText(SP(18))));
-  eq(M.missionList(M.stage('EX')).map(function (m) { return m.text; }), ['勝利する', '手札を2枚以上残して勝利する', '4 COMBO以上を達成して勝利する'], 'EX は個人戦の文言');
+  eq(M.missionList(M.stage('EX')).map(function (m) { return m.text; }), ['勝利する', '手札を2枚以上残して勝利する', '4 COMBO以上を出して勝利する'], 'EX は個人戦の文言');
   eq(M.defenseMin(M.stage(9)), 3);
   eq(M.defenseMin(M.stage('EX')), 2);
   eq(S4.MISSION_DEFENSE_TARGETS, { individual: 2, tag: 3 });
@@ -723,9 +723,9 @@ test('途中経過：人間本人の統計と公開済みの手札だけで表�
   const live = M.liveStatus(M.stage(8), g, 0);
   eq(live.remaining, 4);
   eq(live.items.map(function (i) { return i.state; }), ['pending', 'holding', 'met']);
-  ok(/勝利待ち/.test(live.items[2].note));
+  ok(live.items.every(function (i) { return !/達成確定|獲得/.test(i.note); }));
   const acc = M.liveStatus(M.stage(7), g, 0);
-  ok(/途中経過/.test(acc.items[2].note) && /対戦終了まで/.test(acc.items[2].note));
+  ok(/ここまで/.test(acc.items[2].note) && /対戦が終わるまで/.test(acc.items[2].note));
   g.players[0].hand[0].revealed = true; g.players[0].hand[1].revealed = true; g.players[0].hand[2].revealed = true;
   const pw = Object.assign({}, M.stage(8), { specialMission: { type: 'perfectWin', target: 1 } });
   const l2 = M.liveStatus(pw, g, 0);

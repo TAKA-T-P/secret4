@@ -10,7 +10,7 @@
 'use strict';
 const path = require('path');
 const fs = require('fs');
-const { chromium, webkit } = require('playwright');
+const { chromium, webkit } = require('./e2e-playwright');
 
 const engineName = process.argv[2] || 'webkit';
 const outDir = process.argv[3] || path.join(__dirname, 'screenshots');
@@ -128,7 +128,7 @@ async function memory(page, pair) {
     check((await phase(page)) === 'memory_second', 'same row ignored');
     check(await page.evaluate(() => S4.App.game.center.filter((x) => x.faceUp && !x.matched).length === 1), 'same row: nothing flipped');
     check((await page.locator('.field-hint').count()) === 1, 'hint shown for same row');
-    check((await page.locator('.field-hint').textContent()) === '同じ列の場札は選べません。', 'hint text');
+    check((await page.locator('.field-hint').textContent()) === '同じ列の場札はえらべません。', 'hint text');
   }
   check(await page.evaluate((s) => {
     const c = S4.App.game.center;
@@ -136,7 +136,7 @@ async function memory(page, pair) {
     const own = document.querySelector(`.field-row[data-owner="${c[s[0]].ownerId}"]`);
     return row.classList.contains('is-legal-row') && !own.classList.contains('is-legal-row');
   }, slots), 'opposite row highlighted');
-  check((await page.locator('.pa.is-active .pa-dock .guide').first().textContent()) === '反対側の列から1枚選んでください。', '2nd flip guide');
+  check((await page.locator('.pa.is-active .pa-dock .guide').first().textContent()) === '反対の列から1枚えらぼう！', '2nd flip guide');
   await clickSel(page, `.slot[data-slot="${slots[1]}"]`);
   // 3枚目（連打）は無効
   const third = await page.evaluate((s) => S4.App.game.center.findIndex((x, i) => x.card && !x.matched && i !== s[0] && i !== s[1]), slots);
@@ -467,7 +467,7 @@ async function run() {
     check(row('攻撃成功数') === '3回|1回', 'hits: ' + row('攻撃成功数'));
     check(row('攻撃成功率') === '75%|50%', 'rate: ' + row('攻撃成功率'));
     check(row('コンボ数') === '3 COMBO|1 COMBO', 'maxcombo: ' + row('コンボ数'));
-    check(row('獲得ペア数') === '1ペア|0ペア', 'pairs: ' + row('獲得ペア数'));
+    check(row('そろえたペア') === '1ペア|0ペア', 'pairs: ' + row('そろえたペア'));
     check(row('ガード成功回数') === '', 'no guard-success row (Ver.2.0.2)');
     check(row('残りカード') === '3枚|0枚', 'remaining: ' + row('残りカード'));
     check((await page.locator('.res-perfect').count()) === 0, 'not perfect');
@@ -585,7 +585,7 @@ async function run() {
     check(await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('secret4.settings.v1'));
       // 設定のみ（手札・中央カード・CPUの記憶は保存しない）
-      const allowed = 'bgmEnabled,bgmVolume,cpuSpeechEnabled,cpuSpeed,effectMode,lastCpuDifficulty,lastCpuFirstPlayer,lastCpuLevel,lastCpuLevels,lastCpuPlayerCount,' +
+      const allowed = 'bgmEnabled,bgmVolume,cpuSpeechEnabled,cpuSpeed,effectMode,furiganaEnabled,lastCpuDifficulty,lastCpuFirstPlayer,lastCpuLevel,lastCpuLevels,lastCpuPlayerCount,' +
         'lastDifficulty,lastFirstPlayer,lastPlayerCount,lastVersusLevels,lastVersusTypes,seEnabled,seVolume';
       return s.lastDifficulty === 'beginner' && s.lastFirstPlayer === 1 && s.lastPlayerCount === 2 &&
         s.lastVersusTypes.join() === 'human,human,human,human' &&

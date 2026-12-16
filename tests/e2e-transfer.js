@@ -10,7 +10,7 @@
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
-const { chromium, webkit } = require('playwright');
+const { chromium, webkit } = require('./e2e-playwright');
 const C = require('./transfer-common.js');
 const { K, SAMPLES, raws, payload, codeOf, clone } = C;
 
@@ -135,7 +135,7 @@ async function run(browser, vp) {
     await act(page, 'transfer').click();
     await active(page, 'transfer');
     check([await item(page, 'wins'), await item(page, 'achievements'), await item(page, 'stages')].join() === '40勝,' + N + '／80,9／18', L + '現在の記録');
-    check((await item(page, 'tutorial')) === 'クリア済み' && /ベテラン探偵/.test(await item(page, 'rank')) && (await item(page, 'exCleared')) === '未クリア', L + 'ランク・EX・チュートリアル');
+    check((await item(page, 'tutorial')) === 'クリア済み' && /ベテラン探偵/.test(await item(page, 'rank')) && (await item(page, 'exCleared')) === 'まだ', L + 'ランク・EX・チュートリアル');
     check(eqJson(await noOverflow(page), []), L + '引き継ぎ画面がはみ出さない ' + await noOverflow(page));
     check(await act(page, 'undo').count() === 0, L + 'バックアップがなければ「戻す」を出さない');
     await shot(page, '02-main');
@@ -146,7 +146,7 @@ async function run(browser, vp) {
     check(method === (await page.evaluate(() => !!window.CompressionStream) ? 'S4-1.G.' : 'S4-1.N.'), L + '圧縮方式 ' + method);
     check(eqJson(C.S4.TransferCodec.decode(code).data, mid), L + 'コードの中身（Node.js で読み取り）');
     const info = await page.locator('.tr-issued').textContent();
-    check(/発行しました/.test(info) && /40勝/.test(info) && info.indexOf(N + '／80') >= 0 && /／57/.test(info) && /この端末の記録は消えません/.test(info), L + '発行後の表示');
+    check(/引き継ぎコードができました/.test(info) && /40勝/.test(info) && info.indexOf(N + '／80') >= 0 && /／57/.test(info) && /この端末の記録は消えません/.test(info), L + '発行後の表示');
     const box = await page.locator('#transfer-code').evaluate((e) => ({ sw: e.scrollWidth <= e.clientWidth + 1, sh: e.scrollHeight > e.clientHeight, ro: e.readOnly, us: getComputedStyle(e).webkitUserSelect || getComputedStyle(e).userSelect }));
     check(box.sw && box.sh && box.ro && box.us === 'text', L + 'コード欄の中で折り返してスクロール・読み取り専用・選択可能 ' + JSON.stringify(box));
     check(eqJson(await noOverflow(page), []), L + '発行後もはみ出さない');
@@ -223,9 +223,9 @@ async function run(browser, vp) {
     await shot(page, '06-input');
     await act(page, 'check').click();
     await view(page, 'confirm');
-    check(eqJson(await row(page, 'wins'), ['累計勝利数', '0勝', '40勝']) && eqJson((await row(page, 'achievements')).slice(1), ['0／80', N + '／80']), L + '比較 ' + await row(page, 'wins'));
+    check(eqJson(await row(page, 'wins'), ['合計の勝利数', '0勝', '40勝']) && eqJson((await row(page, 'achievements')).slice(1), ['0／80', N + '／80']), L + '比較 ' + await row(page, 'wins'));
     const t = await page.locator('#transfer-inner').textContent();
-    check(/置き換わります/.test(t) && /合算されるわけではありません/.test(t) && /バックアップとして保存/.test(t) && /コード発行日時：20\d\d\//.test(t), L + '上書きの説明');
+    check(/置き換わります/.test(t) && /合わさるわけではありません/.test(t) && /バックアップとして保存/.test(t) && /コードを作った日時：20\d\d\//.test(t), L + '上書きの説明');
     check(await page.locator('.tr-warning').count() === 0, L + '失われる記録がなければ警告なし');
     check(eqJson(await noOverflow(page), []), L + '確認画面がはみ出さない ' + await noOverflow(page));
     const fixed = await page.evaluate(() => { document.getElementById('screen-transfer').scrollTop = 0; const r = document.querySelector('.tr-foot').getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.top > 0; });
@@ -312,7 +312,7 @@ async function run(browser, vp) {
     await enter(page, code);
     await view(page, 'confirm');
     const w = await page.locator('.tr-warning').textContent();
-    check(/一部が、引き継ぎによって失われます/.test(w) && /400勝 → 40勝/.test(w) && w.indexOf('実績のうち' + (80 - N) + '種類') >= 0 && /★のうち/.test(w), L + '古い記録の警告 ' + w.slice(0, 80));
+    check(/引き継ぐと、今の記録の一部が消えます/.test(w) && /400勝 → 40勝/.test(w) && w.indexOf('実績のうち' + (80 - N) + '種類') >= 0 && /★のうち/.test(w), L + '古い記録の警告 ' + w.slice(0, 80));
     check(await act(page, 'apply').textContent() === 'それでも引き継ぐ', L + '実行ボタンの文言');
     await shot(page, '09-warning-top');
     await page.locator('.tr-warning').scrollIntoViewIfNeeded();

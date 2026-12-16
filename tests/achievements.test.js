@@ -194,16 +194,16 @@ test('完全制覇のエンディング：見たときだけ印が付き、見�
 
 /* ---------- 進み具合の表示 ---------- */
 
-test('進み具合：累積型は「現在：7／10回」「あと3回で獲得！」と割合', function () {
+test('進み具合：累積型は「今の記録：7／10回」「あと3回で獲得！」と割合', function () {
   const s = situation('F03', 7);
   const p = A.progress(A.get('F03'), s.r, s.x, false);
-  eq([p.kind, p.now, p.rest, p.ratio], ['count', '現在：7／10回', 'あと3回で獲得！', 0.7]);
+  eq([p.kind, p.now, p.rest, p.ratio], ['count', '今の記録：7／10回', 'あと3回で獲得！', 0.7]);
 });
 
 test('進み具合：コンボ型は最高記録と、2人対戦では最大4 COMBO の案内', function () {
   const s = situation('C10', 3);
   const p = A.progress(A.get('C10'), s.r, s.x, false);
-  eq([p.kind, p.now, p.rest, p.ratio], ['combo', '現在の最高記録：3 COMBO', null, null]);
+  eq([p.kind, p.now, p.rest, p.ratio], ['combo', '今の最高記録：3 COMBO', null, null]);
   ok(/最大4 COMBO/.test(p.hint) && /5 COMBO/.test(p.hint));
 });
 

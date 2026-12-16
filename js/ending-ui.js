@@ -57,7 +57,7 @@
       ]);
     });
     const treasures = S4.MISSION_TREASURES.map(function (t) {
-      return h('li', { class: 'en-treasure color-' + t.color }, [h('span', { class: 'en-mark', text: t.icon }), h('b', { text: t.name }), h('small', { text: t.power })]);
+      return h('li', { class: 'en-treasure color-' + t.color }, [h('span', { class: 'en-mark', text: t.icon }), h('b', { ruby: t.name }), h('small', { ruby: t.power })]);
     });
     const items = S4.MISSION_ITEMS.filter(function (it) { return pr.items[it.id]; }).map(function (it) {
       return h('li', { class: 'en-item' + (it.clue ? ' is-clue color-' + it.color : ''), dataset: { item: it.id } }, [h('span', { class: 'en-mark', text: it.icon }), h('b', { text: it.name })]);

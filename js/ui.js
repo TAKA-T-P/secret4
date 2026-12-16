@@ -209,7 +209,7 @@
         }, [
           h('span', { class: 'seg-main' }, [h('b', { text: String(n) }), '人対戦']),
           // Ver.2.0.0：対戦形式（1対1／三つ巴／2対2のタッグバトル）
-          h('span', { class: 'seg-btype', text: S4.BATTLE_TYPES[S4.RULES_BY_PLAYER_COUNT[n].battleType].label }),
+          h('span', { class: 'seg-btype', ruby: S4.BATTLE_TYPES[S4.RULES_BY_PLAYER_COUNT[n].battleType].label }),
           cpuMode ? h('span', { class: 'seg-note', text: 'CPU ' + (n - 1) + '人' }) : null
         ]);
         b.addEventListener('click', tap(function () {
@@ -227,7 +227,7 @@
       const small = Math.min(app.clientWidth, app.clientHeight) < 600;
       const humans = lineup().filter(function (p) { return p.type === 'human'; }).length;
       notice.hidden = !(settings.playerCount > 2 && humans > 1 && small);
-      notice.textContent = '3～4人で遊ぶ場合は画面が広いタブレットでのプレイがおすすめです。';
+      notice.textContent = '3～4人で遊ぶときは、画面が広いタブレットがおすすめです。';
     }
 
     function drawDifficulty() {
@@ -242,8 +242,8 @@
           dataset: { difficulty: d }
         }, [
           h('span', { class: 'cc-title', text: '【' + info.label + '】' }),
-          h('span', { class: 'cc-line', text: '使用する数字：1～' + rule.maxNumber }),
-          h('span', { class: 'cc-comment', text: info.comment })
+          h('span', { class: 'cc-line', text: '使う数字：1～' + rule.maxNumber }),
+          h('span', { class: 'cc-comment', ruby: info.comment })
         ]);
         b.addEventListener('click', tap(function () {
           settings.difficulty = d;
@@ -308,7 +308,7 @@
         prof.appendChild(S4.charAvatar(ch, 'cp-avatar'));
         prof.appendChild(h('div', { class: 'cp-text' }, [
           h('div', { class: 'cp-name' }, [h('b', { text: ch.name }), h('span', { class: 'cp-lv', text: S4.cpuLevelLabel(cur) + ' ' + ch.title })]),
-          cpuMode ? h('div', { class: 'cp-desc', text: ch.profile }) : null
+          cpuMode ? h('div', { class: 'cp-desc', ruby: ch.profile }) : null
         ]));
       }
       draw();
@@ -377,7 +377,7 @@
       // CPU対戦のタッグ戦：味方CPU／敵CPU
       if (tag && cpuMode && p.type === 'cpu') {
         const ally = S4.teamOf(S4.getRule(settings.playerCount, settings.difficulty), i) === S4.teamOf(S4.getRule(settings.playerCount, settings.difficulty), 0);
-        parts.push(h('span', { class: 'role-tag ' + (ally ? 'is-ally' : 'is-enemy'), text: ally ? '味方CPU' : '敵CPU' }));
+        parts.push(h('span', { class: 'role-tag ' + (ally ? 'is-ally' : 'is-enemy'), text: ally ? '味方CPU' : '相手CPU' }));
       }
       if (!cpuMode && i > 0) parts.push(typeSeg(i));
       if (p.type === 'human') {
@@ -406,7 +406,7 @@
       const lu = lineup();
       const humans = lu.filter(function (p) { return p.type === 'human'; }).length;
       const cpus = lu.length - humans;
-      let text = '対戦構成：' + (cpus ? '人間' + humans + '人＋CPU' + cpus + '人' : '人間' + humans + '人');
+      let text = '対戦メンバー：' + (cpus ? '人間' + humans + '人＋CPU' + cpus + '人' : '人間' + humans + '人');
       if (cpus) {
         text += '（' + lu.filter(function (p) { return p.type === 'cpu'; }).map(function (p) {
           return S4.cpuCharacter(p.level).icon + ' ' + p.name + ' ' + S4.cpuLevelLabel(p.level);
@@ -462,12 +462,12 @@
         if (opts.onTutorial) {
           const done = typeof opts.tutorialDone === 'function' ? opts.tutorialDone() : !!opts.tutorialDone;
           const b = h('button', { class: 'howto-tut-btn' + (done ? ' is-done' : ''), type: 'button' }, [
-            h('span', { class: 'howto-tut-kicker', text: '実際に遊んで覚えよう！' }),
+            h('span', { class: 'howto-tut-kicker', ruby: '実際に遊んで覚えよう！' }),
             h('span', { class: 'howto-tut-main' }, [
               h('span', { class: 'howto-tut-icon', text: '🐣', 'aria-hidden': 'true' }),
               h('span', { class: 'howto-tut-body' }, [
                 h('span', { class: 'howto-tut-title', text: 'チュートリアル' }),
-                h('span', { class: 'howto-tut-desc', text: 'ピコと一緒に、基本ルールを練習！' })
+                h('span', { class: 'howto-tut-desc', ruby: 'ピコと一緒に、基本ルールを練習！' })
               ]),
               h('span', { class: 'howto-tut-state', text: done ? 'クリア済み・もう一度練習する' : 'はじめての人におすすめ！' })
             ])
@@ -482,8 +482,8 @@
         const b = h('button', { class: 'howto-cat', type: 'button', dataset: { cat: c.id } }, [
           h('span', { class: 'howto-cat-icon', text: c.icon, 'aria-hidden': 'true' }),
           h('span', { class: 'howto-cat-body' }, [
-            h('span', { class: 'howto-cat-title', text: c.title }),
-            h('span', { class: 'howto-cat-desc', text: c.desc })
+            h('span', { class: 'howto-cat-title', ruby: c.title }),
+            h('span', { class: 'howto-cat-desc', ruby: c.desc })
           ]),
           h('span', { class: 'howto-cat-count', text: c.pages.length + 'ページ' })
         ]);
@@ -515,10 +515,10 @@
       const s = slides[list[howto.page]];
       stage.innerHTML = '';
       const text = h('div', { class: 'howto-text' });
-      s.text.forEach(function (t) { text.appendChild(h('p', { html: t })); });
+      s.text.forEach(function (t) { text.appendChild(S4.Furigana.decorate(h('p', { html: t }))); });
       stage.appendChild(h('div', { class: 'howto-slide' }, [
         h('div', { class: 'howto-step', text: 'STEP ' + (howto.page + 1) }),
-        h('h3', { class: 'howto-title', text: s.title }),
+        h('h3', { class: 'howto-title', ruby: s.title }),
         h('div', { class: 'howto-illus' }, s.illus()),
         text
       ]));
@@ -661,18 +661,18 @@
     const st = getPrefs();
     const rows = [];
     const row = function (label, ctrl, extra) {
-      rows.push(h('div', { class: 'setting-row' + (extra ? ' ' + extra : '') }, [h('div', { class: 'setting-label' }, label), ctrl]));
+      rows.push(h('div', { class: 'setting-row' + (extra ? ' ' + extra : '') }, [h('div', { class: 'setting-label' }, label.map(function (x) { return typeof x === 'string' ? S4.R(x) : x; })), ctrl]));
     };
     const flip = function (fn) { return function (v) { fn(v); redraw(); }; };
-    row(['BGM', h('small', { text: '音楽' })], toggleBtn(st.bgmEnabled, 'bgm', 'BGM', flip(handlers.onBgm)));
+    row(['BGM', h('small', { ruby: '音楽' })], toggleBtn(st.bgmEnabled, 'bgm', 'BGM', flip(handlers.onBgm)));
     row(['BGMの音量'], volumeSlider(st.bgmVolume, 'bgmVolume', 'BGMの音量', handlers.onBgmVolume, !st.bgmEnabled), 'setting-vol');
     row(['効果音'], toggleBtn(st.seEnabled, 'se', '効果音', function (v) { handlers.onSe(v); redraw(); if (v) S4.Audio.play('tap'); }));
     row(['効果音の音量'], volumeSlider(st.seVolume, 'seVolume', '効果音の音量', handlers.onSeVolume, !st.seEnabled), 'setting-vol');
     if (handlers.onSpeed) {
-      row(['CPUの速さ', h('small', { text: '思考・操作の待ち時間' })], speedSeg(st.cpuSpeed, function (v) { handlers.onSpeed(v); redraw(); }), 'setting-speed');
+      row(['CPUの速さ', h('small', { ruby: 'CPUが考える時間の長さ' })], speedSeg(st.cpuSpeed, function (v) { handlers.onSpeed(v); redraw(); }), 'setting-speed');
     }
-    row(['演出', h('small', { text: 'シンプル：光や動きを控えめに' })], choiceSeg([
-      { v: 'standard', label: '標準' },
+    row(['演出', h('small', { ruby: 'シンプル：光や動きを少なくする' })], choiceSeg([
+      { v: 'standard', label: 'ふつう' },
       { v: 'simple', label: 'シンプル' }
     ], st.effectMode, 'effectMode', '演出モード', function (v) { handlers.onEffectMode(v); redraw(); }));
     row(['CPUのセリフ'], toggleBtn(st.cpuSpeechEnabled, 'speech', 'CPUのセリフ', flip(handlers.onSpeech)));
@@ -688,8 +688,8 @@
     if (!all.length || (off.length < all.length && !(enabled && fileMode))) return null;
     const text = enabled
       ? (fileMode ? '※ ファイルとして直接開いた場合はBGMを再生できません（Webサーバー経由で開くと再生されます）。' : '※ BGMの音源を読み込めませんでした（BGMなしで遊べます）。')
-      : '※ BGMの音源は未配置です（音源を配置して有効にすると再生されます）。';
-    return h('p', { class: 'setting-note bgm-note', text: text });
+      : '※ BGMの音源がありません（音源を入れると再生されます）。';
+    return h('p', { class: 'setting-note bgm-note', ruby: text });
   }
 
   function renderSettings(state, handlers) {
@@ -698,22 +698,28 @@
     box.innerHTML = '';
     const redraw = function () { renderSettings(getPrefs, handlers); };
     soundPanel(getPrefs, handlers, redraw).forEach(function (r) { box.appendChild(r); });
+    // ふりがな（Ver.2.3.1）：タイトルから開く設定だけに置く
+    const st = getPrefs();
+    box.appendChild(h('div', { class: 'setting-row' }, [
+      h('div', { class: 'setting-label' }, ['ふりがな', h('small', { ruby: 'むずかしい漢字に読み方を表示する' })]),
+      toggleBtn(st.furiganaEnabled, 'furigana', 'ふりがな', function (v) { handlers.onFurigana(v); S4.Audio.play('tap'); redraw(); })
+    ]));
     const test = h('button', { class: 'btn btn-ghost', type: 'button', text: '音のテスト' });
     test.addEventListener('click', function () {
       S4.Audio.unlock();
       S4.Audio.play('pair');
     });
-    box.appendChild(h('div', { class: 'setting-row' }, [h('div', { class: 'setting-label', text: 'サウンド確認' }), test]));
+    box.appendChild(h('div', { class: 'setting-row' }, [h('div', { class: 'setting-label', ruby: 'サウンドの確認' }), test]));
     const note = bgmNote();
     if (note) box.appendChild(note);
-    box.appendChild(h('p', { class: 'setting-note', text: '設定はこの端末のブラウザに保存されます。' }));
+    box.appendChild(h('p', { class: 'setting-note', ruby: '設定はこの端末のブラウザに保存されます。' }));
     if (handlers.onTransfer) {
       // データ引き継ぎ（Ver.2.3.0）：記録を消すリセットと間違えないよう、枠で分けて上に置く
       const tr = h('button', { class: 'btn btn-gold', type: 'button', text: 'データ引き継ぎを開く', dataset: { action: 'transfer' } });
       tr.addEventListener('click', tap(handlers.onTransfer));
       box.appendChild(h('div', { class: 'setting-transfer' }, [
-        h('h3', { text: '🔑 データ引き継ぎ' }),
-        h('p', { text: 'プレイ記録や実績を、別の端末へ引き継ぐことができます。' }),
+        h('h3', { ruby: '🔑 データ引き継ぎ' }),
+        h('p', { ruby: 'プレイ記録や実績を、別の端末に移すことができます。' }),
         tr
       ]));
     }
@@ -754,7 +760,7 @@
       h('div', { class: 'pass-suit', text: o.player.symbol }),
       h('h2', { class: 'pass-title' }, [h('span', { class: 'pass-name', text: o.player.name }), 'の番です。']),
       warn,
-      h('p', { class: 'pass-desc', text: t ? '味方と相談して、秘密の数字を4つ選びます。' : '秘密の数字を4つ選びます。' }),
+      h('p', { class: 'pass-desc', text: t ? '味方と相談して、秘密の数字を4つえらびます。' : '秘密の数字を4つえらびます。' }),
       ready,
       quit
     ]));
@@ -821,7 +827,7 @@
     });
 
     const confirm = h('button', { class: 'btn btn-gold btn-lg hs-confirm', type: 'button', text: 'この4枚で決定！' });
-    const random = h('button', { class: 'btn btn-ghost', type: 'button', text: 'ランダム', 'aria-label': 'ランダムで4枚選ぶ' });
+    const random = h('button', { class: 'btn btn-ghost', type: 'button', text: 'ランダム', 'aria-label': 'ランダムで4枚えらぶ' });
     const reset = h('button', { class: 'btn btn-text', type: 'button', text: 'リセット' });
 
     random.addEventListener('click', tap(function () {
@@ -872,11 +878,11 @@
       allyBox = h('div', { class: 'hs-ally color-' + a.color }, [
         h('div', { class: 'hs-ally-name', text: (a.cpu ? '味方CPU：' : '味方：') + a.name }),
         h('div', { class: 'hs-ally-cards' }, [h('b', { text: a.symbol }), ' ' + a.values.join('・')]),
-        h('div', { class: 'hs-ally-note', text: '味方の手札を参考にして、自分の4枚を決めよう！' })
+        h('div', { class: 'hs-ally-note', text: '味方の手札をヒントにして、自分の4枚を決めよう！' })
       ]);
     } else if (o.team) {
       allyBox = h('div', { class: 'hs-ally is-pending' }, [
-        h('div', { class: 'hs-ally-note', text: o.team.label + '：味方と相談しながら選ぼう！' })
+        h('div', { class: 'hs-ally-note', text: o.team.label + '：味方と相談しながらえらぼう！' })
       ]);
     }
     inner.appendChild(h('div', { class: 'hs-wrap color-' + player.color + (o.team ? ' team-' + o.team.id : '') }, [
@@ -884,8 +890,8 @@
         o.total > 1 ? h('span', { class: 'hs-progress', text: 'PLAYER ' + (o.index + 1) + ' / ' + o.total }) : null,
         o.team ? h('span', { class: 'hs-team team-' + o.team.id, text: o.team.label }) : null,
         h('span', { class: 'hs-badge' }, [h('b', { text: player.symbol }), ' ' + player.name]),
-        h('h2', { text: '秘密の数字を4つ選ぼう' }),
-        h('p', { class: 'hs-hint', text: '対戦が始まると自分のカードも見られません。選んだ数字をしっかり覚えよう！' })
+        h('h2', { text: '秘密の数字を4つえらぼう' }),
+        h('p', { class: 'hs-hint', text: '対戦が始まると、自分のカードも見られません。えらんだ数字をしっかりおぼえよう！' })
       ]),
       allyBox,
       grid,
@@ -1040,10 +1046,10 @@
       return p.stats.attacks === 0 ? '－' : Math.round((p.stats.hits / p.stats.attacks) * 100) + '%';
     });
     row('コンボ数', function (p) { return p.stats.maxCombo + ' COMBO'; });
-    row('獲得ペア数', function (p) { return p.pairs + 'ペア'; });
+    row('そろえたペア', function (p) { return p.pairs + 'ペア'; });
     row('残りカード', function (p) { return p.remaining + '枚'; });
     if (multi) {
-      row('撃破人数', function (p) { return p.stats.knockouts + '人'; });
+      row('倒した人数', function (p) { return p.stats.knockouts + '人'; });
       row('生存ターン', function (p) { return p.stats.turnsPlayed + 'ターン'; });
     }
     if (tag) row('状態', function (p) { return p.eliminated ? '脱落' : '生存'; });
@@ -1114,7 +1120,7 @@
       no.addEventListener('click', tap(function () { closeModal(); resolve(false); }));
       openModal([
         h('h3', { class: 'modal-title', text: '確認' }),
-        h('p', { class: 'modal-text', text: message }),
+        h('p', { class: 'modal-text', ruby: message }),
         h('div', { class: 'modal-actions' }, [no, yes])
       ], rotation).classList.add('is-confirm');
     });
@@ -1162,7 +1168,7 @@
     if (handlers.onStageSelect) {
       stageSel = h('button', { class: 'btn btn-ghost menu-item menu-stage', type: 'button', text: 'ステージ選択に戻る' });
       stageSel.addEventListener('click', tap(function () {
-        confirmDialog(ct.stage || '対戦を中断してステージ選択に戻りますか？', rotation, '戻る').then(function (ok) {
+        confirmDialog(ct.stage || '対戦をやめて、ステージ選択に戻りますか？', rotation, '戻る').then(function (ok) {
           if (ok) handlers.onStageSelect();
           else openMenu(rotation, prefs, handlers);
         });
@@ -1170,7 +1176,7 @@
     }
     const title = h('button', { class: 'btn btn-ghost menu-item menu-title', type: 'button', text: L.title || 'タイトルに戻る' });
     title.addEventListener('click', tap(function () {
-      confirmDialog(ct.title || '対戦を中断してタイトルに戻りますか？', rotation, L.titleOk || '戻る', L.titleNo).then(function (ok) {
+      confirmDialog(ct.title || '対戦をやめて、タイトルに戻りますか？', rotation, L.titleOk || '戻る', L.titleNo).then(function (ok) {
         if (ok) handlers.onTitle();
         else openMenu(rotation, prefs, handlers);
       });
@@ -1207,12 +1213,12 @@
       }
       openModal([
         h('div', { class: 'spec-elim', text: 'ELIMINATED...' }),
-        h('p', { class: 'modal-text', text: 'すべての人間プレイヤーが脱落しました。' }),
+        h('p', { class: 'modal-text', ruby: '人間のプレイヤーは、みんな脱落しました。' }),
         // タッグ戦：味方CPUが生存していれば、チームの勝敗はまだ決まっていない
-        tag ? h('p', { class: 'modal-text spec-tag', text: '残りのCPUが対戦を続けています。' }) : null,
+        tag ? h('p', { class: 'modal-text spec-tag', ruby: '残りのCPUが対戦を続けています。' }) : null,
         // Ver.2.0.1：味方が勝てばチームの勝利になることを案内する（人間の脱落だけで DEFEAT にはしない）
-        tag ? h('p', { class: 'modal-text spec-cheer' }, [h('b', { text: 'まだ勝負は終わっていない！' }), h('br'), '味方の探偵を応援しよう！']) : null,
-        h('p', { class: 'modal-text spec-q', text: tag ? 'チームの勝敗が決まるまでどうしますか？' : '残りのCPU同士の対戦をどうしますか？' }),
+        tag ? h('p', { class: 'modal-text spec-cheer' }, [h('b', { text: 'まだ勝負は終わっていない！' }), h('br'), S4.R('味方の探偵を応援しよう！')]) : null,
+        h('p', { class: 'modal-text spec-q', ruby: tag ? 'チームの勝敗が決まるまでどうしますか？' : '残りのCPUどうしの対戦をどうしますか？' }),
         h('div', { class: 'menu-list' }, [
           btn('btn-gold', '最後まで観戦する', 'watch'),
           btn('btn-ghost', '結果までスキップ', 'skip'),

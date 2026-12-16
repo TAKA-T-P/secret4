@@ -109,9 +109,9 @@
     lost(anyLess(r.duelWinsByCpu, q.duelWinsByCpu), 'ライバル別の勝利数');
     less('攻撃成功', r.totalHits, q.totalHits, '回');
     less('最高コンボ', r.maxCombo, q.maxCombo, ' COMBO');
-    less('ペア獲得', r.totalPairs, q.totalPairs, '組');
+    less('そろえたペア', r.totalPairs, q.totalPairs, '組');
     less('ガード成功', r.totalGuardBlocks, q.totalGuardBlocks, '回');
-    less('相手の撃破', r.totalKnockouts, q.totalKnockouts, '人');
+    less('倒した相手', r.totalKnockouts, q.totalKnockouts, '人');
     lost(anyLess(r.specials, q.specials) || anyLess(r.challenges, q.challenges), '特別な勝利の回数');
     lost(missing(cur.records.achievements.unlockedIds, next.records.achievements.unlockedIds), '獲得した実績のうち#種類');
     lost(missing(flags(cur, ['win']), flags(next, ['win'])), 'クリアしたステージのうち#つ（手がかり・アイテムも）');

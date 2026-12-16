@@ -66,7 +66,7 @@
         self.pending = null;
         r('back');
       });
-      p.hint = h('span', { class: 'tp-do', hidden: true, text: '光っているところを操作してね' });
+      p.hint = h('span', { class: 'tp-do', hidden: true, text: '光っているところをタップしてね' });
       const ch = pico();
       this.el = h('aside', { id: 'tut-panel', class: 'tut-panel', hidden: true, 'aria-label': 'チュートリアルの説明' }, [
         h('div', { class: 'tp-head' }, [
@@ -112,7 +112,7 @@
       this.cancel();
       const p = this.parts;
       this.setLesson(step.lesson);
-      p.text.textContent = step.text;
+      S4.Furigana.fill(p.text, step.text);
       renderVisual(p.visual, step.visual, ctx);
       p.hint.hidden = true;
       p.next.hidden = false;
@@ -131,12 +131,12 @@
       this.cancel();
       const p = this.parts;
       this.setLesson(step.lesson);
-      p.text.textContent = step.text || '';
+      S4.Furigana.fill(p.text, step.text || '');
       renderVisual(p.visual, null, ctx);
       p.next.hidden = true;
       p.back.hidden = true;
       p.hint.hidden = step.type !== 'do';
-      p.hint.textContent = step.type === 'do' ? '光っているところを操作してね' : '';
+      p.hint.textContent = step.type === 'do' ? '光っているところをタップしてね' : '';
       this.el.classList.toggle('is-do', step.type === 'do');
       this.el.classList.toggle('is-pico', step.type === 'pico');
       this.el.classList.remove('is-say');
@@ -226,10 +226,10 @@
         S4.charAvatar(ch, 'tut-pico-avatar'),
         h('div', { class: 'tut-pico-name' }, [h('b', { text: ch.icon + ' ' + ch.name }), h('span', { text: S4.TUTORIAL_CONFIG.partnerLabel })])
       ]),
-      h('div', { class: 'tut-bubble' }, S4.TUTORIAL_INTRO.map(function (t) { return h('p', { text: t }); })),
+      h('div', { class: 'tut-bubble' }, S4.TUTORIAL_INTRO.map(function (t) { return h('p', { ruby: t }); })),
       h('ul', { class: 'tut-facts' }, [
-        h('li', { text: '2人対戦・初心者ルール（1～8）' }),
-        h('li', { text: '全7STEP・5～8分くらい' })
+        h('li', { ruby: '2人対戦・初心者ルール（1～8）' }),
+        h('li', { ruby: '全7STEP・5～8分くらい' })
       ]),
       h('div', { class: 'tut-actions' }, [start, back])
     ]));
@@ -254,21 +254,21 @@
       h('div', { class: 'tut-clear-sub', text: 'チュートリアルクリア！' }),
       h('div', { class: 'tut-pico tut-pico-row' }, [
         S4.charAvatar(ch, 'tut-pico-avatar'),
-        h('p', { class: 'tut-clear-msg', text: '「シークレット4の基本をマスターしたね！」' })
+        h('p', { class: 'tut-clear-msg', ruby: '「シークレット4の基本をマスターしたね！」' })
       ]),
       h('div', { class: 'tut-learned' }, [
         h('div', { class: 'tut-learned-cap', text: '学んだこと' }),
-        h('ul', {}, S4.TUTORIAL_CONFIG.learned.map(function (t) { return h('li', {}, [h('span', { class: 'tl-check', text: '✓', 'aria-hidden': 'true' }), t]); }))
+        h('ul', {}, S4.TUTORIAL_CONFIG.learned.map(function (t) { return h('li', {}, [h('span', { class: 'tl-check', text: '✓', 'aria-hidden': 'true' }), S4.R(t)]); }))
       ]),
       h('div', { class: 'tut-clear-actions' }, [
-        bigBtn('btn-gold', 'CPU対戦に挑戦する', '今度は自分の力でピコに勝ってみよう！', handlers.onCpu),
+        bigBtn('btn-gold', 'CPU対戦に挑戦する', '今度は自分の力で、ピコに勝ってみよう！', handlers.onCpu),
         bigBtn('btn-mission', '名探偵への道へ', '探偵たちと一緒に、4つの秘宝の謎を解こう！', handlers.onMission),
         h('div', { class: 'tut-clear-row' }, [smallBtn('もう一度練習する', handlers.onAgain, 'tut-again'), smallBtn('タイトルに戻る', handlers.onTitle, 'tut-title')])
       ]),
       h('div', { class: 'tut-more' }, [
-        h('p', { text: '3人対戦では、違うマークの場札から1枚ずつめくり、自由に相手を選んで攻撃できるよ。' }),
-        h('p', { text: '4人対戦では、2人で協力するタッグ戦になるよ。' }),
-        h('p', { text: 'あそびかたで詳しいルールを確認してね！' }),
+        h('p', { ruby: '3人対戦では、ちがうマークの場札から1枚ずつめくり、自由に相手をえらんで攻撃できるよ。' }),
+        h('p', { ruby: '4人対戦では、2人で協力するタッグ戦になるよ。' }),
+        h('p', { ruby: 'くわしいルールは「あそびかた」で確認してね！' }),
         h('div', { class: 'tut-clear-row' }, [smallBtn('3人対戦のルール', function () { handlers.onHowto('three'); }, 'tut-howto-three'), smallBtn('4人対戦（タッグ戦）のルール', function () { handlers.onHowto('tag'); }, 'tut-howto-tag')])
       ])
     ]));
@@ -285,8 +285,8 @@
     S4.UI.openModal([
       h('h3', { class: 'modal-title', text: 'はじめて遊ぶ人へ' }),
       h('div', { class: 'tut-offer-pico' }, [S4.charAvatar(ch, 'tut-offer-avatar')]),
-      h('p', { class: 'modal-text', text: 'シークレット4の遊び方を、実際にカードを操作しながら覚えよう！' }),
-      h('p', { class: 'modal-text', text: 'ピコと一緒に練習すれば、基本のルールが分かるよ！' }),
+      h('p', { class: 'modal-text', ruby: 'シークレット4の遊び方を、実際にカードを動かしながら覚えよう！' }),
+      h('p', { class: 'modal-text', ruby: 'ピコと一緒に練習すれば、基本のルールが分かるよ！' }),
       h('div', { class: 'menu-list' }, [play, later])
     ], 0).classList.add('tut-offer');
   }
@@ -298,7 +298,7 @@
     title.addEventListener('click', tap(function () { S4.UI.closeModal(); handlers.onTitle(); }));
     S4.UI.openModal([
       h('h3', { class: 'modal-title', text: 'チュートリアル' }),
-      h('p', { class: 'modal-text', text: 'チュートリアルを続けられませんでした。最初からやり直してください。' }),
+      h('p', { class: 'modal-text', ruby: 'チュートリアルを続けられませんでした。最初からやり直してください。' }),
       h('div', { class: 'menu-list' }, [again, title])
     ], 0).classList.add('tut-error');
   }

@@ -82,10 +82,10 @@
     teamPerfectWin: '味方と力を合わせ、チームの8枚すべてを守って勝利しよう！',
     teamMiracleWin: 'チームの残りが1枚だけでも、最後まであきらめずに勝利しよう！',
     teamComeback: 'チームの1人が脱落したところから、逆転勝利をつかもう！',
-    doubleKnockout: '3人対戦やタッグ戦で、1ターンの連続攻撃で相手2人を撃破しよう！',
+    doubleKnockout: '3人対戦やタッグ戦で、1ターンの連続攻撃で相手を2人倒そう！',
     tripleMaxWins: '3人対戦で、相手を2人ともファントムにして挑戦しよう！',
-    tagVsDoubleMaxWins: 'タッグ戦で、敵を2人ともファントムにして挑戦しよう！（味方のレベルは自由）',
-    perfectVsMaxWins: '「基本ルール」でファントムと対戦し、4枚の秘密をすべて守りきろう！（初心者ルールは対象外）'
+    tagVsDoubleMaxWins: 'タッグ戦で、相手チームを2人ともファントムにして挑戦しよう！（味方はだれでもOK）',
+    perfectVsMaxWins: '「基本ルール」でファントムと対戦し、4枚の秘密をすべて守りきろう！（初心者ルールは数えないよ）'
   };
   function hint(c) {
     switch (c.type) {
@@ -94,13 +94,13 @@
       case 'tripleWins': return '3人対戦で、最後の1人になるまで勝ち残ろう！';
       case 'tagWins': return '自分が途中で脱落しても、味方が勝てばチームの勝利だよ！';
       case 'cpuWins': return '2人対戦で「' + S4.cpuCharacter(c.level).name + '」に挑戦してみよう！';
-      case 'hits': return '勝てなかった対戦の攻撃成功も、ちゃんと積み重なるよ。';
+      case 'hits': return '勝てなかった対戦での攻撃成功も、ちゃんと数えるよ。';
       case 'maxCombo': return c.target >= 5
         ? '2人対戦では最大4 COMBO。3人対戦やタッグ戦で、' + c.target + ' COMBOに挑戦してみよう！'
-        : '推理に成功したら「連続攻撃する」を選んで、続けて当ててみよう！';
-      case 'knockouts': return '自分の攻撃で相手の最後の1枚を当てると、撃破になるよ。';
+        : '推理に成功したら「連続攻撃する」をえらんで、続けて当ててみよう！';
+      case 'knockouts': return '自分の攻撃で相手の最後の1枚を当てると、倒した人数が増えるよ。';
       case 'pairs': return '場札の数字を覚えて、同じ数字のペアをそろえよう！';
-      case 'guardBlocks': return 'ペアをそろえたターンは、最初の推理が外れてもガードが守ってくれる！';
+      case 'guardBlocks': return 'ペアをそろえたターンは、最初の推理がはずれてもガードが守ってくれる！';
       case 'rivals': return '2人対戦で、ピコからファントムまで全員に5勝ずつしよう！';
       case 'tutorial': return '「あそびかた」のチュートリアルで、ピコと練習してみよう！';
       case 'chapter': return '「名探偵への道」の第' + c.chapter + '章に挑戦しよう！';
@@ -132,9 +132,9 @@
     };
     if (unlocked) return out;
     if (kind === 'combo') {
-      out.now = '現在の最高記録：' + v + ' COMBO';
+      out.now = '今の最高記録：' + v + ' COMBO';
     } else if (kind === 'count') {
-      out.now = '現在：' + Math.min(v, c.target) + '／' + c.target + unit;
+      out.now = '今の記録：' + Math.min(v, c.target) + '／' + c.target + unit;
       if (v < c.target) out.rest = 'あと' + (c.target - v) + unit + 'で獲得！';
     }
     return out;

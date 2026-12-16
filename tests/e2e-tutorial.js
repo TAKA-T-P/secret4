@@ -24,7 +24,7 @@
 'use strict';
 const path = require('path');
 const fs = require('fs');
-const { chromium, webkit } = require('playwright');
+const { chromium, webkit } = require('./e2e-playwright');
 
 const engineName = process.argv[2] || 'webkit';
 const outDir = process.argv[3] || path.join(__dirname, 'screenshots');

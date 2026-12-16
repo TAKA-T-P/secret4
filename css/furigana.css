@@ -1,0 +1,32 @@
+/* =========================================================
+ * SECRET 4 - furigana.css（Ver.2.3.1）
+ * ふりがな（ruby・rt）。付ける場所は js/furigana.js を使った文章だけ。
+ * 行間を広げるのも has-furigana（ふりがなのある文章）だけで、OFFのときは元の行間に戻る。
+ * ========================================================= */
+ruby { ruby-position: over; ruby-align: center; }
+rt { font-size: max(0.55em, 7px); font-weight: 600; line-height: 1.1; letter-spacing: 0; padding: 0 0.15em; -webkit-user-select: none; user-select: none; }
+
+body.furigana-off rt { display: none; }
+
+/* 読むことが中心の文章：ふりがなが前の行と重ならない行間 */
+body:not(.furigana-off) p.has-furigana,
+body:not(.furigana-off) li.has-furigana { line-height: 1.95; }
+body:not(.furigana-off) .st-text { line-height: 2.1; }
+/* 実績の詳細：名前のふりがなが、上のレアリティの札に重ならないようにする */
+body:not(.furigana-off) .dd-name.has-furigana { margin-top: 14px; line-height: 1.5; }
+/* 高さの低い縦画面：実績の詳細が収まるように、余白とバッジだけをつめる（文字の大きさはそのまま） */
+@media (max-height: 600px) and (orientation: portrait) {
+  body:not(.furigana-off) .modal-box.df-detail { gap: 4px; padding-top: 12px; padding-bottom: 12px; }
+  body:not(.furigana-off) .df-detail .ach-badge.is-hero { width: 76px; height: 76px; }
+  body:not(.furigana-off) .df-detail p.has-furigana { line-height: 1.75; }
+  body:not(.furigana-off) .df-detail .dd-name { margin-top: 8px; }
+  body:not(.furigana-off) .df-detail .dd-desc { margin-bottom: 6px; }
+  body:not(.furigana-off) .df-detail .dd-progress,
+  body:not(.furigana-off) .df-detail .dd-got { margin-bottom: 8px; padding: 6px 10px; }
+}
+/* それでもあふれるとき（Safari はふりがなの分だけ行が高くなる）は、本文だけをスクロールし、「閉じる」はいつも見えるようにする */
+body:not(.furigana-off) .df-detail .menu-list { position: sticky; bottom: -10px; z-index: 1; }
+/* チュートリアルの説明パネル：パネルの高さ（＝対戦画面の大きさ）は変えず、パネルの中の余白と行間だけをつめる */
+body:not(.furigana-off) .tut-panel { gap: 3px; padding-top: 4px; padding-bottom: 5px; }
+body:not(.furigana-off) .tut-panel .tp-text.has-furigana { line-height: 1.65; }
+body:not(.furigana-off) .tut-panel .tp-visual { margin-top: 0; }

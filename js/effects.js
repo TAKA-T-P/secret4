@@ -16,6 +16,7 @@
         if (k === 'class') el.className = v;
         else if (k === 'text') el.textContent = v;
         else if (k === 'html') el.innerHTML = v;
+        else if (k === 'ruby') S4.Furigana.fill(el, v); // ふりがな付きの文章（Ver.2.3.1）
         else if (k === 'style' && typeof v === 'object') {
           Object.keys(v).forEach(function (sk) {
             if (sk.indexOf('--') === 0) el.style.setProperty(sk, v[sk]);

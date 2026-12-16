@@ -68,7 +68,7 @@
 
   /** 2つのタブの一番下に表示する説明 */
   function note() {
-    return h('p', { class: 'df-note', text: 'CPU対戦と名探偵への道の成果を記録します。勝てなかった対戦の成功も積み重なります。' });
+    return h('p', { class: 'df-note', ruby: 'CPU対戦と名探偵への道の成果を記録します。勝てなかった対戦での成功も、ちゃんと数えます。' });
   }
 
   /* ---------------- プレイ記録 ---------------- */
@@ -77,7 +77,7 @@
     const r = store().state.records;
     const row = function (key, label, value, unit, icon, desc) {
       return h('div', { class: 'df-row' + (desc ? ' has-desc' : ''), dataset: { record: key } }, [
-        h('span', { class: 'df-row-label' }, [icon ? h('span', { class: 'df-ico', text: icon }) : null, label, desc ? h('small', { class: 'df-row-desc', text: desc }) : null]),
+        h('span', { class: 'df-row-label' }, [icon ? h('span', { class: 'df-ico', text: icon }) : null, label, desc ? h('small', { class: 'df-row-desc', ruby: desc }) : null]),
         h('b', {}, [String(value), h('small', { text: unit })])
       ]);
     };
@@ -88,19 +88,19 @@
     const fresh = JSON.stringify(r) === JSON.stringify(S4.Records.empty());
     return [
       h('div', { class: 'df-wins' }, [h('span', { text: 'これまでの勝利数' }), h('b', { dataset: { record: 'wins' } }, [String(r.wins), h('small', { text: '勝' })])]),
-      fresh ? h('p', { class: 'df-msg', text: 'ここには、これから君が積み重ねていく成果が記録されるよ！' }) : null,
+      fresh ? h('p', { class: 'df-msg', ruby: 'ここには、これからの君の成果が記録されるよ！' }) : null,
       h('div', { class: 'df-sections' }, [
         section('対戦形式別', null, [
           row('duel', '2人対戦', r.winsByFormat.duel, '勝'),
           row('triple', '3人対戦', r.winsByFormat.triple, '勝'),
           row('tag', 'タッグ戦', r.winsByFormat.tag, '勝')
         ]),
-        section('積み重ねた成果', null, [
+        section('これまでの成果', null, [
           row('hits', '攻撃成功', r.totalHits, '回', '🔍'),
           row('maxCombo', '最高コンボ', r.maxCombo, ' COMBO', '⚡'),
-          row('pairs', 'ペア獲得', r.totalPairs, '組', '🃏'),
+          row('pairs', 'そろえたペア', r.totalPairs, '組', '🃏'),
           row('guards', 'ガード成功', r.totalGuardBlocks, '回', '🛡️'),
-          row('knockouts', '相手の撃破', r.totalKnockouts, '人', '🎯')
+          row('knockouts', '倒した相手', r.totalKnockouts, '人', '🎯')
         ]),
         section('ライバル対戦記録', '1対1での勝利数', S4.Records.CPU_LEVELS.map(function (lv) {
           const ch = S4.cpuCharacter(lv);
@@ -162,7 +162,7 @@
         ], function () { view.category = x.id; drawGrid(); });
       })),
       h('div', { class: 'df-line' }, [
-        h('div', { class: 'seg df-owned', role: 'group', 'aria-label': '獲得状況' }, [['all', 'すべて'], ['got', '獲得済み'], ['locked', '未獲得']].map(function (x) {
+        h('div', { class: 'seg df-owned', role: 'group', 'aria-label': '獲得状況' }, [['all', 'すべて'], ['got', '獲得済み'], ['locked', 'まだ']].map(function (x) {
           const on = view.owned === x[0];
           return button({ class: 'seg-btn' + (on ? ' is-selected' : ''), 'aria-pressed': on ? 'true' : 'false', dataset: { owned: x[0] } }, x[1], function () { view.owned = x[0]; drawGrid(); });
         })),
@@ -187,7 +187,7 @@
         h('div', { class: 'df-grid' }, defs.map(cell))
       ]);
     });
-    fill('df-grid', shown.length ? groups : [h('p', { class: 'df-msg', text: view.owned === 'got' ? 'ここに入る実績は、これから集めていこう！' : 'この条件に合う実績はありません。' })]);
+    fill('df-grid', shown.length ? groups : [h('p', { class: 'df-msg', ruby: view.owned === 'got' ? 'ここに入る実績は、これから集めていこう！' : 'この条件に合う実績はありません。' })]);
   }
 
   function cell(def) {
@@ -195,13 +195,13 @@
     const isNew = ach().unseenIds.indexOf(def.id) >= 0;
     return button({
       class: 'df-cell' + (got ? ' is-got' : ' is-locked'),
-      'aria-label': def.name + '（' + A.rarity(def.rarity).label + '・' + (got ? '獲得済み' : '未獲得') + '）',
+      'aria-label': def.name + '（' + A.rarity(def.rarity).label + '・' + (got ? '獲得済み' : 'まだ獲得していない') + '）',
       dataset: { id: def.id, got: got ? 'true' : 'false' }
     }, [
       isNew ? h('span', { class: 'df-new', text: 'NEW！' }) : null,
       S4.AchievementBadge.create(def, { locked: !got }),
       h('span', { class: 'df-name', text: def.name }),
-      h('span', { class: 'df-state', text: got ? '✓ 獲得済み' : '未獲得' })
+      h('span', { class: 'df-state', text: got ? '✓ 獲得済み' : 'まだ' })
     ], function () { openDetail(def); });
   }
 
@@ -216,13 +216,13 @@
       S4.AchievementBadge.create(def, { locked: !got, cls: 'is-hero', glow: got }),
       h('div', { class: 'dd-text' }, [
         S4.AchievementEffects.rarityTag(def.rarity),
-        h('h3', { class: 'dd-name', text: def.name }),
-        h('p', { class: 'dd-desc', text: def.description }),
-        got ? h('div', { class: 'dd-got' }, [h('b', { text: '達成済み' })]) : h('div', { class: 'dd-progress', dataset: { kind: p.kind } }, [
-          p.now ? h('div', { class: 'dd-now', text: p.now }) : null,
-          p.ratio == null ? null : bar(Math.min(p.value, p.target), p.target, '現在の進み具合'),
-          p.rest ? h('div', { class: 'dd-rest', text: p.rest }) : null,
-          p.hint ? h('p', { class: 'dd-hint', text: p.hint }) : null
+        h('h3', { class: 'dd-name', ruby: def.name }),
+        h('p', { class: 'dd-desc', ruby: def.description }),
+        got ? h('div', { class: 'dd-got' }, [h('b', { ruby: '達成済み' })]) : h('div', { class: 'dd-progress', dataset: { kind: p.kind } }, [
+          p.now ? h('div', { class: 'dd-now', ruby: p.now }) : null,
+          p.ratio == null ? null : bar(Math.min(p.value, p.target), p.target, '今の進み具合'),
+          p.rest ? h('div', { class: 'dd-rest', ruby: p.rest }) : null,
+          p.hint ? h('p', { class: 'dd-hint', ruby: p.hint }) : null
         ]),
         h('div', { class: 'menu-list' }, [close])
       ])

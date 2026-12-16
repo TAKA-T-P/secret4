@@ -23,7 +23,7 @@
 'use strict';
 const path = require('path');
 const fs = require('fs');
-const { chromium, webkit } = require('playwright');
+const { chromium, webkit } = require('./e2e-playwright');
 
 const engineName = process.argv[2] || 'webkit';
 const outDir = process.argv[3] || path.join(__dirname, 'screenshots');
@@ -56,7 +56,7 @@ const PER = { 2: { beginner: 4, basic: 6 }, 3: { beginner: 4, basic: 5 }, 4: { b
 const TEAM_OF = ['black', 'red', 'black', 'red'];
 const TEAM_LABEL = { black: 'BLACK TEAM', red: 'RED TEAM' };
 const BTYPE_LABEL = { 2: '1対1の推理バトル', 3: '三つ巴の推理バトル', 4: '2対2のタッグバトル' };
-const SAME_HINT = { duel: '同じ列の場札は選べません。', free: '同じマークの場札は選べません。', tag: '同じチームの場札は選べません。' };
+const SAME_HINT = { duel: '同じ列の場札はえらべません。', free: '同じマークの場札はえらべません。', tag: '同じチームの場札はえらべません。' };
 const isTag = (cfg) => cfg.n === 4;
 /** 種類（人間／CPU）の並び */
 const typesOf = (cfg) => [0, 1, 2, 3].slice(0, cfg.n).map((i) => (i === 0 ? 'human' : cfg.types ? cfg.types[i - 1] : 'cpu'));
@@ -396,7 +396,7 @@ async function setup(page, cfg, label) {
   if (isTag(cfg)) {
     check(tm.heads.join() === 'BLACK TEAM,RED TEAM' && tm.vs === 1, label + 'team heads ' + tm.heads + ' vs ' + tm.vs);
     check(tm.rows.join() === '0:black,2:black,1:red,3:red', label + 'rows grouped by team ' + tm.rows);
-    const expRoles = cfg.mode === 'cpu' ? '0:,2:味方CPU,1:敵CPU,3:敵CPU' : '0:,2:,1:,3:';
+    const expRoles = cfg.mode === 'cpu' ? '0:,2:味方CPU,1:相手CPU,3:相手CPU' : '0:,2:,1:,3:';
     check(tm.roles.join() === expRoles, label + 'role tags ' + tm.roles);
   } else {
     check(tm.heads.length === 0 && tm.vs === 0 && tm.roles.every((x) => /:$/.test(x)), label + 'no team heads / role tags (not tag)');
@@ -505,7 +505,7 @@ async function playGame(page, cfg, label, vp, opts) {
         check(sup.length >= 1 && sup.every((d) => d.text.indexOf('SUPPORT MODE') >= 0 && d.text.indexOf('参謀として味方をサポートしよう！') >= 0), label + 'SUPPORT MODE for eliminated human with living teammate ' + JSON.stringify(sp.docks));
         specInfo.support = true;
       } else {
-        check(sp.tag === null && sp.q === '残りのCPU同士の対戦をどうしますか？' && sp.cheer === null, label + 'free spectate message: ' + sp.q);
+        check(sp.tag === null && sp.q === '残りのCPUどうしの対戦をどうしますか？' && sp.cheer === null, label + 'free spectate message: ' + sp.q);
       }
       if (vp.shots) await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-${cfg.key}-spectate.png`) });
       specResult = opts.onSpectate || 'skip';

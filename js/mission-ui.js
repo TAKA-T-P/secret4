@@ -106,7 +106,7 @@
   }
   function saveWarning() {
     const st = store();
-    if (st.lastError) toast('攻略記録を保存できませんでした（この端末のブラウザに保存できない状態です）。この画面を閉じると記録が失われることがあります。', 'warn');
+    if (st.lastError) toast('攻略記録を保存できませんでした。この画面を閉じると、今回の記録が消えることがあります。', 'warn');
   }
 
   /* ---------------- 進行（コントローラー） ---------------- */
@@ -124,7 +124,7 @@
       this.app = app;
       const st = store();
       st.load();
-      if (st.recovered) toast('攻略記録のデータが壊れていたため、新しい記録で始めます（元のデータは別の場所に残しています）。', 'warn');
+      if (st.recovered) toast('攻略記録を読みこめなかったので、新しい記録で始めます（元のデータは別の場所に残しています）。', 'warn');
       const self = this;
       if (st.needsLegacyNotice()) {
         // Ver.1.4.0 の攻略記録がある：新ルールでは記録を新しく始めることを一度だけ案内する（旧記録は変更しない）
@@ -136,8 +136,8 @@
         }));
         const box = S4.UI.openModal([
           h('h3', { class: 'modal-title', text: 'シークレット4のルールが新しくなりました！' }),
-          h('p', { class: 'legacy-text', text: '新ルールでは、攻略記録を新しく開始します。' }),
-          h('p', { class: 'legacy-text', text: 'これまでの攻略記録は端末内に保持されています。' }),
+          h('p', { class: 'legacy-text', ruby: '新しいルールでは、攻略記録も新しく始まります。' }),
+          h('p', { class: 'legacy-text', ruby: 'これまでの攻略記録は、この端末に残っています。' }),
           h('div', { class: 'menu-list' }, [ok])
         ], 0);
         box.classList.add('mission-legacy-box');
@@ -153,9 +153,9 @@
         }));
         const box2 = S4.UI.openModal([
           h('h3', { class: 'modal-title', text: 'ミッションが遊びやすくなりました！' }),
-          h('p', { class: 'legacy-text', text: '一部のステージのミッションを調整しました。' }),
-          h('p', { class: 'legacy-text', text: 'これまでに獲得した★や攻略記録は、そのまま引き継がれます。' }),
-          h('p', { class: 'legacy-text', text: '新しいミッションにも挑戦してみよう！' }),
+          h('p', { class: 'legacy-text', ruby: '一部のステージのミッションを調整しました。' }),
+          h('p', { class: 'legacy-text', ruby: 'これまでに獲得した★や攻略記録は、そのまま残ります。' }),
+          h('p', { class: 'legacy-text', ruby: '新しいミッションにも挑戦してみよう！' }),
           h('div', { class: 'menu-list' }, [ok2])
         ], 0);
         box2.classList.add('mission-legacy-box', 'mission-update-box');
@@ -196,7 +196,7 @@
       this.app.endBattle();
       this.app.game = null;
       if (!M().canStart(store().ensure(), id)) {
-        toast('このステージはまだ解放されていません。');
+        toast('このステージは、まだ遊べません。');
         return this.openSelect();
       }
       renderDetail(id, {
@@ -212,7 +212,7 @@
       // 前の挑戦が残っていれば先に確定させる（脱落後の観戦を打ち切った場合など）
       if (this.app.game) this.finalize(this.app.game);
       if (!st || !M().canStart(store().ensure(), id)) {
-        toast('このステージはまだ解放されていません。');
+        toast('このステージは、まだ遊べません。');
         return this.openSelect();
       }
       if (this._timer) clearTimeout(this._timer);
@@ -269,7 +269,7 @@
     openCheck: function (game, rotation, onClose) {
       const st = this.stage();
       const live = M().liveStatus(st, game, 0);
-      const stateLabel = { pending: '挑戦中', holding: '条件達成中', met: '条件達成中', failed: '今回は達成不可' };
+      const stateLabel = { pending: '挑戦中', holding: 'このまま勝てば達成！', met: 'このまま勝てば達成！', failed: '今回は達成できません' };
       const rec = store().record(st.id);
       const close = h('button', { class: 'btn btn-gold menu-item', type: 'button', text: 'ゲームに戻る', dataset: { action: 'mission-close' } });
       close.addEventListener('click', tap(function () { S4.UI.closeModal(); if (onClose) onClose(); }));
@@ -291,13 +291,13 @@
           h('span', { text: 'チームの残り手札：' + live.teamRemaining + '枚' }),
           h('span', { text: 'チームの攻撃成功：' + live.teamStats.hits + '回' }),
           h('span', { text: 'チーム最大コンボ：' + live.teamStats.maxCombo }),
-          h('span', { text: 'チームの撃破：' + live.teamStats.knockouts + '人' })
+          h('span', { text: 'チームで倒した人数：' + live.teamStats.knockouts + '人' })
         ]) : h('div', { class: 'mc-stats' }, [
-          h('span', { text: '現在の残り手札：' + live.remaining + '枚' }),
+          h('span', { text: '今の残り手札：' + live.remaining + '枚' }),
           h('span', { text: '今回の最大コンボ：' + live.stats.maxCombo }),
           h('span', { text: '攻撃：' + live.stats.hits + '／' + live.stats.attacks + '回成功' })
         ]),
-        h('p', { class: 'mc-foot', text: live.tag ? '★はチームが勝利したときに獲得できます（★の欄は獲得済みの★）。' : '★は勝利したときに獲得できます（★の欄は獲得済みの★）。' }),
+        h('p', { class: 'mc-foot', text: live.tag ? '★はチームが勝利したときにもらえます（左の★は、もう獲得した★）。' : '★は勝利したときにもらえます（左の★は、もう獲得した★）。' }),
         h('div', { class: 'menu-list' }, [close])
       ], rotation);
       box.classList.add('mission-check-box');
@@ -449,11 +449,11 @@
 
     confirmReset: function () {
       const self = this;
-      S4.UI.confirmDialog('名探偵への道の攻略記録・獲得した★・ストーリーの進捗がすべて削除されます。\n（通常対戦の設定・音量・CPUの速さは削除されません）\nデータ引き継ぎの「直前の記録に戻す」も使えなくなります。\n本当に削除しますか？', 0, '削除する').then(function (ok) {
+      S4.UI.confirmDialog('名探偵への道の攻略記録（獲得した★・ストーリーの進み具合）が、すべて消えます。\n（ふつうの対戦の設定・音量・CPUの速さは消えません）\nデータ引き継ぎの「直前の記録に戻す」も使えなくなります。\n本当にリセットしますか？', 0, 'リセットする').then(function (ok) {
         if (!ok) return;
         const done = store().reset();
         if (done) S4.TransferStore.dropBackup(); // 古いバックアップから記録が復活しないように
-        toast(done ? '攻略記録を削除しました。' : '攻略記録を削除しました（この端末には保存できない状態です）。');
+        toast(done ? '攻略記録をリセットしました。' : '攻略記録をリセットしました（この端末には保存できない状態です）。');
         self.openSelect();
       });
     },
@@ -509,7 +509,7 @@
       type: 'button',
       disabled: locked,
       'aria-disabled': locked ? 'true' : 'false',
-      'aria-label': 'STAGE ' + M().stageLabel(st.id) + ' ' + st.name + (locked ? '（未解放）' : ''),
+      'aria-label': 'STAGE ' + M().stageLabel(st.id) + ' ' + st.name + (locked ? '（まだ遊べません）' : ''),
       dataset: { stage: st.id, state: state }
     }, [
       h('div', { class: 'msc-top' }, [
@@ -565,7 +565,7 @@
       const ch = M().chapterCharacter(c);
       return h('section', { class: 'ms-chapter' + (cp.unlocked ? '' : ' is-locked') + (cp.complete ? ' is-complete' : ''), style: { '--char': ch.themeColor }, dataset: { chapter: c.id } }, [
         h('div', { class: 'mch-head' }, [
-          h('div', { class: 'mch-title' }, [h('span', { class: 'mch-no', text: '第' + c.id + '章' }), h('b', { text: c.title })]),
+          h('div', { class: 'mch-title' }, [h('span', { class: 'mch-no', text: '第' + c.id + '章' }), h('b', { ruby: c.title })]),
           h('div', { class: 'mch-char' }, [S4.charAvatar(ch, 'mch-avatar'), h('span', { class: 'mch-name' }, [h('b', { text: ch.name }), h('small', { text: S4.cpuLevelLabel(c.level) + ' ' + ch.title })])]),
           h('div', { class: 'mch-prog' }, [h('span', { text: 'クリア ' + cp.cleared + '／' + cp.total }), h('span', { text: '★ ' + cp.stars + '／' + cp.maxStars })])
         ]),
@@ -591,7 +591,7 @@
     wrap.appendChild(h('div', { class: 'ms-wrap' }, [
       h('header', { class: 'ms-head' }, [
         back,
-        h('div', { class: 'ms-titles' }, [h('h2', { class: 'ms-title', text: '名探偵への道' }), h('div', { class: 'ms-subtitle', text: '消えた4つの秘宝' })]),
+        h('div', { class: 'ms-titles' }, [h('h2', { class: 'ms-title', text: '名探偵への道' }), h('div', { class: 'ms-subtitle', ruby: '消えた4つの秘宝' })]),
         h('span', { class: 'head-spacer ms-head-right' }, [crown, S4.UI.soundButton()])
       ]),
       summary,
@@ -634,25 +634,25 @@
       const got = rec.missions[m.key];
       return h('li', { class: 'md-mission' + (got ? ' is-got' : ''), dataset: { mission: m.key } }, [
         h('span', { class: 'md-star', text: got ? '★' : '☆' }),
-        h('div', { class: 'md-mtext' }, [h('small', { text: m.kind }), h('span', { text: m.text })]),
-        h('span', { class: 'md-mstate', text: got ? '達成済み' : '未達成' })
+        h('div', { class: 'md-mtext' }, [h('small', { ruby: m.kind }), h('span', { ruby: m.text })]),
+        h('span', { class: 'md-mstate', text: got ? '達成済み' : 'まだ' })
       ]);
     });
     wrap.appendChild(h('div', { class: 'md-wrap', style: { '--char': lead.themeColor }, dataset: { stage: st.id } }, [
-      h('header', { class: 'md-head' }, [back, h('span', { class: 'md-chapter', text: chapter ? '第' + chapter.id + '章　' + chapter.title : 'EXTRA STAGE' }), h('span', { class: 'head-spacer' })]),
-      h('div', { class: 'md-title' }, [h('span', { class: 'md-no', text: 'STAGE ' + M().stageLabel(st.id) }), h('h2', { text: st.name }), starsEl(rec.missions, { cls: 'is-large' })]),
+      h('header', { class: 'md-head' }, [back, h('span', { class: 'md-chapter', ruby: chapter ? '第' + chapter.id + '章　' + chapter.title : 'EXTRA STAGE' }), h('span', { class: 'head-spacer' })]),
+      h('div', { class: 'md-title' }, [h('span', { class: 'md-no', text: 'STAGE ' + M().stageLabel(st.id) }), h('h2', { ruby: st.name }), starsEl(rec.missions, { cls: 'is-large' })]),
       tag ? teamLineupEl(st) : h('div', { class: 'md-opponents n' + lu.length }, lu.map(function (p) {
         const ch = S4.cpuCharacter(p.level);
         const suit = S4.suitFor(st.playerCount, p.seatId); // 3人対戦は ♥ ファントム① ／ ♦ ファントム② のようにマークも表示
         return h('div', { class: 'md-opp', style: { '--char': ch.themeColor }, dataset: { player: p.seatId } }, [
           S4.charAvatar(ch, 'md-avatar'),
-          h('div', { class: 'md-opp-text' }, [h('b', {}, [suit ? h('span', { class: 'md-opp-suit', style: { color: suit.hex }, text: suit.symbol + ' ' }) : null, p.name]), h('span', { text: S4.cpuLevelLabel(p.level) + '　' + ch.title }), lu.length === 1 ? h('small', { text: ch.profile }) : null])
+          h('div', { class: 'md-opp-text' }, [h('b', {}, [suit ? h('span', { class: 'md-opp-suit', style: { color: suit.hex }, text: suit.symbol + ' ' }) : null, p.name]), h('span', { ruby: S4.cpuLevelLabel(p.level) + '　' + ch.title }), lu.length === 1 ? h('small', { ruby: ch.profile }) : null])
         ]);
       })),
-      h('div', { class: 'md-msg' }, [S4.charAvatar(lead, 'md-msg-avatar'), h('span', { text: '「' + st.message + '」' })]),
+      h('div', { class: 'md-msg' }, [S4.charAvatar(lead, 'md-msg-avatar'), h('span', { ruby: '「' + st.message + '」' })]),
       h('dl', { class: 'md-info' }, [
-        h('div', {}, [h('dt', { text: '対戦形式' }), h('dd', { text: tag ? '2対2のタッグ戦' : st.playerCount + '人対戦（あなた＋CPU ' + lu.length + '人）' })]),
-        h('div', {}, [h('dt', { text: '使用する数字' }), h('dd', { text: '1～' + rule.maxNumber })])
+        h('div', {}, [h('dt', { ruby: '対戦形式' }), h('dd', { ruby: tag ? '2対2のタッグ戦' : st.playerCount + '人対戦（あなた＋CPU ' + lu.length + '人）' })]),
+        h('div', {}, [h('dt', { text: '使う数字' }), h('dd', { text: '1～' + rule.maxNumber })])
         // 「ルール」「先攻」・プレイ記録は表示しない
       ]),
       h('div', { class: 'md-missions-box' }, [h('div', { class: 'md-sub', text: 'クリアミッション' }), h('ul', { class: 'md-missions' }, missions)]),
@@ -678,12 +678,12 @@
     const head = h('div', { class: 'mr-head ' + (won ? 'is-win' : 'is-lose') }, won ? [
       h('div', { class: 'mr-kicker', text: 'STAGE ' + M().stageLabel(st.id) + '　' + st.name }),
       h('div', { class: 'mr-title', text: 'STAGE CLEAR！' }),
-      ev && ev.tag ? h('p', { class: 'mr-team-msg', text: S4.getTeam(ev.teamId).label + ' の勝利！' + (ev.selfEliminated ? ' 味方の推理がチームを勝利に導いた！' : '') }) : null
+      ev && ev.tag ? h('p', { class: 'mr-team-msg', ruby: S4.getTeam(ev.teamId).label + ' の勝利！' + (ev.selfEliminated ? ' 味方の推理がチームを勝利に導いた！' : '') }) : null
     ] : [
       h('div', { class: 'mr-kicker', text: 'STAGE ' + M().stageLabel(st.id) + '　' + st.name }),
       h('div', { class: 'mr-title', text: 'CHALLENGE FAILED...' }),
-      h('p', { class: 'mr-lose-msg', text: '今回はクリアできなかった。' }),
-      h('p', { class: 'mr-lose-msg', text: '手がかりを思い出し、もう一度挑戦しよう！' })
+      h('p', { class: 'mr-lose-msg', ruby: '今回はクリアできなかった……。' }),
+      h('p', { class: 'mr-lose-msg', ruby: '手がかりを思い出し、もう一度挑戦しよう！' })
     ]);
 
     const badges = [];
@@ -692,8 +692,8 @@
     if (won && outcome && outcome.newStars > 0 && M().countStars(rec.missions) === 3) badges.push(h('span', { class: 'mr-badge is-perfect', text: '完全クリア！' }));
 
     const starBox = h('div', { class: 'mr-stars' }, [
-      h('div', { class: 'mr-star-row', dataset: { row: 'now' } }, [h('span', { class: 'mr-lbl', text: '今回の成績' }), starsEl(ev ? ev.missions : null, { newMissions: nm, cls: 'is-large' + (o.noAnim ? '' : ' is-anim') })]),
-      h('div', { class: 'mr-star-row', dataset: { row: 'total' } }, [h('span', { class: 'mr-lbl', text: '累積達成状況' }), starsEl(rec.missions, { cls: 'is-large' })])
+      h('div', { class: 'mr-star-row', dataset: { row: 'now' } }, [h('span', { class: 'mr-lbl', text: '今回の★' }), starsEl(ev ? ev.missions : null, { newMissions: nm, cls: 'is-large' + (o.noAnim ? '' : ' is-anim') })]),
+      h('div', { class: 'mr-star-row', dataset: { row: 'total' } }, [h('span', { class: 'mr-lbl', text: 'これまでの★' }), starsEl(rec.missions, { cls: 'is-large' })])
     ]);
 
     const list = M().missionList(st).map(function (m) {
@@ -704,17 +704,17 @@
       let cls;
       if (isNew) { label = 'NEW！'; cls = 'is-new'; }
       else if (now) { label = '達成'; cls = 'is-done'; }
-      else if (had) { label = '過去に達成済み'; cls = 'is-past'; }
-      else { label = '未達成'; cls = 'is-none'; }
+      else if (had) { label = '前に達成済み'; cls = 'is-past'; }
+      else { label = 'まだ'; cls = 'is-none'; }
       let hint = null;
       if (!won && ev && m.key !== 'win') {
         // 敗北時：条件そのものをどこまで満たしていたか（参考）
         const c = ev.conditions[m.key];
-        hint = h('small', { class: 'mr-hint', text: c ? '条件は満たしていました（勝利が必要です）' : '条件は未達成でした' });
+        hint = h('small', { class: 'mr-hint', ruby: c ? '条件はできていました（勝てば★がもらえます）' : '条件はまだできていませんでした' });
       }
       return h('li', { class: 'mr-mission ' + cls, dataset: { mission: m.key, status: cls.slice(3) } }, [
         h('span', { class: 'mr-mkind', text: m.kind }),
-        h('span', { class: 'mr-mtext' }, [m.text, hint]),
+        h('span', { class: 'mr-mtext' }, [S4.R(m.text), hint]),
         h('span', { class: 'mr-mstat', text: label })
       ]);
     });
@@ -723,16 +723,16 @@
     if (diff) {
       diff.newStages.forEach(function (id) {
         const s = M().stage(id);
-        notices.push(h('li', { class: 'mr-notice is-stage', dataset: { notice: 'stage' } }, [h('b', { text: M().isEx(id) ? 'EX STAGE 解放！' : '新ステージ解放！' }), ' STAGE ' + M().stageLabel(id) + '　' + s.name]));
+        notices.push(h('li', { class: 'mr-notice is-stage', dataset: { notice: 'stage' } }, [h('b', { text: M().isEx(id) ? 'EX STAGE が遊べるようになった！' : '新しいステージが遊べるようになった！' }), ' STAGE ' + M().stageLabel(id) + '　' + s.name]));
       });
-      if (diff.newStories.length) notices.push(h('li', { class: 'mr-notice is-story', dataset: { notice: 'story' } }, [h('b', { text: '新しいストーリー解放！' }), ' ' + diff.newStories.map(function (id) { return S4.STORY_DATA[id].label; }).join('・')]));
+      if (diff.newStories.length) notices.push(h('li', { class: 'mr-notice is-story', dataset: { notice: 'story' } }, [h('b', { text: '新しいストーリーが読めるようになった！' }), ' ' + diff.newStories.map(function (id) { return S4.STORY_DATA[id].label; }).join('・')]));
       diff.newItems.forEach(function (iid) {
         const it = S4.MISSION_ITEMS.find(function (x) { return x.id === iid; });
         notices.push(h('li', { class: 'mr-notice is-item', dataset: { notice: 'item' } }, [h('b', { text: it.clue ? '手がかり発見！' : 'アイテム獲得！' }), ' ' + it.icon + ' ' + it.name]));
       });
       if (diff.rankUp) {
         const ri = M().rankInfo(diff.rankUp.to);
-        notices.push(h('li', { class: 'mr-notice is-rank', dataset: { notice: 'rank' } }, [h('b', { text: '探偵ランク昇格！' }), ' ' + ri.icon + ' ' + ri.name]));
+        notices.push(h('li', { class: 'mr-notice is-rank', dataset: { notice: 'rank' } }, [h('b', { text: '探偵ランクアップ！' }), ' ' + ri.icon + ' ' + ri.name]));
       }
     }
 
@@ -747,7 +747,7 @@
       ['チームの残り手札', ev.remainingCards + '枚'],
       ['チームの攻撃成功数', ev.stats.hits + '回'],
       ['チーム最大コンボ', ev.stats.maxCombo + ' COMBO'],
-      ['チームの撃破数', ev.stats.knockouts + '人'],
+      ['チームで倒した人数', ev.stats.knockouts + '人'],
       ['ターン数', (res ? res.turns : ev.turns) + 'ターン'],
       res ? ['対戦時間', S4.UI.formatDuration(res.durationMs) + (info.skipped ? '（スキップを含む）' : '')] : null
     ] : null;
@@ -756,9 +756,9 @@
       ['攻撃成功数', (s.hits || 0) + '回'],
       ['攻撃成功率', pct(s.hits || 0, s.attacks || 0)],
       ['最大コンボ', (s.maxCombo || 0) + ' COMBO'],
-      ['獲得ペア数', (me ? me.pairs : (ev ? ev.stats.pairs : 0)) + 'ペア'],
+      ['そろえたペア', (me ? me.pairs : (ev ? ev.stats.pairs : 0)) + 'ペア'],
       ['残り手札', (me ? me.remaining : 0) + '枚'],
-      multi ? ['撃破人数', (s.knockouts || 0) + '人'] : null,
+      multi ? ['倒した人数', (s.knockouts || 0) + '人'] : null,
       ['ターン数', (res ? res.turns : (ev ? ev.turns : 0)) + 'ターン'],
       res ? ['対戦時間', S4.UI.formatDuration(res.durationMs) + (info.skipped ? '（スキップを含む）' : '')] : null
     ]).filter(Boolean).map(function (r) { return h('div', {}, [h('dt', { text: r[0] }), h('dd', { text: r[1] })]); }));
@@ -802,7 +802,7 @@
       badges.length ? h('div', { class: 'mr-badges' }, badges) : null,
       starBox,
       h('ul', { class: 'mr-missions' }, list),
-      !won ? h('p', { class: 'mr-nostar', text: '勝利していないため、今回は★を獲得できません。これまでに獲得した★はそのまま残ります。' }) : null,
+      !won ? h('p', { class: 'mr-nostar', ruby: '★は勝利したときにもらえます。これまでに獲得した★は、そのまま残ります。' }) : null,
       notices.length ? h('ul', { class: 'mr-notices' }, notices) : null,
       rankBox,
       h('div', { class: 'mr-stats-box' }, [h('div', { class: 'mr-lbl', text: '今回の対戦' }), stats]),
@@ -836,9 +836,9 @@
         const skipped = state.skippedStoryIds.indexOf(id) >= 0;
         const b = h('button', { class: 'cf-story' + (open ? '' : ' is-locked'), type: 'button', disabled: !open, dataset: { story: id, read: read ? 'true' : 'false' } }, [
           h('span', { class: 'cfs-label', text: s.label }),
-          h('span', { class: 'cfs-title', text: open ? s.title : '？？？' }),
+          h('span', { class: 'cfs-title', ruby: open ? s.title : '？？？' }),
           open && s.chapter ? h('small', { class: 'cfs-ch', text: '第' + s.chapter + '章' }) : null,
-          !open ? h('span', { class: 'cfs-lock', text: '🔒' }) : (read ? h('span', { class: 'cfs-tag is-read', text: '既読' }) : h('span', { class: 'cfs-tag is-new', text: skipped ? '未読（スキップ）' : 'NEW' }))
+          !open ? h('span', { class: 'cfs-lock', text: '🔒' }) : (read ? h('span', { class: 'cfs-tag is-read', text: '読んだ' }) : h('span', { class: 'cfs-tag is-new', text: skipped ? 'まだ（スキップ）' : 'NEW' }))
         ]);
         if (open) b.addEventListener('click', tap(function () { handlers.onStory(id); }));
         return h('li', {}, b);
@@ -855,20 +855,20 @@
             detail.innerHTML = '';
             detail.hidden = false;
             detail.appendChild(S4.StoryUI.itemCard(it));
-            detail.appendChild(h('p', { class: 'cf-from', text: it.legend ? '獲得：通常ステージの★' + pr.maxNormalStars + '個をすべて達成' : '獲得：STAGE ' + M().stageLabel(it.stageId) + '　' + M().stage(it.stageId).name }));
+            detail.appendChild(h('p', { class: 'cf-from', ruby: it.legend ? '獲得：通常ステージの★' + pr.maxNormalStars + '個をすべて集めた' : '獲得：STAGE ' + M().stageLabel(it.stageId) + '　' + M().stage(it.stageId).name }));
           }));
         }
         return b;
       }));
       body = h('div', { class: 'cf-items-wrap' }, [
-        h('div', { class: 'cf-progress', dataset: { clues: pr.clues } }, '発見した手がかり：' + pr.clues + '／' + pr.clueTotal),
+        h('div', { class: 'cf-progress', dataset: { clues: pr.clues } }, S4.R('発見した手がかり：' + pr.clues + '／' + pr.clueTotal)),
         grid,
         detail
       ]);
     }
     wrap.appendChild(h('div', { class: 'cf-wrap' }, [
       h('header', { class: 'cf-head' }, [back, h('span', { class: 'head-spacer' })]),
-      h('div', { class: 'cf-title' }, [h('span', { class: 'cf-no', text: 'FILE No.001' }), h('h2', { text: '消えた4つの秘宝' })]),
+      h('div', { class: 'cf-title' }, [h('span', { class: 'cf-no', text: 'FILE No.001' }), h('h2', { ruby: '消えた4つの秘宝' })]),
       tabs,
       body
     ]));
@@ -878,7 +878,7 @@
 
   /** 通常ステージとEXステージの★57個をすべて達成したときの文（レジェンドマスター・EX完全クリアの両方で使う） */
   function allStarsText(pr) {
-    return h('p', { class: 'cel-text cel-all' }, ['通常ステージとEXステージ、', h('br'), '合計 ' + pr.allStars + '／57 の★を達成！']);
+    return h('p', { class: 'cel-text cel-all' }, [S4.R('通常ステージとEXステージ、'), h('br'), S4.R('合計 ' + pr.allStars + '／57 の★を達成！')]);
   }
 
   function showCelebration(c, onDone) {
@@ -892,13 +892,13 @@
         h('div', { class: 'cel-rank-from' }, [h('span', { text: a.icon }), ' ' + a.name]),
         h('div', { class: 'cel-arrow', text: '↓' }),
         h('div', { class: 'cel-rank-to' }, [h('span', { class: 'cel-icon', text: b.icon }), h('b', { text: b.name })]),
-        h('p', { class: 'cel-text', text: b.rank === 7 ? 'シークレットマスター認定！ 新たな名探偵の誕生だ！' : '新しい探偵ランクに昇格しました！' })
+        h('p', { class: 'cel-text', ruby: b.rank === 7 ? 'シークレットマスター認定！ 新たな名探偵の誕生だ！' : '探偵ランクが上がりました！' })
       ];
     } else if (c.kind === 'ex-unlock') {
       content = [
         h('div', { class: 'cel-title', text: 'EX STAGE UNLOCKED！' }),
         h('div', { class: 'cel-sub', text: '最強探偵決定戦' }),
-        h('p', { class: 'cel-text', text: 'Lv.MAX ×2人との究極の3人対戦！' })
+        h('p', { class: 'cel-text', ruby: 'Lv.MAX ×2人との究極の3人対戦！' })
       ];
     } else if (c.kind === 'legend') {
       const pr = store().progress();
@@ -907,8 +907,8 @@
         h('div', { class: 'cel-stars', text: pr.starTotal + ' / ' + pr.maxNormalStars + ' STARS' }),
         h('div', { class: 'cel-rank-to' }, [h('span', { class: 'cel-icon gem-shine', text: '💎' }), h('b', { text: 'LEGEND MASTER' })]),
         h('div', { class: 'cel-sub', text: 'レジェンドマスター認定！' }),
-        h('p', { class: 'cel-text', text: 'すべてのミッションを達成した！' }),
-        h('p', { class: 'cel-text' }, ['記憶・勇気・推理・知恵を極めた、', h('br'), '伝説の名探偵だ！']),
+        h('p', { class: 'cel-text', ruby: 'すべてのミッションを達成した！' }),
+        h('p', { class: 'cel-text' }, [S4.R('記憶・勇気・推理・知恵を極めた、'), h('br'), S4.R('伝説の名探偵だ！')]),
         h('ul', { class: 'cel-chars' }, ['1', '2', '3', '4', '5', 'MAX'].map(function (lv) {
           const ch = S4.cpuCharacter(lv);
           return h('li', { class: 'cel-char', style: { '--char': ch.themeColor } }, [
@@ -922,7 +922,7 @@
       const pr = store().progress();
       content = [
         h('div', { class: 'cel-title', text: 'EXTRA PERFECT CLEAR！' }),
-        h('p', { class: 'cel-text' }, ['最強の探偵たちを相手に、', h('br'), 'すべてのミッションを達成した！']),
+        h('p', { class: 'cel-text' }, [S4.R('最強の探偵たちを相手に、'), h('br'), S4.R('すべてのミッションを達成した！')]),
         h('div', { class: 'cel-stars', text: 'EX ★' + pr.exStars + ' / 3' }),
         pr.legend ? allStarsText(pr) : null
       ];

@@ -604,7 +604,7 @@ test('設定: 対戦記録・手札・中央カード・CPUの記憶は保存し
   freshStorage();
   S4.Storage.save({ bgmVolume: 0.3 });
   const keys = Object.keys(JSON.parse(ctx.localStorage.getItem(S4.Storage.KEY))).sort().join();
-  eq(keys, 'bgmEnabled,bgmVolume,cpuSpeechEnabled,cpuSpeed,effectMode,lastCpuDifficulty,lastCpuFirstPlayer,lastCpuLevel,lastCpuLevels,lastCpuPlayerCount,' +
+  eq(keys, 'bgmEnabled,bgmVolume,cpuSpeechEnabled,cpuSpeed,effectMode,furiganaEnabled,lastCpuDifficulty,lastCpuFirstPlayer,lastCpuLevel,lastCpuLevels,lastCpuPlayerCount,' +
     'lastDifficulty,lastFirstPlayer,lastPlayerCount,lastVersusLevels,lastVersusTypes,seEnabled,seVolume');
 });
 

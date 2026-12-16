@@ -58,8 +58,8 @@
     const o = opts || {};
     return h('div', { class: 'item-card' + (it.clue ? ' is-clue color-' + it.color : ' is-relic') + (o.small ? ' is-small' : ''), dataset: { item: it.id } }, [
       h('div', { class: 'ic-mark' + (it.legend ? ' gem-shine' : ''), text: it.icon }),
-      h('div', { class: 'ic-name', text: it.name }),
-      o.hideText ? null : h('div', { class: 'ic-text', text: '「' + it.text + '」' })
+      h('div', { class: 'ic-name', ruby: it.name }),
+      o.hideText ? null : h('div', { class: 'ic-text', ruby: '「' + it.text + '」' })
     ]);
   }
 
@@ -185,7 +185,7 @@
       const it = S4.MISSION_ITEMS.find(function (x) { return x.id === p.item; });
       if (!it) return null;
       return h('div', { class: 'st-special st-item-get' }, [
-        h('div', { class: 'sp-kicker', text: it.clue ? '手がかり発見！' : 'アイテム獲得！' }),
+        h('div', { class: 'sp-kicker', ruby: it.clue ? '手がかり発見！' : 'アイテム獲得！' }),
         itemCard(it)
       ]);
     }
@@ -194,9 +194,9 @@
       return h('div', { class: 'st-special st-treasures', 'aria-label': '4つの秘宝' }, [
         h('div', { class: 'tr-grid' }, S4.MISSION_TREASURES.map(function (t) {
           return h('div', { class: 'tr-card color-' + t.color }, [
-            h('div', { class: 'tr-name' }, [h('span', { class: 'tr-mark', text: t.icon }), h('b', { text: t.name })]),
-            h('div', { class: 'tr-power', text: t.power }),
-            h('div', { class: 'tr-text', text: t.text })
+            h('div', { class: 'tr-name' }, [h('span', { class: 'tr-mark', text: t.icon }), h('b', { ruby: t.name })]),
+            h('div', { class: 'tr-power', ruby: t.power }),
+            h('div', { class: 'tr-text', ruby: t.text })
           ]);
         }))
       ]);
@@ -205,8 +205,8 @@
       return h('div', { class: 'st-special st-cert', dataset: { special: p.id } }, [
         p.icon ? h('div', { class: 'cert-icon', text: p.icon }) : null,
         h('div', { class: 'cert-title', text: p.title }),
-        h('div', { class: 'cert-sub', text: p.sub }),
-        (p.lines || []).length ? h('div', { class: 'cert-lines' }, p.lines.map(function (l) { return h('p', { text: l }); })) : null
+        h('div', { class: 'cert-sub', ruby: p.sub }),
+        (p.lines || []).length ? h('div', { class: 'cert-lines' }, p.lines.map(function (l) { return h('p', { ruby: l }); })) : null
       ]);
     }
     return null;
@@ -227,9 +227,9 @@
     const p = story.pages[state.page];
     const e = els();
     clearTyping();
-    e.chapter.textContent = story.chapterLabel || '';
+    S4.Furigana.fill(e.chapter, story.chapterLabel || '');
     e.label.textContent = story.label || '';
-    e.title.textContent = story.title || '';
+    S4.Furigana.fill(e.title, story.title || '');
     setBackground(bgForPage(story, state.page));
     e.scr.dataset.story = state.storyId;
     e.scr.dataset.page = state.page;
@@ -266,17 +266,26 @@
     el.textContent = '';
     moreEl.classList.remove('is-ready');
     if (instantText() || !full) {
-      el.textContent = full;
+      S4.Furigana.fill(el, full);
       moreEl.classList.add('is-ready');
       return;
     }
-    const chars = Array.from(full);
+    // ふりがなの付く言葉は、言葉ごとにまとめて出す（その分の時間は空ける）
+    const units = [];
+    S4.Furigana.segments(full).forEach(function (s) {
+      if (!s.reading) { Array.from(s.text).forEach(function (c) { units.push({ text: c }); }); return; }
+      units.push(s);
+      for (let k = 1; k < s.text.length; k++) units.push(null);
+    });
     let i = 0;
     const t = { full: full, el: el, timer: null };
     t.timer = setInterval(function () {
-      i++;
-      el.textContent = chars.slice(0, i).join('');
-      if (i >= chars.length) {
+      const u = units[i++];
+      if (u) {
+        if (!u.reading && el.lastChild && el.lastChild.nodeType === 3) el.lastChild.appendData(u.text);
+        else el.appendChild(S4.Furigana.node(u));
+      }
+      if (i >= units.length) {
         clearInterval(t.timer);
         if (state.typing === t) state.typing = null;
         moreEl.classList.add('is-ready');
@@ -291,7 +300,7 @@
     if (state.typing && !force) {
       const t = state.typing;
       clearTyping();
-      t.el.textContent = t.full;
+      S4.Furigana.fill(t.el, t.full);
       els().more.classList.add('is-ready');
       return;
     }

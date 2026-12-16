@@ -33,7 +33,7 @@
       if (!S4.TransferStore.hasPending()) return this.boot();
       const go = function (r) {
         self.boot();
-        if (r === 'restored') S4.MissionUI.toast('データの引き継ぎが途中で止まったため、引き継ぐ前の記録に戻しました。', 'warn');
+        if (r === 'restored') S4.MissionUI.toast('データの引き継ぎが途中で止まったので、引き継ぐ前の記録に戻しました。', 'warn');
         if (r === 'done') S4.MissionUI.toast('データの引き継ぎは完了しています。');
       };
       S4.Transfer.recover().then(function (r) {
@@ -129,7 +129,7 @@
       S4.AchievementEffects.enqueue({ ids: r.newIds, source: source, won: !!r.won, saved: r.saved });
       this.updateNew();
       if (!r.saved && !this._recordWarned) {
-        S4.MissionUI.toast('プレイ記録・実績を保存できませんでした（この端末のブラウザに保存できない状態です）。ゲームはそのまま遊べます。', 'warn');
+        S4.MissionUI.toast('プレイ記録・実績を保存できませんでした。ゲームはそのまま遊べます。', 'warn');
       }
       this._recordWarned = !r.saved;
     },
@@ -160,9 +160,9 @@
 
     /** 設定画面：プレイ記録・実績のリセット（確認は2回。ほかの記録・設定は変更しない） */
     confirmResetRecords: function () {
-      UI.confirmDialog('プレイ記録と実績をリセットしますか？\nこれまでに積み重ねた勝利数や獲得実績が消去されます。\n\n名探偵への道の攻略記録やチュートリアルのクリア記録は消去されません。そのため、攻略記録から分かる実績は、リセットした後も獲得済みになります。\n\nデータ引き継ぎの「直前の記録に戻す」も使えなくなります。', 0, '次へ', 'やめる').then(function (ok) {
+      UI.confirmDialog('プレイ記録と実績をリセットしますか？\nこれまでの勝利数や、獲得した実績が消えます。\n\n名探偵への道の攻略記録と、チュートリアルのクリア記録は消えません。そのため、攻略記録から分かる実績は、リセットした後も獲得済みになります。\n\nデータ引き継ぎの「直前の記録に戻す」も使えなくなります。', 0, '次へ', 'やめる').then(function (ok) {
         if (!ok) return;
-        return UI.confirmDialog('本当にリセットしますか？\n消去した記録は元に戻せません。', 0, 'リセットする', 'やめる').then(function (ok2) {
+        return UI.confirmDialog('本当にリセットしますか？\n消した記録は元に戻せません。', 0, 'リセットする', 'やめる').then(function (ok2) {
           if (!ok2) return;
           S4.AchievementEffects.clear();
           const saved = S4.RecordsStore.reset(S4.Achievements.context());
@@ -182,6 +182,7 @@
       S4.BGM.setVolume(pr.bgmVolume);
       S4.BGM.setEnabled(pr.bgmEnabled);
       S4.FxPrefs.set({ mode: pr.effectMode, speech: pr.cpuSpeechEnabled });
+      S4.Furigana.setEnabled(pr.furiganaEnabled);
     },
 
     /** 画面を切り替え、その画面のBGMにする（同じBGMの画面どうしでは曲を再生し直さない） */
@@ -277,6 +278,7 @@
         onBgmVolume: function (v) { self.setPref({ bgmVolume: v }); },
         onEffectMode: function (v) { self.setPref({ effectMode: v }); },
         onSpeech: function (v) { self.setPref({ cpuSpeechEnabled: !!v }); },
+        onFurigana: function (v) { self.setPref({ furiganaEnabled: !!v }); },
         onSpeed: function (v) { self.setSpeed(v); }
       };
     },
@@ -469,7 +471,7 @@
         .join('・');
       const mission = this.mode === 'mission';
       const quit = function () {
-        UI.confirmDialog(mission ? '手札選択を中断してステージ詳細に戻りますか？' : '手札選択を中断して対戦設定に戻りますか？', rotation, '戻る').then(function (ok) {
+        UI.confirmDialog(mission ? '手札をえらぶのをやめて、ステージの説明に戻りますか？' : '手札をえらぶのをやめて、対戦設定に戻りますか？', rotation, '戻る').then(function (ok) {
           if (ok) self.backFromHand();
         });
       };
@@ -723,7 +725,7 @@
       const resume = function () { if (self.battle === battle && battle) battle.resume(); };
       const ph = this.prefHandlers();
       const mission = this.mode === 'mission';
-      const quitMsg = '今回の挑戦を終了しますか？\nすでに獲得した★やストーリーは失われません。';
+      const quitMsg = '今回の挑戦を終了しますか？\nもう獲得した★やストーリーは消えません。';
       if (this.mode === 'tutorial') {
         // チュートリアルのMENU：練習に戻る／最初からやり直す／チュートリアルを終了する／サウンド・演出設定
         return UI.openMenu(rotation, function () { return self.prefs; }, Object.assign(ph, {

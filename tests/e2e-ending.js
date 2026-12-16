@@ -13,7 +13,7 @@
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
-const { chromium, webkit } = require('playwright');
+const { chromium, webkit } = require('./e2e-playwright');
 
 const engineName = process.argv[2] || 'webkit';
 const outDir = process.argv[3] || path.join(__dirname, 'screenshots');
@@ -231,12 +231,22 @@ async function run(browser, vp, url) {
       const box = document.querySelector('#modal:not([hidden]) .cel-legend');
       if (!box) return null;
       const r = (e) => e.getBoundingClientRect();
+      // ふりがなを除いた本文の行数（WebKit は、ふりがなのある行が高くなるので、高さからは数えない）
+      const baseLines = (e) => {
+        const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); const ys = [];
+        while (w.nextNode()) {
+          if (w.currentNode.parentNode.closest('rt') || !w.currentNode.data.trim()) continue;
+          const g = document.createRange(); g.selectNodeContents(w.currentNode);
+          Array.from(g.getClientRects()).filter((q) => q.width > 1).forEach((q) => { const m = (q.top + q.bottom) / 2; if (!ys.some((y) => Math.abs(y - m) < 8)) ys.push(m); });
+        }
+        return ys.length;
+      };
       const b = r(box);
       const ok = r(box.querySelector('[data-action="celebration-ok"]'));
       const texts = Array.from(box.querySelectorAll('.cel-text')).map((e) => e.innerText);
       return {
         br: texts.indexOf('記憶・勇気・推理・知恵を極めた、\n伝説の名探偵だ！') >= 0,
-        lines: Math.round(r(box.querySelectorAll('.cel-text')[1]).height / parseFloat(getComputedStyle(box.querySelectorAll('.cel-text')[1]).lineHeight)),
+        lines: baseLines(box.querySelectorAll('.cel-text')[1]),
         chars: Array.from(box.querySelectorAll('.cel-char')).map((c) => {
           const a = r(c.querySelector('.cel-avatar')); const n = r(c.querySelector('b')); const t = r(c.querySelector('.cel-char-text')); const o = r(c);
           return n.left >= a.right && n.top < a.bottom && n.bottom > a.top && t.top >= a.bottom && t.left <= a.left + 1 && n.right <= o.right && t.right <= o.right;
@@ -297,7 +307,7 @@ async function run(browser, vp, url) {
   check(await shine('.cf-item[data-item="legend_diamond"] .gem-shine'), L + 'legend diamond shines');
   await page.locator('.cf-item[data-item="legend_diamond"]').click();
   const dt = await page.locator('.cf-detail').innerText();
-  check(/レジェンドダイヤ/.test(dt) && /すべてのミッションを達成した伝説の探偵の証。/.test(dt) && /通常ステージの★54個をすべて達成/.test(dt), L + 'legend diamond detail ' + dt);
+  check(/レジェンドダイヤ/.test(dt) && /すべてのミッションを達成した伝説の探偵の証。/.test(dt) && /通常ステージの★54個をすべて集めた/.test(dt), L + 'legend diamond detail ' + dt);
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && Array.from(document.querySelectorAll('.cf-item')).every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), L + 'case file fits');
   await page.locator('.cf-detail').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);

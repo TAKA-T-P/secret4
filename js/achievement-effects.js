@@ -113,7 +113,7 @@
     if (focus) focus.focus({ preventScroll: true });
   }
   function unsavedNote(saved) {
-    return saved ? null : h('p', { class: 'ach-warn', text: '※ この端末に保存できませんでした。画面を閉じると、今回の記録が失われることがあります。' });
+    return saved ? null : h('p', { class: 'ach-warn', text: '※ この端末に保存できませんでした。画面を閉じると、今回の記録が消えることがあります。' });
   }
 
   /* ---------------- 獲得演出 ---------------- */
