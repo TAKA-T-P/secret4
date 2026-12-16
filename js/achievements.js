@@ -52,11 +52,11 @@
     chapter: function (c, r, x) { return x.chapterClears[c.chapter - 1] || 0; },
     normalStars: function (c, r, x) { return x.normalStars; },
     exClear: function (c, r, x) { return x.exClear ? 1 : 0; },
-    exStars: function (c, r, x) { return x.exStars; }
+    allStars: function (c, r, x) { return x.normalStars + x.exStars; }
   };
   const UNIT = {
     wins: '勝', duelWins: '勝', tripleWins: '勝', tagWins: '勝', cpuWins: '勝', hits: '回', knockouts: '人',
-    pairs: '組', guardBlocks: '回', special: '回', rivals: '人', chapter: 'ステージ', normalStars: '個', exStars: '個'
+    pairs: '組', guardBlocks: '回', special: '回', rivals: '人', chapter: 'ステージ', normalStars: '個', allStars: '個'
   };
 
   function valueOf(def, records, ctx) {
@@ -85,7 +85,7 @@
     doubleKnockout: '3人対戦やタッグ戦で、1ターンの連続攻撃で相手2人を撃破しよう！',
     tripleMaxWins: '3人対戦で、相手を2人ともファントムにして挑戦しよう！',
     tagVsDoubleMaxWins: 'タッグ戦で、敵を2人ともファントムにして挑戦しよう！（味方のレベルは自由）',
-    perfectVsMaxWins: 'ファントムを相手に、4枚の秘密をすべて守りきろう！'
+    perfectVsMaxWins: '「基本ルール」でファントムと対戦し、4枚の秘密をすべて守りきろう！（初心者ルールは対象外）'
   };
   function hint(c) {
     switch (c.type) {
@@ -106,7 +106,7 @@
       case 'chapter': return '「名探偵への道」の第' + c.chapter + '章に挑戦しよう！';
       case 'normalStars': return '「名探偵への道」のミッションを達成すると★がもらえるよ。';
       case 'exClear': return '通常の18ステージすべてに勝利すると、EXステージが現れるよ。';
-      case 'exStars': return 'EXステージの3つのミッションをすべて達成しよう！';
+      case 'allStars': return '通常の18ステージとEXステージで、すべてのミッションを達成しよう！';
       default: return SPECIAL_HINT[c.key];
     }
   }

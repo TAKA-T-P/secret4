@@ -8,7 +8,7 @@
  * condition.type（判定は achievements.js）
  *   wins／duelWins／tripleWins／tagWins／cpuWins（level）／hits／maxCombo／knockouts／pairs／guardBlocks／
  *   special（key）／challenge（key）：累積プレイ記録（secret4.records.v1）
- *   tutorial／chapter（chapter）／normalStars／exClear／exStars：既存のチュートリアル・攻略記録を直接参照
+ *   tutorial／chapter（chapter）／normalStars／exClear／allStars（通常＋EXの★）：既存のチュートリアル・攻略記録を直接参照
  *   rivals：1対1で勝ったことのあるCPUのレベルの数
  * icon：バッジのモチーフ（achievement-badge.js）。mark：バッジの下のリボンに入れる文字（同じモチーフの段階を区別する）
  * ========================================================= */
@@ -90,7 +90,7 @@
     a('C07', '連続推理', 'N', '2 COMBO以上を達成する', c('maxCombo', 2), 'bolt', 2),
     a('C08', '冴えわたる頭脳', 'R', '3 COMBO以上を達成する', c('maxCombo', 3), 'bolt', 3),
     a('C09', '驚異の推理力', 'SR', '4 COMBO以上を達成する', c('maxCombo', 4), 'bolt', 4),
-    a('C10', '究極の完全解読', 'UR', '5 COMBO以上を達成する', c('maxCombo', 5), 'bolt', 5),
+    a('C10', '究極の完全解読', 'L', '5 COMBO以上を達成する', c('maxCombo', 5), 'bolt', 5),
     a('C11', '秘密を暴く者', 'R', '自分の攻撃で累計10人を撃破する', c('knockouts', 10), 'target', 10),
     a('C12', '真実を暴く探偵', 'SR', '自分の攻撃で累計30人を撃破する', c('knockouts', 30), 'target', 30),
     a('C13', '完全解読マスター', 'UR', '自分の攻撃で累計100人を撃破する', c('knockouts', 100), 'target', 100),
@@ -100,8 +100,8 @@
     a('D02', 'ペアハンター', 'N', '累計5組のペアを獲得する', c('pairs', 5), 'pair', 5),
     a('D03', '記憶の名人', 'R', '累計10組のペアを獲得する', c('pairs', 10), 'pair', 10),
     a('D04', '記憶の達人', 'R', '累計20組のペアを獲得する', c('pairs', 20), 'pair', 20),
-    a('D05', 'メモリーマスター', 'SR', '累計50組のペアを獲得する', c('pairs', 50), 'pair', 50),
-    a('D06', '究極の記憶術', 'UR', '累計100組のペアを獲得する', c('pairs', 100), 'pair', 100),
+    a('D05', 'メモリーマスター', 'SR', '累計30組のペアを獲得する', c('pairs', 30), 'pair', 30),
+    a('D06', '究極の記憶術', 'UR', '累計50組のペアを獲得する', c('pairs', 50), 'pair', 50),
     a('D07', '危機一髪！', 'N', 'ガードでペナルティを1回防ぐ', c('guardBlocks', 1), 'shield', 1),
     a('D08', '秘密の守護者', 'R', 'ガードでペナルティを累計5回防ぐ', c('guardBlocks', 5), 'shield', 5),
     a('D09', '鉄壁の守り', 'SR', 'ガードでペナルティを累計10回防ぐ', c('guardBlocks', 10), 'shield', 10),
@@ -128,12 +128,12 @@
     a('F04', '奇跡の逆転', 'N', 'MIRACLE WINを達成する', sp('miracleWin', 1), 'miracle', 1),
     a('F05', '奇跡を起こす者', 'SR', 'MIRACLE WINを10回達成する', sp('miracleWin', 10), 'miracle', 10),
     a('F06', 'ジャイアントキラー', 'SR', 'GIANT KILLINGを達成する', sp('giantKilling', 1), 'sword', 1),
-    a('F07', '巨人を倒し続ける者', 'UR', 'GIANT KILLINGを3回達成する', sp('giantKilling', 3), 'sword', 3),
+    a('F07', '巨人を倒し続ける者', 'UR', 'GIANT KILLINGを10回達成する', sp('giantKilling', 10), 'sword', 10),
     a('F08', '最強のコンビ', 'L', 'TEAM PERFECT WINを達成する', sp('teamPerfectWin', 1), 'twincrown'),
     a('F09', 'あきらめない心', 'R', 'TEAM MIRACLE WINを達成する', sp('teamMiracleWin', 1), 'lightcard'),
     a('F10', '絆の勝利', 'R', 'TEAM COMEBACKを達成する', sp('teamComeback', 1), 'bond'),
     a('F11', '二重完全解読', 'SR', 'DOUBLE KNOCKOUTを達成する', sp('doubleKnockout', 1), 'double', 1),
-    a('F12', 'ダブルノックアウトマスター', 'UR', 'DOUBLE KNOCKOUTを3回達成する', sp('doubleKnockout', 3), 'double', 3),
+    a('F12', 'ダブルノックアウトマスター', 'UR', 'DOUBLE KNOCKOUTを5回達成する', sp('doubleKnockout', 5), 'double', 5),
 
     /* ---------- G. 名探偵への道 ---------- */
     a('G01', '探偵への招待状', 'N', 'チュートリアルをクリアする', c('tutorial', 1), 'letter'),
@@ -145,14 +145,14 @@
     a('G07', '消えた秘宝の真相', 'UR', '第6章の3ステージすべてに勝利する', c('chapter', 3, { chapter: 6 }), 'treasure', '第6章'),
     a('G08', '星を集める探偵', 'R', '通常ステージの★を18個獲得する', c('normalStars', 18), 'star', 18),
     a('G09', '星を極める探偵', 'SR', '通常ステージの★を36個獲得する', c('normalStars', 36), 'star', 36),
-    a('G10', '伝説の完全攻略', 'L', '通常ステージの★を54個すべて獲得する', c('normalStars', 54), 'star', 54),
+    a('G10', '伝説の完全攻略', 'UR', '通常ステージの★を54個すべて獲得する', c('normalStars', 54), 'star', 54),
 
     /* ---------- H. 究極の挑戦 ---------- */
     a('H01', 'ライバル完全制覇', 'UR', '6人のCPUすべてに1対1で勝利する', c('rivals', 6), 'medal', 'ALL'),
     a('H02', '三つ巴の頂点', 'UR', 'ファントム（Lv.MAX）2人との3人対戦で勝利する', ch('tripleMaxWins'), 'dragons', 'VS 2'),
     a('H03', '最強タッグへの挑戦', 'UR', '敵チームがファントム（Lv.MAX）2人のタッグ戦で勝利する', ch('tagVsDoubleMaxWins'), 'dragons', 'TAG'),
-    a('H04', '真の完全勝利', 'L', 'ファントム（Lv.MAX）との1対1でPERFECT WINを達成する', ch('perfectVsMaxWins'), 'dragoncrown'),
+    a('H04', '真の完全勝利', 'L', '基本ルールでファントムとの1対1でPERFECT WINを達成する', ch('perfectVsMaxWins'), 'dragoncrown'),
     a('H05', '究極の推理戦', 'UR', 'EXステージをクリアする', c('exClear', 1), 'ex', 'EX'),
-    a('H06', '究極の名探偵', 'L', 'EXステージの★を3個すべて獲得する', c('exStars', 3), 'gem', 'EX')
+    a('H06', '究極の名探偵', 'L', '通常ステージ・EXステージ合わせて★を57個すべて獲得する', c('allStars', 57), 'gem', 57)
   ];
 })(typeof globalThis !== 'undefined' ? globalThis : window);

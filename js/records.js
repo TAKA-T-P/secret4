@@ -103,7 +103,8 @@
     const allMax = foes.length > 0 && foes.every(isMaxCpu);
     if (d.format === 'duel') {
       if (foes[0].type === 'cpu') d.duelCpu = String(foes[0].level);
-      d.challenges.perfectVsMaxWins = flag(allMax && d.specials.perfectWin);
+      // 実績「真の完全勝利」：基本ルールだけ（初心者ルールは数えない）
+      d.challenges.perfectVsMaxWins = flag(allMax && d.specials.perfectWin && game.rule.difficulty === 'basic');
     } else if (d.format === 'triple') {
       d.challenges.tripleMaxWins = flag(allMax);
     } else {

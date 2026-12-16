@@ -14,15 +14,15 @@ const SPEC = `
 A01 探偵の第一歩 N 1|A02 勝利への道 N 3|A03 勝利を重ねて N 5|A04 勝利を呼ぶ探偵 R 10|A05 勝利の達人 R 20|A06 百戦錬磨の探偵 SR 30|A07 勝利のマスター UR 50|A08 伝説の探偵 L 100
 B01 一騎打ちの勝者 N 1|B02 一騎打ちの達人 R 5|B03 一騎打ちの覇者 SR 20|B04 三つ巴の勝者 N 1|B05 三つ巴の達人 R 5|B06 三つ巴の覇者 SR 20|B07 はじまりの絆 N 1|B08 名コンビ R 5|B09 最強のタッグ SR 20
 C01 はじめての推理 N 1|C02 鋭い直感 N 10|C03 鋭き推理者 R 30|C04 推理の達人 R 50|C05 推理マスター SR 100|C06 謎を解き続ける者 UR 300
-C07 連続推理 N 2|C08 冴えわたる頭脳 R 3|C09 驚異の推理力 SR 4|C10 究極の完全解読 UR 5|C11 秘密を暴く者 R 10|C12 真実を暴く探偵 SR 30|C13 完全解読マスター UR 100
-D01 記憶の第一歩 N 1|D02 ペアハンター N 5|D03 記憶の名人 R 10|D04 記憶の達人 R 20|D05 メモリーマスター SR 50|D06 究極の記憶術 UR 100
+C07 連続推理 N 2|C08 冴えわたる頭脳 R 3|C09 驚異の推理力 SR 4|C10 究極の完全解読 L 5|C11 秘密を暴く者 R 10|C12 真実を暴く探偵 SR 30|C13 完全解読マスター UR 100
+D01 記憶の第一歩 N 1|D02 ペアハンター N 5|D03 記憶の名人 R 10|D04 記憶の達人 R 20|D05 メモリーマスター SR 30|D06 究極の記憶術 UR 50
 D07 危機一髪！ N 1|D08 秘密の守護者 R 5|D09 鉄壁の守り SR 10|D10 絶対防御 UR 30
 E01 見習い探偵を超えて N 1|E02 新人探偵を超えて N 1|E03 ベテランを超えて R 1|E04 敏腕探偵を超えて SR 1|E05 名探偵を超えて SR 1|E06 最強を超えし者 UR 1
 E07 ピコの好敵手 R 5|E08 ミミの好敵手 R 5|E09 フォックスの好敵手 SR 5|E10 ウルフの好敵手 SR 5|E11 アウルの好敵手 UR 5|E12 ファントムの好敵手 UR 5
-F01 完全勝利 R 1|F02 完璧なる探偵 SR 5|F03 パーフェクトマスター UR 10|F04 奇跡の逆転 N 1|F05 奇跡を起こす者 SR 10|F06 ジャイアントキラー SR 1|F07 巨人を倒し続ける者 UR 3
-F08 最強のコンビ L 1|F09 あきらめない心 R 1|F10 絆の勝利 R 1|F11 二重完全解読 SR 1|F12 ダブルノックアウトマスター UR 3
-G01 探偵への招待状 N 1|G02 推理のはじまり N 3|G03 小さな手がかり N 3|G04 知恵比べ R 3|G05 冷静なる推理 R 3|G06 名探偵の試練 SR 3|G07 消えた秘宝の真相 UR 3|G08 星を集める探偵 R 18|G09 星を極める探偵 SR 36|G10 伝説の完全攻略 L 54
-H01 ライバル完全制覇 UR 6|H02 三つ巴の頂点 UR 1|H03 最強タッグへの挑戦 UR 1|H04 真の完全勝利 L 1|H05 究極の推理戦 UR 1|H06 究極の名探偵 L 3`
+F01 完全勝利 R 1|F02 完璧なる探偵 SR 5|F03 パーフェクトマスター UR 10|F04 奇跡の逆転 N 1|F05 奇跡を起こす者 SR 10|F06 ジャイアントキラー SR 1|F07 巨人を倒し続ける者 UR 10
+F08 最強のコンビ L 1|F09 あきらめない心 R 1|F10 絆の勝利 R 1|F11 二重完全解読 SR 1|F12 ダブルノックアウトマスター UR 5
+G01 探偵への招待状 N 1|G02 推理のはじまり N 3|G03 小さな手がかり N 3|G04 知恵比べ R 3|G05 冷静なる推理 R 3|G06 名探偵の試練 SR 3|G07 消えた秘宝の真相 UR 3|G08 星を集める探偵 R 18|G09 星を極める探偵 SR 36|G10 伝説の完全攻略 UR 54
+H01 ライバル完全制覇 UR 6|H02 三つ巴の頂点 UR 1|H03 最強タッグへの挑戦 UR 1|H04 真の完全勝利 L 1|H05 究極の推理戦 UR 1|H06 究極の名探偵 L 57`
   .trim().split(/[|\n]/).map((s) => s.trim().split(' '));
 
 /** 記録・攻略記録の値だけを v にする（実装の判定関数は使わず、保存データの場所を直接書き換える） */
@@ -37,7 +37,7 @@ const SETTERS = {
   H: (v, n) => [
     { r: { duelWinsByCpu: Object.fromEntries(['1', '2', '3', '4', '5', 'MAX'].map((k, i) => [k, i < v ? 1 : 0])) } },
     { r: { challenges: { tripleMaxWins: v } } }, { r: { challenges: { tagVsDoubleMaxWins: v } } }, { r: { challenges: { perfectVsMaxWins: v } } },
-    { x: { exClear: v >= 1 } }, { x: { exStars: v } }][n - 1]
+    { x: { exClear: v >= 1 } }, { x: { normalStars: Math.min(54, v), exStars: Math.max(0, v - 54) } }][n - 1]
 };
 function situation(id, v) {
   const s = SETTERS[id[0]](v, Number(id.slice(1)));
@@ -88,7 +88,7 @@ test('レアリティ別の件数：§14 の一覧を数えると N18・R21・SR
   const c = A.counts([]);
   eq(S4.ACHIEVEMENT_RARITIES.map((x) => c.rarities[x.id].total), [18, 21, 19, 17, 5]);
   eq(S4.ACHIEVEMENT_RARITIES.map((x) => SPEC.filter((s) => s[2] === x.code).length), [18, 21, 19, 17, 5]);
-  eq(DEFS.filter((d) => d.rarity === 'legend').map((d) => d.id), ['A08', 'F08', 'G10', 'H04', 'H06']);
+  eq(DEFS.filter((d) => d.rarity === 'legend').map((d) => d.id), ['A08', 'C10', 'F08', 'H04', 'H06']);
 });
 
 test('最高条件：勝利100・コンボ5（6～8の専用実績なし）・PERFECT 10・MIRACLE 10・CPU別5・形式別20', function () {
@@ -232,10 +232,14 @@ test('既存の記録：通常ステージの★18・36・54。EXの★は含め
   ok(withMission(s).ids.indexOf('G08') < 0);
 });
 
-test('既存の記録：EXクリアで H05、EXの★3個で H06', function () {
+test('既存の記録：EXクリアで H05、通常＋EXの★57個で H06', function () {
   ok(withMission(missionState(normal.concat('EX'), 1)).ids.indexOf('H05') >= 0);
   ok(withMission(missionState(normal.concat('EX'), 2)).ids.indexOf('H06') < 0);
   ok(withMission(missionState(normal.concat('EX'), 3)).ids.indexOf('H06') >= 0);
+  // EXの★が3個でも、通常ステージの★が1ステージ分足りなければ獲得しない（合計57個が必要）。合計56個でも獲得しない
+  ok(withMission(missionState(normal.slice(1).concat('EX'), 3)).ids.indexOf('H06') < 0);
+  eq([A.newlyMet(R.empty(), Object.assign(A.emptyContext(), { normalStars: 54, exStars: 2 }), []).indexOf('H06') >= 0,
+    A.newlyMet(R.empty(), Object.assign(A.emptyContext(), { normalStars: 54, exStars: 3 }), []).indexOf('H06') >= 0], [false, true]);
 });
 
 test('既存の記録：旧EXタッグ戦（2.0.0）のクリアでは H02 を付けない。過去の勝利数から累積記録を作らない', function () {

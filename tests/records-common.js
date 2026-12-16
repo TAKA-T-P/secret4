@@ -57,10 +57,10 @@ function finish(title) {
 const HANDS = [[1, 3, 5, 7], [2, 4, 6, 8], [1, 2, 7, 8], [3, 4, 5, 6]];
 
 /** 人間は 1P（id 0）、残りはCPU。levels：2P以降のレベル */
-function newGame(levels) {
+function newGame(levels, difficulty) {
   const n = levels.length + 1;
   const g = new S4.Game({
-    playerCount: n, difficulty: 'basic', firstPlayer: 0, rng: S4.CPU.seededRng(7), now: () => 0,
+    playerCount: n, difficulty: difficulty || 'basic', firstPlayer: 0, rng: S4.CPU.seededRng(7), now: () => 0,
     types: ['human'].concat(levels.map(() => 'cpu')), levels: [null].concat(levels), names: ['YOU', 'a', 'b', 'c'].slice(0, n)
   });
   for (let i = 0; i < n; i++) eq(g.setHand(i, HANDS[i]).ok, true);

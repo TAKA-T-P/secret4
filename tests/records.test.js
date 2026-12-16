@@ -194,6 +194,16 @@ test('PERFECT WIN・GIANT KILLING・MAXへのPERFECT WIN を同時に満たせ�
   eq([r.specials.perfectWin, r.specials.giantKilling, r.specials.miracleWin, r.challenges.perfectVsMaxWins], [1, 1, 0, 1]);
 });
 
+test('MAXへのPERFECT WIN（真の完全勝利）：基本ルールだけ。初心者ルールでも、ほかの記録は数える', function () {
+  [['basic', 1], ['beginner', 0]].forEach(([rule, n]) => {
+    const g = newGame(['MAX'], rule);
+    finishOff(g, 0, 1);
+    const r = total(R.evaluate(g, 0));
+    eq([r.duelWinsByCpu.MAX, r.specials.perfectWin, r.challenges.perfectVsMaxWins], [1, 1, n], rule);
+    eq(S4.Achievements.newlyMet(r, undefined, []).indexOf('H04') >= 0, n === 1, rule + ' H04');
+  });
+});
+
 test('PERFECT WIN：1枚でも公開されていれば数えない／MIRACLE WIN：残り1枚だけ', function () {
   [[0, 1, 0], [1, 0, 0], [2, 0, 0], [3, 0, 1]].forEach(([opened, perfect, miracle]) => {
     const g = newGame(['1']);
