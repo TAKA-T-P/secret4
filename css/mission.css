@@ -158,7 +158,8 @@
 
 /* ---------------- ステージ詳細 ---------------- */
 .md-wrap { --char: #8e9ab8; display: flex; flex-direction: column; gap: 12px; }
-.md-chapter { font-size: 13px; font-weight: 800; color: var(--gold-3); text-align: center; }
+.md-chapter { font-size: 13px; font-weight: 800; color: var(--gold-3); text-align: center; white-space: nowrap; }
+.md-head .back-btn, .cf-head .back-btn { white-space: nowrap; }
 .md-title { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
 .md-no { font-family: var(--font-display); font-weight: 900; color: var(--gold); letter-spacing: 0.12em; }
 .md-title h2 { margin: 0; font-size: 26px; color: #fff6d1; }

@@ -615,7 +615,7 @@
     // 挑戦メッセージの話者：個人戦は先頭のCPU、タッグ戦は味方CPU
     const ally = tag ? M().allySeat(st) : null;
     const lead = S4.cpuCharacter(ally ? ally.level : lu[0].level);
-    const back = h('button', { class: 'btn btn-text back-btn', type: 'button', text: '‹ ステージ選択' });
+    const back = h('button', { class: 'btn btn-text back-btn', type: 'button', text: '‹ もどる' });
     back.addEventListener('click', tap(handlers.onBack));
     const start = h('button', { class: 'btn btn-gold btn-lg md-start', type: 'button', text: 'チャレンジ開始！', dataset: { action: 'start' } });
     start.addEventListener('click', tap(handlers.onStart));
