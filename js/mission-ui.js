@@ -181,7 +181,7 @@
       // EXをクリア済みでエンディング演出をまだ見ていない（リザルトから直接戻った・以前の版でクリアした）なら先に表示する
       if (store().needsEnding()) return this.playEnding(function () { self.openSelect(opts); });
       renderSelect({
-        onEnding: function () { self.playEnding(function () { self.openSelect(); }); },
+        onEnding: function () { self.replayEnding(); },
         onStage: function (id) { self.openDetail(id); },
         onCaseFile: function () { self.openCaseFile('items'); },
         onTitle: function () { self.app.goTitle(); },
@@ -372,8 +372,19 @@
     },
 
     /** エンディング演出（ending-ui.js）。見終わった・スキップしたら「見た」と記録し、ステージ選択に王冠を出す */
-    playEnding: function (done) {
-      S4.EndingUI.play({ onDone: function () { store().markEndingSeen(); done(); } });
+    playEnding: function (done, endLabel) {
+      S4.EndingUI.play({ endLabel: endLabel, onDone: function () { store().markEndingSeen(); done(); } });
+    },
+
+    /** ステージ選択の 👑：エンディングを見返す。通常ステージの★54個がそろっていれば、続けて「レジェンドマスター認定！」も表示する */
+    replayEnding: function () {
+      const self = this;
+      const legend = store().progress().legend;
+      this.playEnding(function () {
+        self.openSelect();
+        // まだ見ていない特別演出が openSelect で表示されたときは、重ねて出さない
+        if (legend && $('modal').hidden) showCelebration({ kind: 'legend' }, function () {});
+      }, legend ? 'つぎへ ▶' : null);
     },
 
     /** クリア後に進める次のステージ（リザルトの「次のステージへ」「EXステージへ」と同じ条件） */
@@ -865,6 +876,11 @@
 
   /* ---------------- 特別演出 ---------------- */
 
+  /** 通常ステージとEXステージの★57個をすべて達成したときの文（レジェンドマスター・EX完全クリアの両方で使う） */
+  function allStarsText(pr) {
+    return h('p', { class: 'cel-text cel-all' }, ['通常ステージとEXステージ、', h('br'), '合計 ' + pr.allStars + '／57 の★を達成！']);
+  }
+
   function showCelebration(c, onDone) {
     const simple = S4.FxPrefs && S4.FxPrefs.isSimple();
     let content;
@@ -892,20 +908,23 @@
         h('div', { class: 'cel-rank-to' }, [h('span', { class: 'cel-icon', text: '💎' }), h('b', { text: 'LEGEND MASTER' })]),
         h('div', { class: 'cel-sub', text: 'レジェンドマスター認定！' }),
         h('p', { class: 'cel-text', text: 'すべてのミッションを達成した！' }),
-        h('p', { class: 'cel-text', text: '記憶・勇気・推理・知恵を極めた、伝説の名探偵だ！' }),
+        h('p', { class: 'cel-text' }, ['記憶・勇気・推理・知恵を極めた、', h('br'), '伝説の名探偵だ！']),
         h('ul', { class: 'cel-chars' }, ['1', '2', '3', '4', '5', 'MAX'].map(function (lv) {
           const ch = S4.cpuCharacter(lv);
-          return h('li', { class: 'cel-char', style: { '--char': ch.themeColor } }, [S4.charAvatar(ch, 'cel-avatar'), h('div', {}, [h('b', { text: ch.name }), h('span', { text: '「' + S4.MISSION_LEGEND_MESSAGES[lv] + '」' })])]);
+          return h('li', { class: 'cel-char', style: { '--char': ch.themeColor } }, [
+            h('div', { class: 'cel-char-head' }, [S4.charAvatar(ch, 'cel-avatar'), h('b', { text: ch.name })]),
+            h('div', { class: 'cel-char-text', text: '「' + S4.MISSION_LEGEND_MESSAGES[lv] + '」' })
+          ]);
         })),
-        pr.exPerfect ? h('p', { class: 'cel-text cel-all', text: '通常ステージとEXステージ、合計 ' + pr.allStars + '／57 の★を達成！' }) : null
+        pr.exPerfect ? allStarsText(pr) : null
       ];
     } else {
       const pr = store().progress();
       content = [
         h('div', { class: 'cel-title', text: 'EXTRA PERFECT CLEAR！' }),
-        h('p', { class: 'cel-text', text: '最強の探偵たちを相手に、すべてのミッションを達成した！' }),
+        h('p', { class: 'cel-text' }, ['最強の探偵たちを相手に、', h('br'), 'すべてのミッションを達成した！']),
         h('div', { class: 'cel-stars', text: 'EX ★' + pr.exStars + ' / 3' }),
-        pr.legend ? h('p', { class: 'cel-text cel-all', text: '通常ステージとEXステージ、合計 ' + pr.allStars + '／57 の★を達成！' }) : null
+        pr.legend ? allStarsText(pr) : null
       ];
     }
     const ok = h('button', { class: 'btn btn-gold btn-lg', type: 'button', text: 'OK', dataset: { action: 'celebration-ok' } });

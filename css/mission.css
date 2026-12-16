@@ -335,12 +335,15 @@
 .cel-rank-to { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 24px; color: #fff6d1; margin: 4px 0; }
 .cel-icon { font-size: 44px; filter: drop-shadow(0 0 12px rgba(242, 201, 76, 0.7)); }
 .cel-stars { font-family: var(--font-display); font-weight: 900; font-size: 22px; color: var(--gold); margin: 6px 0; }
-.cel-chars { list-style: none; margin: 10px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; text-align: left; }
-.cel-char { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); font-size: 12px; }
-.cel-char div { display: flex; flex-direction: column; }
+.cel-chars { list-style: none; margin: 10px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; text-align: left; }
+/* 上段：アイコンと名前／下段：セリフ */
+.cel-char { padding: 6px 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); font-size: 12px; }
+.cel-char-head { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
+.cel-char-text { margin-top: 4px; line-height: 1.5; }
 .cel-avatar { font-size: 20px; width: 34px; height: 34px; }
 .cel-all { color: #d6a8ff; font-weight: 900; }
-.celebration-box .menu-list { margin-top: 12px; }
+/* 内容が画面より長いときも、OKボタンは枠の下に固定して常に押せるようにする */
+.celebration-box .menu-list { position: sticky; bottom: 0; z-index: 1; margin-top: 12px; }
 /* 高さの低い画面（スマートフォン横向きなど）：詰めて表示し、OKボタンまで画面内に収める */
 @media (max-height: 520px) {
   .celebration-box { padding: 12px 14px; }
@@ -349,11 +352,22 @@
   .cel-text { margin: 2px 0; line-height: 1.45; font-size: 13px; }
   .cel-icon { font-size: 30px; }
   .cel-rank-to { font-size: 18px; }
-  .cel-chars { grid-template-columns: repeat(3, 1fr); margin: 6px 0; }
+  .cel-chars { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 6px 0; }
   .cel-char { font-size: 11px; padding: 4px 6px; }
+  .cel-char-head { gap: 6px; font-size: 12px; }
+  .cel-char-text { margin-top: 2px; line-height: 1.4; }
   .cel-avatar { width: 26px; height: 26px; font-size: 16px; }
   .celebration-box .menu-list { margin-top: 6px; }
   .celebration-box .btn-lg { min-height: 40px; padding-top: 6px; padding-bottom: 6px; font-size: 16px; }
+}
+/* スマートフォン横：枠を広げ、6人を1列に並べて低くする */
+@media (max-height: 520px) and (min-width: 700px) {
+  .celebration-box.cel-legend { width: min(800px, 100%); }
+  .cel-chars { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+/* 幅のせまい画面：3列では名前が収まらないため2列にする */
+@media (max-height: 520px) and (max-width: 360px) {
+  .cel-chars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* ---------------- お知らせ ---------------- */

@@ -25,6 +25,8 @@ const VIEWPORTS = [
   { name: 'ipad-portrait', width: 820, height: 1180 },
   { name: 'ipad-landscape', width: 1180, height: 820 },
   { name: 'phone-portrait', width: 390, height: 844 },
+  { name: 'phone-portrait-short', width: 375, height: 518 },
+  { name: 'phone-narrow', width: 320, height: 500 },
   { name: 'phone-landscape', width: 844, height: 390 },
   { name: 'pc', width: 1440, height: 900 }
 ];
@@ -186,6 +188,7 @@ async function run(browser, vp, url) {
   check(!(await page.locator('.en-bgm-hint').isVisible()), L + 'sound hint hidden when ON');
   await page.locator('.en-close').click();
   await active(page, 'mission');
+  check(await page.locator('#modal').isHidden(), L + 'no legend screen without 54 stars');
   check(await page.evaluate(() => !S4.EndingUI.isActive() && S4.BGM.getState().desired === 'title'), L + 'skip returns to stage select');
   // 始まる前にスキップしても、後から動き出さない
   await page.locator('.ms-crown').click();
@@ -203,6 +206,77 @@ async function run(browser, vp, url) {
   await page.locator('.en-close').click();
   await active(page, 'mission');
   check(await page.locator('.ms-crown').count() === 1, L + 'crown for existing EX clear');
+
+  /* ---- 通常ステージの★54個：👑 の演出の最後に「レジェンドマスター認定！」（Ver.2.3.0） ---- */
+  // ★の多い記録ではタイトルで実績の獲得演出が出るので、閉じてから進む
+  const toMission = async () => {
+    const ach = page.locator('[data-action="ach-ok"]');
+    await ach.waitFor({ timeout: 4000 }).then(() => ach.click()).catch(() => {});
+    await page.waitForTimeout(300);
+    await page.locator('.title-btn[data-menu="mission"]').click();
+  };
+  const all = save(true, { endingSeen: true });
+  for (let i = 1; i <= 18; i++) all.stages[i].missions = { win: true, defense: true, special: true };
+  all.seenCelebrationIds.push('legend');
+  await open(page, url, all);
+  await toMission();
+  await active(page, 'mission');
+  check(await page.locator('#modal').isHidden(), L + 'legend not shown on just opening');
+  const legend = async (how, name) => {
+    const d = await page.evaluate(() => {
+      const box = document.querySelector('#modal:not([hidden]) .cel-legend');
+      if (!box) return null;
+      const r = (e) => e.getBoundingClientRect();
+      const b = r(box);
+      const ok = r(box.querySelector('[data-action="celebration-ok"]'));
+      const texts = Array.from(box.querySelectorAll('.cel-text')).map((e) => e.innerText);
+      return {
+        br: texts.indexOf('記憶・勇気・推理・知恵を極めた、\n伝説の名探偵だ！') >= 0,
+        lines: Math.round(r(box.querySelectorAll('.cel-text')[1]).height / parseFloat(getComputedStyle(box.querySelectorAll('.cel-text')[1]).lineHeight)),
+        chars: Array.from(box.querySelectorAll('.cel-char')).map((c) => {
+          const a = r(c.querySelector('.cel-avatar')); const n = r(c.querySelector('b')); const t = r(c.querySelector('.cel-char-text')); const o = r(c);
+          return n.left >= a.right && n.top < a.bottom && n.bottom > a.top && t.top >= a.bottom && t.left <= a.left + 1 && n.right <= o.right && t.right <= o.right;
+        }),
+        okIn: b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth && ok.top >= b.top && ok.bottom <= b.bottom,
+        wide: box.scrollWidth <= box.clientWidth + 1
+      };
+    });
+    check(d && d.br && d.lines === 2 && d.chars.length === 6 && d.chars.every(Boolean) && d.okIn && d.wide, L + 'legend screen (' + how + ') ' + JSON.stringify(d));
+    await page.waitForTimeout(400);
+    await shot(name || 'legend');
+    await page.locator('[data-action="celebration-ok"]').click();
+    check(await page.locator('#modal').isHidden() && await page.locator('#screen-mission.is-active').count() === 1, L + 'legend OK returns to stage select');
+  };
+  await page.locator('.ms-crown').click();
+  await active(page, 'ending');
+  await page.locator('.en-close').click();
+  await active(page, 'mission');
+  await legend('skip');
+  await page.locator('.ms-crown').click();
+  await page.waitForSelector('#screen-ending.is-ended', { timeout: 40000 });
+  check((await page.locator('.en-close').textContent()) === 'つぎへ ▶', L + 'end button leads to legend');
+  await page.locator('.en-close').click();
+  await active(page, 'mission');
+  await legend('end');
+
+  /* ---- ★57個：EXTRA PERFECT CLEAR！と、認定画面の合計の文 ---- */
+  all.stages.EX.missions = { win: true, defense: true, special: true };
+  await open(page, url, all);
+  await toMission();
+  const texts = () => page.evaluate(() => Array.from(document.querySelectorAll('#modal:not([hidden]) .cel-text')).map((e) => e.innerText));
+  const SUM = '通常ステージとEXステージ、\n合計 57／57 の★を達成！';
+  await page.waitForSelector('.cel-ex-perfect');
+  const ex = await texts();
+  check(ex.join('|') === '最強の探偵たちを相手に、\nすべてのミッションを達成した！|' + SUM, L + 'EX perfect text ' + JSON.stringify(ex));
+  await page.waitForTimeout(400);
+  await shot('ex-perfect');
+  await page.locator('[data-action="celebration-ok"]').click();
+  await page.locator('.ms-crown').click();
+  await active(page, 'ending');
+  await page.locator('.en-close').click();
+  await active(page, 'mission');
+  check((await texts()).indexOf(SUM) >= 0, L + 'legend text with 57 stars');
+  await legend('57 stars', 'legend57');
 
   check(errors.length === 0, L + 'no console errors ' + errors.slice(0, 3).join(' | '));
   await ctx.close();

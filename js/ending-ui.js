@@ -20,7 +20,7 @@
   const CREDIT = '製作　T.TAKEMOTO / KEC Glows';
   const BACKGROUNDS = ['story_prologue.png', 'story_chapter2.png', 'story_chapter4.png', 'story_chapter6.png'];
 
-  const state = { token: 0, active: false, anims: [], scroll: null, track: null, onDone: null };
+  const state = { token: 0, active: false, anims: [], scroll: null, track: null, endLabel: 'とじる' };
 
   function scr() {
     return document.getElementById('screen-ending');
@@ -133,7 +133,7 @@
   function showEnd() {
     scr().classList.add('is-ended');
     const b = scr().querySelector('.en-close');
-    b.textContent = 'とじる';
+    b.textContent = state.endLabel;
     b.className = 'btn btn-gold en-close';
   }
 
@@ -147,11 +147,12 @@
     document.removeEventListener('visibilitychange', onVisibility);
   }
 
-  /** エンディング演出を表示する。opts.onDone()：最後まで見て閉じた・スキップした */
+  /** エンディング演出を表示する。opts.onDone()：最後まで見て閉じた・スキップした／opts.endLabel：最後に出すボタンの文字（省略時は「とじる」） */
   function play(opts) {
     stop();
     const token = state.token;
     state.active = true;
+    state.endLabel = (opts && opts.endLabel) || 'とじる';
     const s = scr();
     s.innerHTML = '';
     s.classList.remove('is-ended');
