@@ -46,7 +46,7 @@
     special: function (c, r) { return r.specials[c.key]; },
     challenge: function (c, r) { return r.challenges[c.key]; },
     rivals: function (c, r) {
-      return Object.keys(r.duelWinsByCpu).filter(function (k) { return r.duelWinsByCpu[k] > 0; }).length;
+      return Object.keys(r.duelWinsByCpu).filter(function (k) { return r.duelWinsByCpu[k] >= c.wins; }).length;
     },
     tutorial: function (c, r, x) { return x.tutorial ? 1 : 0; },
     chapter: function (c, r, x) { return x.chapterClears[c.chapter - 1] || 0; },
@@ -101,7 +101,7 @@
       case 'knockouts': return '自分の攻撃で相手の最後の1枚を当てると、撃破になるよ。';
       case 'pairs': return '場札の数字を覚えて、同じ数字のペアをそろえよう！';
       case 'guardBlocks': return 'ペアをそろえたターンは、最初の推理が外れてもガードが守ってくれる！';
-      case 'rivals': return '2人対戦で、ピコからファントムまで全員に勝利しよう！';
+      case 'rivals': return '2人対戦で、ピコからファントムまで全員に5勝ずつしよう！';
       case 'tutorial': return '「あそびかた」のチュートリアルで、ピコと練習してみよう！';
       case 'chapter': return '「名探偵への道」の第' + c.chapter + '章に挑戦しよう！';
       case 'normalStars': return '「名探偵への道」のミッションを達成すると★がもらえるよ。';

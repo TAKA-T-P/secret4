@@ -237,6 +237,12 @@ async function run(browser, vp) {
       await page.locator('.df-cat[data-category="' + x.id + '"]').click();
       check((await ids()).length === x.n, L + 'カテゴリー ' + x.id);
     }
+    await page.locator('.df-cat[data-category="mission"]').click();
+    check((await ids()).join() === 'G01,G02,G03,G04,G05,G06,G07,H05,G08,G09,G10,H06', L + '名探偵への道の並び順 ' + await ids());
+    const noteLast = () => page.evaluate(() => { const b = document.querySelector('.df-body'); return b.querySelectorAll('.df-note').length === 1 && b.lastElementChild.matches('.df-note') && /^CPU対戦と名探偵への道の成果を記録します。/.test(b.lastElementChild.textContent); });
+    check(await noteLast(), L + '実績コレクションの一番下の説明');
+    await page.locator('.df-note').scrollIntoViewIfNeeded();
+    await shot('category-mission');
     await page.locator('.df-cat[data-category="rivals"]').click();
     await shot('category');
     await page.locator('.df-cat[data-category="all"]').click();
@@ -273,6 +279,7 @@ async function run(browser, vp) {
     await page.locator('[data-action="detail-close"]').click();
 
     await page.locator('.df-tab[data-tab="records"]').click();
+    check(await noteLast(), L + 'プレイ記録の一番下の説明');
     const t = await page.locator('.df-body').textContent();
     check(/ここには、これから君が積み重ねていく成果が記録されるよ/.test(t), L + '記録なしの案内');
     check(!/敗|勝率|失敗|総対戦/.test(t), L + '敗北・勝率・失敗を表示しない');

@@ -65,6 +65,11 @@
     if (view.tab === 'achievements') drawGrid();
   }
 
+  /** 2つのタブの一番下に表示する説明 */
+  function note() {
+    return h('p', { class: 'df-note', text: 'CPU対戦と名探偵への道の成果を記録します。勝てなかった対戦の成功も積み重なります。' });
+  }
+
   /* ---------------- プレイ記録 ---------------- */
 
   function recordsBody() {
@@ -110,14 +115,14 @@
           row('doubleKnockout', 'DOUBLE KNOCKOUT', s.doubleKnockout, '回')
         ])
       ]),
-      h('p', { class: 'df-note', text: 'CPU対戦と名探偵への道の成果を記録します。勝てなかった対戦の成功も積み重なります。' })
+      note()
     ];
   }
 
   /* ---------------- 実績コレクション ---------------- */
 
   function achievementsBody() {
-    return [h('div', { id: 'df-summary' }), h('div', { id: 'df-filters' }), h('div', { id: 'df-grid' })];
+    return [h('div', { id: 'df-summary' }), h('div', { id: 'df-filters' }), h('div', { id: 'df-grid' }), note()];
   }
 
   function fill(id, children) {
