@@ -40,11 +40,11 @@
   const CATEGORY = {};
   S4.ACHIEVEMENT_CATEGORIES.forEach(function (c) { CATEGORY[c.prefix] = c.id; });
 
-  /** a(ID, 名前, レアリティ, 説明, 判定条件, モチーフ, リボンの文字) */
-  function a(id, name, code, description, condition, icon, mark) {
+  /** a(ID, 名前, レアリティ, 説明, 判定条件, モチーフ, リボンの文字, カテゴリー)。カテゴリーは、IDの頭文字と違うところに置くときだけ書く（IDは変えない） */
+  function a(id, name, code, description, condition, icon, mark, category) {
     return {
       id: id,
-      category: CATEGORY[id.charAt(0)],
+      category: category || CATEGORY[id.charAt(0)],
       name: name,
       description: description,
       rarity: RARITY[code],
@@ -56,7 +56,7 @@
   const c = function (type, target, extra) { return Object.assign({ type: type, target: target }, extra || {}); };
   const cpu = function (level, target) { return c('cpuWins', target, { level: level }); };
   const sp = function (key, target) { return c('special', target, { key: key }); };
-  const ch = function (key) { return c('challenge', 1, { key: key }); };
+  const ch = function (key, target) { return c('challenge', target, { key: key }); };
 
   S4.ACHIEVEMENTS = [
     /* ---------- A. 勝利の記録 ---------- */
@@ -71,8 +71,8 @@
 
     /* ---------- B. 対戦形式の攻略 ---------- */
     a('B01', '一騎打ちの勝者', 'N', '2人対戦で1勝する', c('duelWins', 1), 'duel', 1),
-    a('B02', '一騎打ちの達人', 'R', '2人対戦で5勝する', c('duelWins', 5), 'duel', 5),
-    a('B03', '一騎打ちの覇者', 'SR', '2人対戦で20勝する', c('duelWins', 20), 'duel', 20),
+    a('B02', '一騎打ちの達人', 'R', '2人対戦で10勝する', c('duelWins', 10), 'duel', 10),
+    a('B03', '一騎打ちの覇者', 'SR', '2人対戦で30勝する', c('duelWins', 30), 'duel', 30),
     a('B04', '三つ巴の勝者', 'N', '3人対戦で1勝する', c('tripleWins', 1), 'triple', 1),
     a('B05', '三つ巴の達人', 'R', '3人対戦で5勝する', c('tripleWins', 5), 'triple', 5),
     a('B06', '三つ巴の覇者', 'SR', '3人対戦で20勝する', c('tripleWins', 20), 'triple', 20),
@@ -131,7 +131,7 @@
     a('F07', '巨人を倒し続ける者', 'UR', 'GIANT KILLINGを10回達成する', sp('giantKilling', 10), 'sword', 10),
     a('F08', '最強のコンビ', 'L', 'TEAM PERFECT WINを達成する', sp('teamPerfectWin', 1), 'twincrown'),
     a('F09', 'あきらめない心', 'R', 'TEAM MIRACLE WINを達成する', sp('teamMiracleWin', 1), 'lightcard'),
-    a('F10', '絆の勝利', 'R', 'TEAM COMEBACKを達成する', sp('teamComeback', 1), 'bond'),
+    a('F10', '絆の勝利', 'N', 'TEAM COMEBACKを達成する', sp('teamComeback', 1), 'bond'),
     a('F11', '二重完全解読', 'SR', 'DOUBLE KNOCKOUTを達成する', sp('doubleKnockout', 1), 'double', 1),
     a('F12', 'ダブルノックアウトマスター', 'UR', 'DOUBLE KNOCKOUTを5回達成する', sp('doubleKnockout', 5), 'double', 5),
 
@@ -147,12 +147,12 @@
     a('G09', '星を極める探偵', 'SR', '通常ステージの★を36個獲得する', c('normalStars', 36), 'star', 36),
     a('G10', '伝説の完全攻略', 'UR', '通常ステージの★を54個すべて獲得する', c('normalStars', 54), 'star', 54),
 
-    /* ---------- H. 究極の挑戦 ---------- */
-    a('H01', 'ライバル完全制覇', 'UR', '6人のCPUすべてに1対1で勝利する', c('rivals', 6), 'medal', 'ALL'),
-    a('H02', '三つ巴の頂点', 'UR', 'ファントム（Lv.MAX）2人との3人対戦で勝利する', ch('tripleMaxWins'), 'dragons', 'VS 2'),
-    a('H03', '最強タッグへの挑戦', 'UR', '敵チームがファントム（Lv.MAX）2人のタッグ戦で勝利する', ch('tagVsDoubleMaxWins'), 'dragons', 'TAG'),
-    a('H04', '真の完全勝利', 'L', '基本ルールでファントムとの1対1でPERFECT WINを達成する', ch('perfectVsMaxWins'), 'dragoncrown'),
-    a('H05', '究極の推理戦', 'UR', 'EXステージをクリアする', c('exClear', 1), 'ex', 'EX'),
-    a('H06', '究極の名探偵', 'L', '通常ステージ・EXステージ合わせて★を57個すべて獲得する', c('allStars', 57), 'gem', 57)
+    /* ---------- H. 究極の挑戦（H01・H05・H06 は、2.3.0 でほかのカテゴリーに移した） ---------- */
+    a('H01', 'ライバル完全制覇', 'UR', '6人のCPUすべてに1対1で勝利する', c('rivals', 6), 'medal', 'ALL', 'rivals'),
+    a('H02', '三つ巴の頂点', 'UR', 'ファントム2人との3人対戦で3回勝利する', ch('tripleMaxWins', 3), 'dragons', 'VS 2'),
+    a('H03', '最強タッグへの挑戦', 'UR', '敵チームがファントム2人のタッグ戦で3回勝利する', ch('tagVsDoubleMaxWins', 3), 'dragons', 'TAG'),
+    a('H04', '真の完全勝利', 'L', '基本ルールでファントムとの1対1でPERFECT WINを達成する', ch('perfectVsMaxWins', 1), 'dragoncrown'),
+    a('H05', '究極の推理戦', 'UR', 'EXステージをクリアする', c('exClear', 1), 'ex', 'EX', 'mission'),
+    a('H06', '究極の名探偵', 'L', '通常ステージ・EXステージ合わせて★を57個すべて獲得する', c('allStars', 57), 'gem', 57, 'mission')
   ];
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -56,7 +56,7 @@
   };
   const UNIT = {
     wins: '勝', duelWins: '勝', tripleWins: '勝', tagWins: '勝', cpuWins: '勝', hits: '回', knockouts: '人',
-    pairs: '組', guardBlocks: '回', special: '回', rivals: '人', chapter: 'ステージ', normalStars: '個', allStars: '個'
+    pairs: '組', guardBlocks: '回', special: '回', challenge: '勝', rivals: '人', chapter: 'ステージ', normalStars: '個', allStars: '個'
   };
 
   function valueOf(def, records, ctx) {

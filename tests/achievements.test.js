@@ -12,7 +12,7 @@ const R = S4.Records;
 /** 指示書 §14：[ID, 名前, レアリティ, 目標値] */
 const SPEC = `
 A01 探偵の第一歩 N 1|A02 勝利への道 N 3|A03 勝利を重ねて N 5|A04 勝利を呼ぶ探偵 R 10|A05 勝利の達人 R 20|A06 百戦錬磨の探偵 SR 30|A07 勝利のマスター UR 50|A08 伝説の探偵 L 100
-B01 一騎打ちの勝者 N 1|B02 一騎打ちの達人 R 5|B03 一騎打ちの覇者 SR 20|B04 三つ巴の勝者 N 1|B05 三つ巴の達人 R 5|B06 三つ巴の覇者 SR 20|B07 はじまりの絆 N 1|B08 名コンビ R 5|B09 最強のタッグ SR 20
+B01 一騎打ちの勝者 N 1|B02 一騎打ちの達人 R 10|B03 一騎打ちの覇者 SR 30|B04 三つ巴の勝者 N 1|B05 三つ巴の達人 R 5|B06 三つ巴の覇者 SR 20|B07 はじまりの絆 N 1|B08 名コンビ R 5|B09 最強のタッグ SR 20
 C01 はじめての推理 N 1|C02 鋭い直感 N 10|C03 鋭き推理者 R 30|C04 推理の達人 R 50|C05 推理マスター SR 100|C06 謎を解き続ける者 UR 300
 C07 連続推理 N 2|C08 冴えわたる頭脳 R 3|C09 驚異の推理力 SR 4|C10 究極の完全解読 L 5|C11 秘密を暴く者 R 10|C12 真実を暴く探偵 SR 30|C13 完全解読マスター UR 100
 D01 記憶の第一歩 N 1|D02 ペアハンター N 5|D03 記憶の名人 R 10|D04 記憶の達人 R 20|D05 メモリーマスター SR 30|D06 究極の記憶術 UR 50
@@ -20,9 +20,9 @@ D07 危機一髪！ N 1|D08 秘密の守護者 R 5|D09 鉄壁の守り SR 10|D10
 E01 見習い探偵を超えて N 1|E02 新人探偵を超えて N 1|E03 ベテランを超えて R 1|E04 敏腕探偵を超えて SR 1|E05 名探偵を超えて SR 1|E06 最強を超えし者 UR 1
 E07 ピコの好敵手 R 5|E08 ミミの好敵手 R 5|E09 フォックスの好敵手 SR 5|E10 ウルフの好敵手 SR 5|E11 アウルの好敵手 UR 5|E12 ファントムの好敵手 UR 5
 F01 完全勝利 R 1|F02 完璧なる探偵 SR 5|F03 パーフェクトマスター UR 10|F04 奇跡の逆転 N 1|F05 奇跡を起こす者 SR 10|F06 ジャイアントキラー SR 1|F07 巨人を倒し続ける者 UR 10
-F08 最強のコンビ L 1|F09 あきらめない心 R 1|F10 絆の勝利 R 1|F11 二重完全解読 SR 1|F12 ダブルノックアウトマスター UR 5
+F08 最強のコンビ L 1|F09 あきらめない心 R 1|F10 絆の勝利 N 1|F11 二重完全解読 SR 1|F12 ダブルノックアウトマスター UR 5
 G01 探偵への招待状 N 1|G02 推理のはじまり N 3|G03 小さな手がかり N 3|G04 知恵比べ R 3|G05 冷静なる推理 R 3|G06 名探偵の試練 SR 3|G07 消えた秘宝の真相 UR 3|G08 星を集める探偵 R 18|G09 星を極める探偵 SR 36|G10 伝説の完全攻略 UR 54
-H01 ライバル完全制覇 UR 6|H02 三つ巴の頂点 UR 1|H03 最強タッグへの挑戦 UR 1|H04 真の完全勝利 L 1|H05 究極の推理戦 UR 1|H06 究極の名探偵 L 57`
+H01 ライバル完全制覇 UR 6|H02 三つ巴の頂点 UR 3|H03 最強タッグへの挑戦 UR 3|H04 真の完全勝利 L 1|H05 究極の推理戦 UR 1|H06 究極の名探偵 L 57`
   .trim().split(/[|\n]/).map((s) => s.trim().split(' '));
 
 /** 記録・攻略記録の値だけを v にする（実装の判定関数は使わず、保存データの場所を直接書き換える） */
@@ -72,33 +72,34 @@ test('実績は80種類。ID・名前・レアリティ・目標値が指示書 
 test('すべての実績に、名前・説明・カテゴリー・レアリティ・モチーフ・判定条件・ヒントがある', function () {
   DEFS.forEach((d) => {
     ok(d.name && d.description && d.icon && d.condition && d.condition.type, d.id);
-    ok(S4.ACHIEVEMENT_CATEGORIES.some((c) => c.id === d.category && c.prefix === d.id[0]), d.id + ' category');
+    ok(S4.ACHIEVEMENT_CATEGORIES.some((c) => c.id === d.category && c.prefix === ({ H01: 'E', H05: 'G', H06: 'G' }[d.id] || d.id[0])), d.id + ' category');
     ok(A.rarityRank(d.rarity) >= 0, d.id + ' rarity');
     ok(A.progress(d, R.empty(), A.emptyContext(), false).hint, d.id + ' hint');
   });
 });
 
-test('カテゴリー別の件数：8・9・13・10・12・12・10・6', function () {
+test('カテゴリー別の件数：8・9・13・10・13・12・12・3（H01 はライバル攻略、H05・H06 は名探偵への道）', function () {
   const c = A.counts([]);
-  eq(S4.ACHIEVEMENT_CATEGORIES.map((x) => c.categories[x.id].total), [8, 9, 13, 10, 12, 12, 10, 6]);
+  eq(S4.ACHIEVEMENT_CATEGORIES.map((x) => c.categories[x.id].total), [8, 9, 13, 10, 13, 12, 12, 3]);
   eq(c.all, { got: 0, total: 80 });
 });
 
-test('レアリティ別の件数：§14 の一覧を数えると N18・R21・SR19・UR17・L5（§15 の表 20・20・19・16・5 とは異なる。確定仕様の §14 に従う）', function () {
+test('レアリティ別の件数：§14 の一覧を数えると N19・R20・SR19・UR17・L5（§15 の表 20・20・19・16・5 とは異なる。確定仕様の §14 に従う）', function () {
   const c = A.counts([]);
-  eq(S4.ACHIEVEMENT_RARITIES.map((x) => c.rarities[x.id].total), [18, 21, 19, 17, 5]);
-  eq(S4.ACHIEVEMENT_RARITIES.map((x) => SPEC.filter((s) => s[2] === x.code).length), [18, 21, 19, 17, 5]);
+  eq(S4.ACHIEVEMENT_RARITIES.map((x) => c.rarities[x.id].total), [19, 20, 19, 17, 5]);
+  eq(S4.ACHIEVEMENT_RARITIES.map((x) => SPEC.filter((s) => s[2] === x.code).length), [19, 20, 19, 17, 5]);
   eq(DEFS.filter((d) => d.rarity === 'legend').map((d) => d.id), ['A08', 'C10', 'F08', 'H04', 'H06']);
 });
 
-test('最高条件：勝利100・コンボ5（6～8の専用実績なし）・PERFECT 10・MIRACLE 10・CPU別5・形式別20', function () {
+test('最高条件：勝利100・コンボ5（6～8の専用実績なし）・PERFECT 10・MIRACLE 10・CPU別5・形式別20（2人対戦は30）', function () {
   const max = (f) => Math.max(...DEFS.filter(f).map((d) => d.condition.target));
   eq(max((d) => d.condition.type === 'wins'), 100);
   eq(max((d) => d.condition.type === 'maxCombo'), 5);
   eq(max((d) => d.condition.key === 'perfectWin'), 10);
   eq(max((d) => d.condition.key === 'miracleWin'), 10);
   eq(max((d) => d.condition.type === 'cpuWins'), 5);
-  eq(max((d) => /^(duel|triple|tag)Wins$/.test(d.condition.type)), 20);
+  eq(max((d) => d.condition.type === 'duelWins'), 30);
+  eq(max((d) => /^(triple|tag)Wins$/.test(d.condition.type)), 20);
 });
 
 test('説明文と判定条件の数が一致する', function () {
