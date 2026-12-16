@@ -1060,7 +1060,7 @@
           }
           if (!this.multi && ph === P.PENALTY_SELECT) {
             d.classList.add('dock-actions', 'dock-penalty');
-            d.appendChild(h('div', { class: 'note', text: '公開するカードを1枚選んでください' }));
+            d.appendChild(h('div', { class: 'note', text: '公開するカードを選んでください' }));
             a.penaltyBtn = h('button', { class: 'btn btn-danger', type: 'button', text: 'このカードを公開する', dataset: { action: 'penalty' } });
             d.appendChild(h('div', { class: 'dock-btns' }, a.penaltyBtn));
           }
@@ -1143,7 +1143,7 @@
           d.appendChild(h('div', { class: 'dock-btns' }, Battle.comboButtons()));
         } else if (kind === 'penalty') {
           d.appendChild(h('div', { class: 'co-title', text: 'MISS… ペナルティ' }));
-          d.appendChild(h('div', { class: 'co-note', text: '公開するカードを1枚選んでください（自分の手札をタップ）' }));
+          d.appendChild(h('div', { class: 'co-note', text: '公開するカードを選んでください' }));
           ov.penaltyBtn = h('button', { class: 'btn btn-danger', type: 'button', text: 'このカードを公開する', dataset: { action: 'penalty' } });
           d.appendChild(h('div', { class: 'dock-btns' }, ov.penaltyBtn));
         }
