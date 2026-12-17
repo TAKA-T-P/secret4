@@ -353,7 +353,8 @@ async function setup(page, cfg, label) {
   await page.locator(`.seg-count[data-count="${cfg.n}"]`).click();
   await page.locator(`#setup-difficulty [data-difficulty="${cfg.diff}"]`).click();
   if (cfg.mode === 'versus') {
-    check((await page.locator('.player-row[data-player="0"] .seg-type').count()) === 0, label + '1P type fixed (human)');
+    check((await page.locator('.player-row[data-player="0"] .type-btn').allTextContents()).join() === '人間,観戦モード', label + '1P type: human / watch');
+    check(await page.locator('.player-row[data-player="0"] .type-btn[data-type="human"]').evaluate((b) => b.classList.contains('is-selected')), label + '1P human by default');
     for (let i = 1; i < cfg.n; i++) {
       await page.locator(`.player-row[data-player="${i}"] .type-btn[data-type="${cfg.types[i - 1]}"]`).click();
     }
@@ -838,6 +839,35 @@ async function finishAndResult(page, cfg, label, vp, skipped) {
     await page.locator('.title-btn[data-menu="versus"]').click();
     check(await page.locator('.seg-count[data-count="3"]').evaluate((b) => b.classList.contains('is-selected')), label + 'versus count restored');
     check((await page.locator('.player-row.is-cpu').count()) === 1, label + 'versus types restored');
+    // 観戦モード：1Pを含む全員がCPU。手札選択なしで始まり、操作できるのは MENU だけ
+    await page.locator('.player-row[data-player="0"] .type-btn[data-type="cpu"]').click();
+    check((await page.locator('.player-row.is-cpu').count()) === 3 && (await page.locator('.name-input').count()) === 0, label + 'watch: all CPU');
+    check((await page.locator('.seg-type').count()) === 1 && (await page.locator('.watch-note').count()) === 1, label + 'watch: only 1P toggle + note');
+    check((await page.locator('#setup-start').textContent()) === '観戦をはじめる ▶', label + 'watch: start label');
+    await page.locator('#setup-start').click();
+    await page.waitForSelector('#screen-battle.is-active');
+    await page.waitForTimeout(600);
+    check(await G(page, () => S4.App.battle.spectating && S4.App.battle.watch && document.getElementById('battle').classList.contains('is-spectating')), label + 'watch: spectating from start');
+    check((await page.locator('#battle [data-action="menu"]').count()) === 1, label + 'watch: one MENU');
+    const watchBefore = await G(page, () => S4.App.game.publicLog.length);
+    await G(page, () => S4.App.battle.pause());
+    await page.locator('#battle .hand-card').first().click({ force: true });
+    await page.locator('#battle .slot').first().click({ force: true });
+    check(await G(page, () => !S4.App.battle._inputOpen()), label + 'watch: no game input');
+    await G(page, () => S4.App.battle.resume());
+    await page.locator('#battle [data-action="menu"]').click();
+    check((await page.locator('#modal .menu-skip').count()) === 1, label + 'watch: menu has skip');
+    await page.locator('#modal .menu-skip').click();
+    await page.waitForSelector('.win-btn', { state: 'visible', timeout: 60000 });
+    check(await G(page, () => S4.App.game.publicLog.length) >= watchBefore, label + 'watch: game progressed');
+    await page.locator('.win-btn').click();
+    await page.waitForSelector('#screen-result.is-active');
+    check((await page.locator('.res-rotate').count()) === 0, label + 'watch: result not rotated');
+    await page.locator('#screen-result .btn-ghost', { hasText: '対戦設定に戻る' }).click();
+    await page.locator('.player-row[data-player="0"] .type-btn[data-type="human"]').click();
+    check(await G(page, () => S4.App.settings.types.slice(0, 3).join()) === 'human,cpu,human', label + 'watch off: types restored');
+    const savedW = await G(page, () => JSON.parse(localStorage.getItem('secret4.settings.v1')).lastVersusTypes);
+    check(savedW[0] === 'human' && savedW[1] === 'cpu' && savedW[2] === 'human', label + 'watch: not saved as all CPU ' + savedW);
     // 古い保存データ（第2段階）でも読み込める
     await G(page, () => localStorage.setItem('secret4.settings.v1', JSON.stringify({ soundEnabled: true, lastDifficulty: 'basic', lastFirstPlayer: 'random', lastPlayerCount: 4 })));
     await page.reload();

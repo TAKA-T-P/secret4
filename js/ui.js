@@ -180,7 +180,7 @@
   /**
    * 対戦設定画面。mode = 'versus'（みんなで対戦）／'cpu'（CPU対戦）。
    * settings: { mode, playerCount, difficulty, firstPlayer, names[4], types[4], levels[4] }
-   *   CPU対戦：1Pが人間、残りがCPU。みんなで対戦：1Pは人間で固定、2P～4Pは人間／CPUを選べる。
+   *   CPU対戦：1Pが人間、残りがCPU。みんなで対戦：1Pは人間／観戦モード（全員CPU）、2P～4Pは人間／CPUを選べる。
    */
   function renderSetup(settings, handlers) {
     const countBox = $('setup-count');
@@ -324,23 +324,36 @@
       if (sel) sel.focus();
     }
 
+    /** みんなで対戦：人間／CPU の切り替え。1Pは 人間／観戦モード（1PもCPUになり、全員CPUの対戦を観戦する） */
     function typeSeg(i) {
       const box = h('div', { class: 'seg seg-type', role: 'group', 'aria-label': (i + 1) + 'Pの種類' });
-      [{ v: 'human', label: '人間' }, { v: 'cpu', label: 'CPU' }].forEach(function (o) {
+      [{ v: 'human', label: '人間' }, { v: 'cpu', label: i === 0 ? '観戦モード' : 'CPU' }].forEach(function (o) {
         const on = (settings.types[i] === 'cpu' ? 'cpu' : 'human') === o.v;
         const b = h('button', {
-          class: 'seg-btn type-btn' + (on ? ' is-selected' : ''),
+          class: 'seg-btn type-btn' + (on ? ' is-selected' : '') + (i === 0 && o.v === 'cpu' ? ' is-watch' : ''),
           type: 'button',
           text: o.label,
           'aria-pressed': on ? 'true' : 'false',
           dataset: { type: o.v }
         });
         b.addEventListener('click', tap(function () {
+          if (i === 0 && o.v === 'cpu' && settings.types[0] !== 'cpu') {
+            // 観戦モード：1Pを含む全員をCPUにする（2P～4Pの人間／CPUは、人間に戻したときに元に戻す）
+            settings.watchPrevTypes = settings.types.slice();
+            for (let k = 0; k < 4; k++) settings.types[k] = 'cpu';
+          } else if (i === 0 && o.v === 'human' && settings.types[0] === 'cpu') {
+            const prev = settings.watchPrevTypes;
+            for (let k = 1; k < 4; k++) if (prev) settings.types[k] = prev[k];
+            settings.watchPrevTypes = null;
+          }
           settings.types[i] = o.v;
-          if (o.v === 'cpu' && !S4.CPU_PROFILES[settings.levels[i]]) settings.levels[i] = settings.lastLevel || S4.CPU_DEFAULT_LEVEL;
+          for (let k = 0; k < 4; k++) {
+            if (settings.types[k] === 'cpu' && !S4.CPU_PROFILES[settings.levels[k]]) settings.levels[k] = settings.lastLevel || S4.CPU_DEFAULT_LEVEL;
+          }
           drawNames();
           drawFirst();
           drawNotice();
+          drawStart();
         }));
         box.appendChild(b);
       });
@@ -387,7 +400,8 @@
         const ally = S4.teamOf(S4.getRule(settings.playerCount, settings.difficulty), i) === S4.teamOf(S4.getRule(settings.playerCount, settings.difficulty), 0);
         parts.push(h('span', { class: 'role-tag ' + (ally ? 'is-ally' : 'is-enemy'), text: ally ? '味方CPU' : '相手CPU' }));
       }
-      if (!cpuMode && i > 0) parts.push(typeSeg(i));
+      // 観戦モードでは全員CPU（2P～4Pの人間／CPUは切り替えない）
+      if (!cpuMode && (i === 0 || settings.types[0] !== 'cpu')) parts.push(typeSeg(i));
       if (p.type === 'human') {
         const input = h('input', {
           type: 'text',
@@ -414,9 +428,19 @@
         parts.push(h('span', { class: 'cpu-name' }, [h('span', { class: 'cpu-tag', text: 'CPU' }), pick]));
       }
       const team = tag ? S4.teamOf(S4.getRule(settings.playerCount, settings.difficulty), i) : null;
+      const watchNote = !cpuMode && i === 0 && p.type === 'cpu'
+        ? h('p', { class: 'watch-note', ruby: '観戦モード：1PもCPUになり、CPUどうしの対戦を観戦します。観戦中は「≡」メニューだけ操作できます。' })
+        : null;
       return h('div', { class: 'name-row player-row color-' + suit.color + (p.type === 'cpu' ? ' is-cpu' : '') + (team ? ' team-' + team : ''), dataset: { player: i, type: p.type, team: team || '' } }, [
-        h('div', { class: 'pr-main' }, parts)
+        h('div', { class: 'pr-main' }, parts),
+        watchNote
       ]);
+    }
+
+    /** 開始ボタン：観戦モード（人間がいない）では手札をえらばずに観戦を始める */
+    function drawStart() {
+      const watch = lineup().every(function (p) { return p.type === 'cpu'; });
+      $('setup-start').textContent = watch ? '観戦をはじめる ▶' : '手札をえらぶ ▶';
     }
 
     function drawAll() {
@@ -425,6 +449,7 @@
       drawNames();
       drawFirst();
       drawNotice();
+      drawStart();
     }
     drawAll();
     $('setup-start').onclick = tap(handlers.onStart);
@@ -1066,8 +1091,8 @@
     const title = h('button', { class: 'btn btn-ghost', type: 'button', text: 'タイトルに戻る' });
     title.addEventListener('click', tap(handlers.onTitle));
     let rotBtns = null;
-    if (solo) {
-      // 1人でCPUと対戦：向きは変えない
+    if (solo || opts.watch) {
+      // 1人でCPUと対戦・観戦モード：向きは変えない
     } else if (multi) {
       const left = h('button', { class: 'btn btn-text res-rotate', type: 'button', text: '⟲ 左に90°回転', dataset: { rotate: 'left' } });
       const right = h('button', { class: 'btn btn-text res-rotate', type: 'button', text: '右に90°回転 ⟳', dataset: { rotate: 'right' } });

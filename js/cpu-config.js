@@ -233,7 +233,7 @@
   /**
    * 対戦設定から各プレイヤーの種類・レベル・表示名を決める（画面とゲーム開始で共通）。
    *   CPU対戦（mode 'cpu'）：1Pが人間、残りはCPU
-   *   みんなで対戦：1Pは人間で固定、2P～4Pは types[i] に従う
+   *   みんなで対戦：types[i] に従う。1Pは人間か、観戦モード（types[0] === 'cpu'：全員CPU）
    *   CPUの名前は「CPU 1」「CPU 2」… を、CPUだけを数えた順番で付ける（内部のプレイヤー番号とは別）
    * @returns {{type:string, level:string|null, name:string, cpuNo:number|null}[]}
    */
@@ -241,7 +241,7 @@
     const out = [];
     let cpuNo = 0;
     for (let i = 0; i < s.playerCount; i++) {
-      const cpu = i > 0 && (s.mode === 'cpu' || (s.types && s.types[i] === 'cpu'));
+      const cpu = s.mode === 'cpu' ? i > 0 : !!(s.types && s.types[i] === 'cpu');
       if (cpu) {
         cpuNo++;
         const lv = s.levels && S4.CPU_PROFILES[s.levels[i]] ? String(s.levels[i]) : S4.CPU_DEFAULT_LEVEL;

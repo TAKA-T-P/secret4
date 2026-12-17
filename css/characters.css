@@ -31,6 +31,8 @@
 /* 対戦設定：CPUの名前とプロフィール */
 .cpu-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .player-row .cpu-name { flex: 1 1 auto; max-width: 100%; }
+/* みんなで対戦：観戦モードの説明（1Pの行） */
+.watch-note { margin: 0; padding: 6px 10px; border-radius: 10px; background: rgba(127, 227, 255, 0.08); border: 1px solid rgba(127, 227, 255, 0.3); font-size: 12px; font-weight: 700; line-height: 1.6; color: var(--text-dim); }
 .cn-avatar { font-size: 15px; width: 26px; height: 26px; }
 .cn-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 900; }
 /* 対戦設定：[CPU] の右のキャラクター（タップでキャラクターを選ぶポップアップ） */

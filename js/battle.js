@@ -85,7 +85,10 @@
       this.app = app;
       this.game = game;
       this.driver = opts.driver || null; // CPUがいない対戦では null
-      this.solo = !!opts.solo; // 人間が1人
+      // 観戦モード（みんなで対戦で1PもCPU）：人間がいない。人間1人の対戦と同じ配置（全員0°・1Pが下）で、最初から観戦する
+      this.watch = !!opts.watch;
+      this.solo = !!opts.solo || this.watch; // 人間が1人（配置・向き。勝敗の見せ方は soloHuman）
+      this.soloHuman = this.solo && !this.watch;
       this.speed = opts.speed || 1; // CPUの待ち時間の倍率
       this.missionInfo = opts.mission || null; // 名探偵への道：{ label:'STAGE 08' }（ミッション確認ボタンを表示）
       // チュートリアル（Ver.2.1.0）：S4.TutorialController。指定操作だけを受け付け、説明の表示中は進行を止める
@@ -94,8 +97,8 @@
       this.cpuToken = 0;
       this.paused = false;
       this._resumeWaiters = [];
-      this.spectating = false; // 人間が全員脱落した後の観戦中
-      this.spectateAsked = false;
+      this.spectating = this.watch; // 人間が全員脱落した後の観戦中（観戦モードでは最初から）
+      this.spectateAsked = this.watch;
       this.skipping = false;
       this.skipped = false;
       this.sch = FX.createScheduler();
@@ -133,6 +136,8 @@
       this.root.classList.toggle('tag', this.tag);
       this.root.classList.toggle('field-in-areas', this.fieldInAreas);
       this.root.classList.toggle('is-tutorial', !!this.tutorial);
+      this.root.classList.toggle('is-spectating', this.spectating);
+      this.root.classList.toggle('is-watch', this.watch);
       this.root.dataset.players = g.players.length;
       this.root.dataset.battleType = g.rule.battleType;
       this.centerEls = [];
@@ -183,7 +188,7 @@
       this.blocker.hidden = true;
       if (this.skipping && S4.Audio.setSuppressed) S4.Audio.setSuppressed(false);
       this.skipping = false;
-      this.root.classList.remove('multi', 'solo', 'tag', 'field-in-areas', 'lay-wide', 'lay-tall', 'is-spectating', 'is-climax', 'is-over', 'is-tutorial');
+      this.root.classList.remove('multi', 'solo', 'tag', 'field-in-areas', 'lay-wide', 'lay-tall', 'is-spectating', 'is-watch', 'is-climax', 'is-over', 'is-tutorial');
       delete this.root.dataset.arr;
       delete this.root.dataset.battleType;
     }
@@ -230,8 +235,8 @@
           h('span', { class: 'mb-star', 'aria-hidden': 'true', text: '★' }),
           h('span', { class: 'mb-lbl', text: this.missionInfo.label })
         ]) : null,
-        // MENUは人間のエリアにだけ置く
-        cpu ? null : h('button', { class: 'menu-btn', type: 'button', 'aria-label': 'メニュー', dataset: { action: 'menu', player: p.id } }, [
+        // MENUは人間のエリアにだけ置く（観戦モードは画面の下側の1Pのエリア）
+        cpu && !(this.watch && p.id === this._viewer().id) ? null : h('button', { class: 'menu-btn', type: 'button', 'aria-label': 'メニュー', dataset: { action: 'menu', player: p.id } }, [
           h('span', { class: 'menu-icon', 'aria-hidden': 'true' }, [h('i'), h('i'), h('i')]),
           h('span', { class: 'menu-lbl', text: 'MENU' })
         ])
@@ -373,14 +378,15 @@
     /** タッグ戦（人間1人）：チームごとの生存人数・行動中のチーム（残り手札は表示しない） */
     _buildTeamBar() {
       const g = this.game;
-      const me = g.players.find(function (p) { return p.type === 'human'; });
+      const me = this._viewer();
       const teams = S4.TEAMS.slice().sort(function (a, b) {
         // 敵チームを上（左）、自分のチームを下（右）
         return (a.id === me.teamId ? 1 : 0) - (b.id === me.teamId ? 1 : 0);
       });
+      const watch = this.watch; // 観戦モードでは「味方」を表示しない
       this.teamBar = teams.map(function (t) {
         const members = g.players.filter(function (p) { return p.teamId === t.id; });
-        const el = h('div', { class: 'tb-team team-' + t.id + (t.id === me.teamId ? ' is-mine' : ''), dataset: { team: t.id }, title: t.label }, [
+        const el = h('div', { class: 'tb-team team-' + t.id + (t.id === me.teamId && !watch ? ' is-mine' : ''), dataset: { team: t.id }, title: t.label }, [
           // 「BLACK TEAM ♠♣　生存2人」（狭い画面では TEAM を省略）
           h('b', { class: 'tb-name' }, [t.id === 'black' ? 'BLACK' : 'RED', h('span', { class: 'tb-word', text: ' TEAM' })]),
           h('span', { class: 'tb-suits', text: members.map(function (p) { return p.symbol; }).join('') }),
@@ -632,7 +638,7 @@
       if (!W || !H) return;
       const g = this.game;
       const tag = this.tag;
-      const me = g.players.find(function (p) { return p.type === 'human'; });
+      const me = this._viewer();
       const order = g.turnOrder;
       const start = order.indexOf(me.id);
       const others = [];
@@ -1288,6 +1294,12 @@
       return this.solo || !p ? 0 : p.rotation;
     }
 
+    /** 画面の下側に置くプレイヤー：人間（観戦モードでは1P） */
+    _viewer() {
+      const g = this.game;
+      return g.players.find(function (p) { return p.type === 'human'; }) || g.players[0];
+    }
+
     _isCpu(id) {
       return !!this.driver && this.driver.isCpu(id);
     }
@@ -1592,8 +1604,8 @@
     /** 人間が1人の対戦の開始演出：SECRET BATTLE（YOU VS 参加CPU）→ BATTLE START！ */
     async _intro(total, sub) {
       const g = this.game;
-      const me = g.players.find(function (p) { return p.type === 'human'; });
-      const cpus = g.players.filter(function (p) { return p.type === 'cpu'; });
+      const me = this._viewer();
+      const cpus = g.players.filter(function (p) { return p.type === 'cpu' && p !== me; });
       const simple = S4.FxPrefs.isSimple();
       const vsList = h('div', { class: 'vi-cpus n' + cpus.length }, cpus.map((p) => {
         const ch = S4.cpuCharacter(p.level);
@@ -1612,7 +1624,7 @@
           title,
           subEl,
           h('div', { class: 'vi-match' }, [
-            h('div', { class: 'vi-you color-' + me.color }, [h('span', { class: 'vi-you-lbl', text: 'YOU' }), h('b', { text: me.symbol + ' ' + me.name })]),
+            h('div', { class: 'vi-you color-' + me.color }, [h('span', { class: 'vi-you-lbl', text: this.watch ? (me.id + 1) + 'P' : 'YOU' }), h('b', { text: me.symbol + ' ' + me.name })]),
             h('div', { class: 'vi-vs', text: 'VS' }),
             vsList
           ])
@@ -1865,7 +1877,7 @@
       this.revealAll = true;
       this.render();
       await this.sch.wait(T.FLIP_MS + 150);
-      S4.Audio.play(S4.Audio.endSound(g.result, { solo: this.solo }));
+      S4.Audio.play(S4.Audio.endSound(g.result, { solo: this.soloHuman }));
       this._showWinOverlay();
     }
 
@@ -1883,7 +1895,7 @@
       const winner = res.winnerId != null ? g.players[res.winnerId] : null;
       const team = tag ? teamInfo(res.winnerTeamId) : null;
       const winners = tag ? g.players.filter(function (p) { return p.teamId === res.winnerTeamId; }) : (winner ? [winner] : []);
-      const sp = S4.Special.evaluate(res, { solo: this.solo });
+      const sp = S4.Special.evaluate(res, { solo: this.soloHuman });
       const info = S4.Special.WIN_INFO[sp.main];
       this.winInfo = sp;
       // 表示の向き：人間が1人なら通常の向き。
@@ -2250,7 +2262,7 @@
           self.centerEls.forEach(function (el) { el.classList.remove('is-pair', 'cpu-pick'); });
           self.revealAll = true;
           self.render();
-          S4.Audio.play(S4.Audio.endSound(g.result, { solo: self.solo }));
+          S4.Audio.play(S4.Audio.endSound(g.result, { solo: self.soloHuman }));
           self._showWinOverlay();
           return;
         }

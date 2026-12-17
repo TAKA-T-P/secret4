@@ -347,7 +347,8 @@
           lastDifficulty: s.difficulty,
           lastFirstPlayer: s.firstPlayer,
           lastPlayerCount: s.playerCount,
-          lastVersusTypes: s.types.slice(),
+          // 観戦モード（1PもCPU）は保存しない。次に起動したときは1Pが人間で、2P～4Pは観戦モードにする前の設定
+          lastVersusTypes: (s.types[0] === 'cpu' && s.watchPrevTypes ? s.watchPrevTypes : s.types).slice(),
           lastVersusLevels: s.levels.slice(),
           lastCpuLevel: s.lastLevel || this.prefs.lastCpuLevel
         });
@@ -406,6 +407,8 @@
       this.driver = Object.keys(cpus).length ? new S4.CpuDriver(this.game, cpus) : null;
       this.humanIds = this.game.players.filter(function (p) { return p.type === 'human'; }).map(function (p) { return p.id; });
       this.solo = this.humanIds.length === 1;
+      // 観戦モード（みんなで対戦で1PもCPU）：人間がいない。手札選択はなく、最初から観戦する
+      this.watch = this.humanIds.length === 0;
     },
 
     /** 手札選択を中断して戻る先（ミッションモードはステージ詳細、それ以外は対戦設定） */
@@ -590,6 +593,7 @@
       this.driver = new S4.TutorialDriver(game, ctrl);
       this.humanIds = [0];
       this.solo = true;
+      this.watch = false;
       const p = game.players[0];
       let view = null;
       const ctx = function () { return { game: game, hand: view ? view.selected() : [] }; };
@@ -698,6 +702,7 @@
       this.battle = new S4.Battle(this, game, {
         driver: this.driver,
         solo: this.solo,
+        watch: this.watch,
         speed: S4.CPU_SPEEDS[this.prefs.cpuSpeed].factor,
         mission: mission ? { label: 'STAGE ' + S4.Mission.stageLabel(mission.id) } : null
       });
@@ -790,12 +795,13 @@
       if (this.mode === 'mission') return S4.MissionMode.showResult(game, info);
       if (this.mode === 'tutorial') return this.tutorialClear(game);
       const solo = this.solo;
+      const watch = this.watch;
       this.endBattle();
       UI.renderResult(game, {
         onAgain: function () { self.startMatch(); },
         onSetup: function () { self.goSetup(); },
         onTitle: function () { self.goTitle(); }
-      }, { solo: solo, skipped: !!(info && info.skipped) });
+      }, { solo: solo, watch: watch, skipped: !!(info && info.skipped) });
       this.show('result');
     }
   };
