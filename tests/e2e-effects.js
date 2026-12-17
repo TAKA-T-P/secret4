@@ -194,7 +194,7 @@ async function setup(page, cfg) {
   for (let i = 1; i < cfg.n; i++) {
     if (cfg.types) await page.locator(`.player-row[data-player="${i}"] .type-btn[data-type="${cfg.types[i - 1]}"]`).click();
     const lv = cfg.levels && cfg.levels[i - 1];
-    if (lv) { await page.locator(`.player-row[data-player="${i}"] .cpu-pick`).click(); await page.locator(`.cpu-pick-item[data-level="${lv}"]`).click(); }
+    if (lv) { await page.locator(`.player-row[data-player="${i}"] .cpu-pick`).click(); await page.locator(`.cpu-pick-item[data-level="${lv}"]`).click(); await page.locator('.cpu-pick-ok').click(); }
   }
 }
 
@@ -315,9 +315,9 @@ async function checkSoundMenu(page, label, vp, shot) {
       // 設定画面：CPUのプロフィール
       if (cfg.mode === 'cpu') {
         await page.locator('.player-row.is-cpu .cpu-pick').first().click();
-        const prof = await page.evaluate(() => Array.from(document.querySelectorAll('.cpu-pick-item')).map((e) => e.textContent));
-        check(prof.length === 6 && prof.every((t) => /Lv\./.test(t)), label + 'cpu profile shown');
-        await page.locator('.cpu-pick-close').click();
+        const prof = await page.evaluate(() => ({ icons: document.querySelectorAll('.cpu-pick-item').length, detail: document.querySelectorAll('.cpu-pick-detail').length, text: document.querySelector('.cpu-pick-detail').textContent }));
+        check(prof.icons === 6 && prof.detail === 1 && /Lv\./.test(prof.text), label + 'cpu profile shown');
+        await page.locator('.cpu-pick-ok').click();
       }
       if (cfg.key === 'solo4' || cfg.key === 'h2c2') await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-${cfg.key}-setup.png`), fullPage: true });
       const reqBefore = bgmRequests.length;

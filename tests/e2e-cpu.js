@@ -368,7 +368,7 @@ async function setup(page, cfg, label) {
   check((await page.locator('.name-input').count()) === cfg.humans, label + 'name inputs = humans');
   for (let i = 1; i < cfg.n; i++) {
     const lv = cfg.levels[i - 1];
-    if (lv) { await page.locator(`.player-row[data-player="${i}"] .cpu-pick`).click(); await page.locator(`.cpu-pick-item[data-level="${lv}"]`).click(); }
+    if (lv) { await page.locator(`.player-row[data-player="${i}"] .cpu-pick`).click(); await page.locator(`.cpu-pick-item[data-level="${lv}"]`).click(); await page.locator('.cpu-pick-ok').click(); }
   }
   const cpus = cfg.n - cfg.humans;
   // 第4段階：CPUの名前はキャラクター名（同じキャラクターが複数なら①②③）
@@ -807,7 +807,17 @@ async function finishAndResult(page, cfg, label, vp, skipped) {
     // CPU対戦：4人・Lv.5
     await page.locator('.title-btn[data-menu="cpu"]').click();
     await page.locator('.seg-count[data-count="4"]').click();
-    { await page.locator(`.player-row[data-player="2"] .cpu-pick`).click(); await page.locator(`.cpu-pick-item[data-level="5"]`).click(); }
+    { await page.locator(`.player-row[data-player="2"] .cpu-pick`).click(); await page.locator(`.cpu-pick-item[data-level="5"]`).click(); await page.locator('.cpu-pick-ok').click(); }
+    // ポップアップ：アイコンをえらぶと紹介だけが切り替わり、「決定」までは設定に反映しない
+    await page.locator('.player-row[data-player="2"] .cpu-pick').click();
+    check((await page.locator('.cpu-pick-item').count()) === 6 && (await page.locator('.cpu-pick-detail').count()) === 1, label + 'picker: 6 icons + 1 detail');
+    check((await page.locator('.cpu-pick-item.is-selected').getAttribute('data-level')) === '5', label + 'picker: current level selected');
+    await page.locator('.cpu-pick-item[data-level="1"]').click();
+    check((await page.locator('.cpu-pick-detail').getAttribute('data-level')) === '1' && /ピコ/.test(await page.locator('.cpu-pick-detail').textContent()), label + 'picker: detail switches');
+    check(await G(page, () => S4.App.settings.levels[2] === '5' && !document.getElementById('modal').hidden), label + 'picker: not applied before OK');
+    await page.locator('.cpu-pick-item[data-level="5"]').click();
+    await page.locator('.cpu-pick-ok').click();
+    check(await G(page, () => document.getElementById('modal').hidden), label + 'picker: closed by OK');
     await page.locator('#setup-start').click();
     await page.waitForSelector('#screen-hand.is-active');
     await page.locator('#hand-inner .btn-ghost').click();

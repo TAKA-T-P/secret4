@@ -58,29 +58,49 @@
 .cpu-pick-caret { flex: 0 0 auto; font-size: 12px; color: var(--text-dim); }
 
 /* キャラクターを選ぶポップアップ */
-.modal-box.cpu-pick-box { width: min(620px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 16px; }
-.cpu-pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.modal-box.cpu-pick-box { width: min(460px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 16px; }
+.cpu-pick-list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
 .cpu-pick-item {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px 2px 4px;
   border-radius: 12px;
   border: 2px solid rgba(255, 255, 255, 0.12);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--char, #445) 22%, transparent), rgba(255, 255, 255, 0.02));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--char, #445) 26%, transparent), rgba(255, 255, 255, 0.02));
   color: inherit;
   font: inherit;
-  text-align: left;
   cursor: pointer;
 }
 .cpu-pick-item:hover, .cpu-pick-item:focus-visible { border-color: rgba(242, 201, 76, 0.6); }
-.cpu-pick-item.is-selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
-.cpi-avatar { flex: 0 0 auto; font-size: 24px; width: 42px; height: 42px; }
-.cpi-text { display: block; min-width: 0; }
-.cpi-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.cpi-name b { font-size: 16px; }
-.cpi-lv { font-size: 12px; font-weight: 800; color: var(--gold-3); }
-.cpi-desc { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
+.cpu-pick-item.is-selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset, 0 0 14px rgba(242, 201, 76, 0.35); }
+.cpi-avatar { font-size: 24px; width: min(44px, 100%); height: auto; aspect-ratio: 1; }
+.cpi-lv { font-family: var(--font-display); font-size: 11px; font-weight: 800; color: var(--text-dim); white-space: nowrap; }
+.cpu-pick-item.is-selected .cpi-lv { color: var(--gold-3); }
+/* えらんだキャラクターの紹介（1人分だけ） */
+.cpu-pick-detail {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 118px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--char, #445) 26%, transparent), rgba(255, 255, 255, 0.02));
+}
+.cpd-avatar { flex: 0 0 auto; font-size: 34px; width: 60px; height: 60px; }
+.cpd-text { min-width: 0; }
+.cpd-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.cpd-name b { font-size: 18px; }
+.cpd-lv { font-size: 12px; font-weight: 800; color: var(--gold-3); }
+.cpd-desc { margin: 4px 0 0; font-size: 13px; line-height: 1.6; color: var(--text-dim); }
+@media (max-width: 360px) {
+  .cpu-pick-detail { gap: 8px; padding: 10px; }
+  .cpd-avatar { font-size: 24px; width: 42px; height: 42px; }
+}
 
 /* ---------------- セリフの吹き出し（CPUのエリアの案内欄の中に表示） ---------------- */
 .pa.is-cpu .pa-dock { position: relative; }
