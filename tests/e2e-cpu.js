@@ -363,11 +363,11 @@ async function setup(page, cfg, label) {
   // CPUのレベル：CPUの行にだけ表示、初期値 Lv.3
   const cpuRows = await page.locator('.player-row.is-cpu').count();
   check(cpuRows === cfg.n - cfg.humans, label + 'cpu rows ' + cpuRows);
-  check((await page.locator('.player-row:not(.is-cpu) .seg-level').count()) === 0, label + 'no level for humans');
+  check((await page.locator('.player-row:not(.is-cpu) .cpu-pick').count()) === 0, label + 'no level for humans');
   check((await page.locator('.name-input').count()) === cfg.humans, label + 'name inputs = humans');
   for (let i = 1; i < cfg.n; i++) {
     const lv = cfg.levels[i - 1];
-    if (lv) await page.locator(`.player-row[data-player="${i}"] .lv-btn[data-level="${lv}"]`).click();
+    if (lv) { await page.locator(`.player-row[data-player="${i}"] .cpu-pick`).click(); await page.locator(`.cpu-pick-item[data-level="${lv}"]`).click(); }
   }
   const summary = await page.locator('#setup-summary').textContent();
   const cpus = cfg.n - cfg.humans;
@@ -808,7 +808,7 @@ async function finishAndResult(page, cfg, label, vp, skipped) {
     // CPU対戦：4人・Lv.5
     await page.locator('.title-btn[data-menu="cpu"]').click();
     await page.locator('.seg-count[data-count="4"]').click();
-    await page.locator('.player-row[data-player="2"] .lv-btn[data-level="5"]').click();
+    { await page.locator(`.player-row[data-player="2"] .cpu-pick`).click(); await page.locator(`.cpu-pick-item[data-level="5"]`).click(); }
     await page.locator('#setup-start').click();
     await page.waitForSelector('#screen-hand.is-active');
     await page.locator('#hand-inner .btn-ghost').click();
@@ -835,7 +835,7 @@ async function finishAndResult(page, cfg, label, vp, skipped) {
     await page.reload();
     await page.locator('.title-btn[data-menu="cpu"]').click();
     check(await page.locator('.seg-count[data-count="4"]').evaluate((b) => b.classList.contains('is-selected')), label + 'CPU mode count restored');
-    check(await page.locator('.player-row[data-player="2"] .lv-btn[data-level="5"]').evaluate((b) => b.classList.contains('is-selected')), label + 'CPU level restored');
+    check(await page.locator('.player-row[data-player="2"] .cpu-pick').evaluate((b) => b.dataset.level === '5'), label + 'CPU level restored');
     await page.locator('#setup-back').click();
     await page.locator('.title-btn[data-menu="versus"]').click();
     check(await page.locator('.seg-count[data-count="3"]').evaluate((b) => b.classList.contains('is-selected')), label + 'versus count restored');
@@ -845,7 +845,7 @@ async function finishAndResult(page, cfg, label, vp, skipped) {
     await page.reload();
     await page.locator('.title-btn[data-menu="cpu"]').click();
     check(await page.locator('.seg-count[data-count="2"]').evaluate((b) => b.classList.contains('is-selected')), label + 'old save → CPU mode defaults');
-    check((await page.locator('.lv-btn.is-selected').allTextContents()).every((t) => t === 'Lv.3'), label + 'default level Lv.3');
+    check((await page.locator('.cpu-pick .cpu-pick-lv').allTextContents()).every((t) => t === 'Lv.3'), label + 'default level Lv.3');
     check(errors.length === 0, label + 'no console errors: ' + errors.join(' / '));
     await ctx.close();
   }

@@ -420,7 +420,7 @@ async function runViewport(browser, vp) {
       check(await page.locator('#setup-title').textContent() === 'CPU対戦 設定', label + 'CPU setup opened');
       check(await page.locator('.seg-count[data-count="2"]').evaluate((b) => b.classList.contains('is-selected')), label + 'preset 2 players');
       check(await page.locator('#setup-difficulty [data-difficulty="beginner"]').evaluate((b) => b.classList.contains('is-selected')), label + 'preset beginner');
-      check(await page.locator('.player-row[data-player="1"] .lv-btn[data-level="1"]').evaluate((b) => b.classList.contains('is-selected')), label + 'preset Lv.1');
+      check(await page.locator('.player-row[data-player="1"] .cpu-pick').evaluate((b) => b.dataset.level === '1'), label + 'preset Lv.1');
       check(await page.evaluate(() => localStorage.getItem('secret4.settings.v1')) === settingsBefore, label + 'saved settings not overwritten');
       await page.waitForTimeout(500);
       check(await activeScreen(page) === 'screen-setup', label + 'CPU battle not auto-started');

@@ -193,6 +193,10 @@
     $('setup-title').textContent = cpuMode ? 'CPU対戦 設定' : '対戦設定';
     $('setup-names-label').textContent = cpuMode ? 'プレイヤーとCPU' : 'プレイヤー';
     $('screen-setup').dataset.mode = settings.mode;
+    // みんなで対戦：記録は探偵ファイルに反映しない（records.js の対象外）ことを案内する
+    const recordNote = $('setup-record-note');
+    recordNote.hidden = cpuMode;
+    recordNote.replaceChildren(h('span', { ruby: 'みんなで対戦モードの記録は、' }), h('span', { ruby: '探偵ファイルの記録には反映されません。' }));
 
     function lineup() {
       return S4.buildLineup(settings);
@@ -275,44 +279,50 @@
       });
     }
 
-    function levelSeg(i) {
-      const box = h('div', { class: 'seg seg-level', role: 'group', 'aria-label': 'CPUの強さ' });
-      const name = h('span', { class: 'lv-name' });
-      const prof = h('div', { class: 'cpu-profile' });
-      function draw() {
-        box.innerHTML = '';
-        const cur = settings.levels[i];
-        S4.CPU_LEVELS.forEach(function (lv) {
-          const b = h('button', {
-            class: 'seg-btn lv-btn' + (cur === lv ? ' is-selected' : ''),
-            type: 'button',
-            text: lv === 'MAX' ? 'MAX' : 'Lv.' + lv,
-            'aria-pressed': cur === lv ? 'true' : 'false',
-            dataset: { level: lv }
-          });
-          b.addEventListener('click', tap(function () {
-            settings.levels[i] = lv;
-            settings.lastLevel = lv;
-            // レベルを変えるとキャラクター（名前）も変わるため、名前・先攻の表示も更新する
-            drawNames();
-            drawFirst();
-          }));
-          box.appendChild(b);
-        });
-        // キャラクターのプロフィール（レベルに合わせて切り替わる。表示専用で強さには影響しない）
-        const ch = S4.cpuCharacter(cur);
-        name.textContent = S4.CPU.levelName(cur);
-        prof.innerHTML = '';
-        prof.style.setProperty('--char', ch.themeColor);
-        prof.dataset.char = ch.id;
-        prof.appendChild(S4.charAvatar(ch, 'cp-avatar'));
-        prof.appendChild(h('div', { class: 'cp-text' }, [
-          h('div', { class: 'cp-name' }, [h('b', { text: ch.name }), h('span', { class: 'cp-lv', text: S4.cpuLevelLabel(cur) + ' ' + ch.title })]),
-          cpuMode ? h('div', { class: 'cp-desc', ruby: ch.profile }) : null
-        ]));
-      }
-      draw();
-      return h('div', { class: 'lv-wrap' }, [box, prof]);
+    /**
+     * CPUキャラクター（強さ）を選ぶポップアップ。キャラクターはレベルごとに決まっている（S4.CPU_CHARACTERS）。
+     * 選ぶと閉じて、名前・先攻の表示を更新する。表示は選ぶときだけで、強さには影響しない説明文を含む。
+     */
+    function openCpuPicker(i) {
+      const cur = settings.levels[i];
+      const items = S4.CPU_LEVELS.map(function (lv) {
+        const ch = S4.cpuCharacter(lv);
+        const on = cur === lv;
+        const b = h('button', {
+          class: 'cpu-pick-item' + (on ? ' is-selected' : ''),
+          type: 'button',
+          'aria-pressed': on ? 'true' : 'false',
+          dataset: { level: lv, char: ch.id }
+        }, [
+          S4.charAvatar(ch, 'cpi-avatar'),
+          h('span', { class: 'cpi-text' }, [
+            h('span', { class: 'cpi-name' }, [h('b', { text: ch.name }), h('span', { class: 'cpi-lv', text: S4.cpuLevelLabel(lv) + ' ' + ch.title })]),
+            h('span', { class: 'cpi-desc', ruby: ch.profile })
+          ])
+        ]);
+        b.style.setProperty('--char', ch.themeColor);
+        b.addEventListener('click', tap(function () {
+          settings.levels[i] = lv;
+          settings.lastLevel = lv;
+          closeModal();
+          // レベルを変えるとキャラクター（名前）も変わるため、名前・先攻の表示も更新する
+          drawNames();
+          drawFirst();
+          const again = namesBox.querySelector('.player-row[data-player="' + i + '"] .cpu-pick');
+          if (again) again.focus();
+        }));
+        return b;
+      });
+      const close = h('button', { class: 'btn btn-ghost menu-item cpu-pick-close', type: 'button', text: '閉じる' });
+      close.addEventListener('click', tap(closeModal));
+      const box = openModal([
+        h('h3', { class: 'modal-title', text: (i + 1) + 'PのCPUをえらぶ' }),
+        h('div', { class: 'cpu-pick-list', role: 'group', 'aria-label': 'CPUの強さ' }, items),
+        close
+      ]);
+      box.classList.add('cpu-pick-box');
+      const sel = box.querySelector('.cpu-pick-item.is-selected');
+      if (sel) sel.focus();
     }
 
     function typeSeg(i) {
@@ -393,12 +403,21 @@
         input.addEventListener('input', function () { settings.names[i] = input.value; });
         parts.push(input);
       } else {
-        parts.push(h('span', { class: 'cpu-name' }, [h('span', { class: 'cpu-tag', text: 'CPU' }), S4.charAvatar(S4.cpuCharacter(p.level), 'cn-avatar'), h('span', { class: 'cn-text', text: p.name })]));
+        // [CPU] の右のキャラクター（アイコンと名前）をタップすると、キャラクターを選ぶポップアップを開く
+        const pick = h('button', {
+          class: 'cpu-pick',
+          type: 'button',
+          'aria-haspopup': 'dialog',
+          'aria-label': (i + 1) + 'PのCPU：' + p.name + '（' + S4.cpuLevelLabel(p.level) + '）。タップして変更',
+          dataset: { level: p.level }
+        }, [S4.charAvatar(S4.cpuCharacter(p.level), 'cn-avatar'), h('span', { class: 'cn-text', text: p.name }), h('span', { class: 'cpu-pick-lv', text: S4.cpuLevelLabel(p.level) }), h('span', { class: 'cpu-pick-caret', text: '▾', 'aria-hidden': 'true' })]);
+        pick.style.setProperty('--char', S4.cpuCharacter(p.level).themeColor);
+        pick.addEventListener('click', tap(function () { openCpuPicker(i); }));
+        parts.push(h('span', { class: 'cpu-name' }, [h('span', { class: 'cpu-tag', text: 'CPU' }), pick]));
       }
       const team = tag ? S4.teamOf(S4.getRule(settings.playerCount, settings.difficulty), i) : null;
       return h('div', { class: 'name-row player-row color-' + suit.color + (p.type === 'cpu' ? ' is-cpu' : '') + (team ? ' team-' + team : ''), dataset: { player: i, type: p.type, team: team || '' } }, [
-        h('div', { class: 'pr-main' }, parts),
-        p.type === 'cpu' ? levelSeg(i) : null
+        h('div', { class: 'pr-main' }, parts)
       ]);
     }
 
