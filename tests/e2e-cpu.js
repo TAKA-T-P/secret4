@@ -369,9 +369,7 @@ async function setup(page, cfg, label) {
     const lv = cfg.levels[i - 1];
     if (lv) { await page.locator(`.player-row[data-player="${i}"] .cpu-pick`).click(); await page.locator(`.cpu-pick-item[data-level="${lv}"]`).click(); }
   }
-  const summary = await page.locator('#setup-summary').textContent();
   const cpus = cfg.n - cfg.humans;
-  check(summary.indexOf('人間' + cfg.humans + '人＋CPU' + cpus + '人') >= 0, label + 'summary ' + summary);
   // 第4段階：CPUの名前はキャラクター名（同じキャラクターが複数なら①②③）
   // タッグ戦は行がチーム順（1P・3P／2P・4P）に並ぶため、プレイヤー番号順に読む
   const cpuNames = await G(page, () => Array.from(document.querySelectorAll('.player-row.is-cpu'))

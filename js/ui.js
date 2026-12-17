@@ -188,7 +188,6 @@
     const firstBox = $('setup-first');
     const namesBox = $('setup-names');
     const notice = $('setup-notice');
-    const summary = $('setup-summary');
     const cpuMode = settings.mode === 'cpu';
     $('setup-title').textContent = cpuMode ? 'CPU対戦 設定' : '対戦設定';
     $('setup-names-label').textContent = cpuMode ? 'プレイヤーとCPU' : 'プレイヤー';
@@ -371,7 +370,6 @@
         }
         namesBox.appendChild(playerRow(i, lu, tag));
       });
-      drawSummary();
     }
 
     /** 設定画面での呼び名（人間：PLAYER n、CPU：キャラクター名） */
@@ -419,19 +417,6 @@
       return h('div', { class: 'name-row player-row color-' + suit.color + (p.type === 'cpu' ? ' is-cpu' : '') + (team ? ' team-' + team : ''), dataset: { player: i, type: p.type, team: team || '' } }, [
         h('div', { class: 'pr-main' }, parts)
       ]);
-    }
-
-    function drawSummary() {
-      const lu = lineup();
-      const humans = lu.filter(function (p) { return p.type === 'human'; }).length;
-      const cpus = lu.length - humans;
-      let text = '対戦メンバー：' + (cpus ? '人間' + humans + '人＋CPU' + cpus + '人' : '人間' + humans + '人');
-      if (cpus) {
-        text += '（' + lu.filter(function (p) { return p.type === 'cpu'; }).map(function (p) {
-          return S4.cpuCharacter(p.level).icon + ' ' + p.name + ' ' + S4.cpuLevelLabel(p.level);
-        }).join('・') + '）';
-      }
-      summary.textContent = text;
     }
 
     function drawAll() {
