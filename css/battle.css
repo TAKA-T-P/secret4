@@ -758,71 +758,64 @@
 .co-note b { color: var(--pc); }
 .co-box .dock-btns .btn { min-height: 46px; }
 
-/* ---------- 攻撃宣言（全員に見えるよう4方向に数字を表示） ---------- */
+/* ---------- 攻撃宣言（上に「だれが ▶ だれに」、下に数字） ---------- */
 .declare-tile {
   --dt: 180px;
   position: absolute;
   left: 50%;
   top: 50%;
   width: var(--dt);
-  height: var(--dt);
+  height: calc(var(--dt) * 0.84);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
 .dt-inner {
   position: absolute;
   inset: 0;
-  border-radius: 22%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--dt) * 0.04);
+  border-radius: calc(var(--dt) * 0.16);
   border: 3px solid var(--gold);
   background: radial-gradient(circle, #23377a, #0a1433 75%);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7), 0 0 40px rgba(242, 201, 76, 0.45);
 }
 .dt-num {
-  position: absolute;
-  left: 50%;
-  top: 50%;
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: calc(var(--dt) * 0.22);
+  font-size: calc(var(--dt) * 0.38);
   line-height: 1;
   color: var(--gold);
   text-shadow: 0 0 12px rgba(242, 201, 76, 0.6);
-  transform: translate(-50%, -50%) rotate(var(--qr)) translateY(calc(var(--dt) * 0.33));
 }
-.dt-0 { --qr: 0deg; }
-.dt-90 { --qr: 90deg; }
-.dt-180 { --qr: 180deg; }
-.dt-270 { --qr: 270deg; }
 .dt-center {
-  position: absolute;
-  left: 50%;
-  top: 50%;
   display: flex;
   align-items: center;
-  gap: calc(var(--dt) * 0.03);
-  transform: translate(-50%, -50%);
-  font-size: calc(var(--dt) * 0.16);
+  gap: calc(var(--dt) * 0.05);
   line-height: 1;
 }
 .dt-suit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: calc(var(--dt) * 0.2);
-  height: calc(var(--dt) * 0.2);
+  width: calc(var(--dt) * 0.24);
+  height: calc(var(--dt) * 0.24);
+  font-size: calc(var(--dt) * 0.19);
   border-radius: 24%;
   background: var(--pc);
   color: #fff;
 }
-.dt-arrow { font-size: calc(var(--dt) * 0.1); color: var(--silver); }
+.dt-arrow { font-size: calc(var(--dt) * 0.12); color: var(--silver); }
 .dt-result {
   position: absolute;
   left: 50%;
-  top: 50%;
+  top: 31%; /* マークの行に重ね、数字は隠さない */
   transform: translate(-50%, -50%);
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: calc(var(--dt) * 0.5);
+  font-size: calc(var(--dt) * 0.42);
   line-height: 1;
 }
 .dt-result:empty { display: none; }

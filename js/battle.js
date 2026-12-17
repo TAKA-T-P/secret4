@@ -1232,17 +1232,16 @@
       const d = ov.declare;
       d.innerHTML = '';
       d.className = 'declare-tile';
-      const nums = [0, 90, 180, 270].map(function (deg) {
-        return h('span', { class: 'dt-num dt-' + deg, text: String(r.number) });
-      });
-      d.appendChild(h('div', { class: 'dt-inner' }, nums.concat([
+      // 上に「だれが ▶ だれに」、下に数字を1つだけ（Ver.2.3.1。以前は4方向に数字を表示）
+      d.appendChild(h('div', { class: 'dt-inner' }, [
         h('div', { class: 'dt-center' }, [
           h('span', { class: 'dt-suit color-' + atk.color, text: atk.symbol }),
           h('span', { class: 'dt-arrow', text: '▶' }),
           h('span', { class: 'dt-suit color-' + def.color, text: def.symbol })
         ]),
+        h('div', { class: 'dt-num', text: String(r.number) }),
         h('div', { class: 'dt-result' })
-      ])));
+      ]));
       const size = Math.round(Math.min(this.centerArea.clientWidth, this.centerArea.clientHeight, 260) * 0.8);
       d.style.setProperty('--dt', size + 'px');
       d.hidden = false;
