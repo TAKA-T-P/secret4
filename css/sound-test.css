@@ -1,0 +1,58 @@
+/* =========================================================
+ * SECRET 4 - sound-test.css（Ver.2.3.1）
+ * サウンドテスト：設定画面の「♬」ボタンと、曲・効果音の一覧
+ * ========================================================= */
+
+/* ---------- 設定画面の右上の「♬」 ---------- */
+.soundtest-btn {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; padding: 0; border-radius: 50%; cursor: pointer;
+  font-size: 22px; line-height: 1; color: #d9f3ff; font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", var(--font);
+  border: 1px solid rgba(127, 227, 255, 0.7);
+  background: radial-gradient(circle at 50% 40%, rgba(127, 227, 255, 0.3), rgba(20, 40, 110, 0.6));
+  box-shadow: 0 0 12px rgba(127, 227, 255, 0.4);
+}
+.soundtest-btn[hidden] { display: none; }
+.soundtest-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* ---------- 画面 ---------- */
+.soundtest-screen { overflow-y: auto; }
+.snd-wrap { gap: 12px; padding-bottom: 24px; }
+.snd-lead { margin: 0; text-align: center; color: var(--text-dim); font-size: 14px; }
+.snd-note { margin: 0; padding: 8px 12px; border-radius: 10px; font-size: 13px; color: #ffe9a8; background: rgba(242, 201, 76, 0.12); border: 1px solid rgba(242, 201, 76, 0.4); }
+.snd-section { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
+.snd-section h3 { margin: 0; font-size: 16px; color: var(--gold-3); }
+.snd-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.st-stop { min-height: 36px; padding: 4px 14px; font-size: 14px; }
+
+.snd-tracks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
+.snd-track {
+  width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 12px; cursor: pointer; text-align: left; color: var(--text);
+  font: inherit; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.snd-track:hover { background: rgba(255, 255, 255, 0.1); }
+.snd-track:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.snd-no { font-family: var(--font-display); font-weight: 900; color: var(--text-dim); font-size: 13px; }
+.snd-name { display: flex; flex-direction: column; min-width: 0; }
+.snd-name b { font-size: 15px; }
+.snd-name small { font-size: 11px; color: var(--text-dim); }
+.snd-state { font-size: 18px; color: var(--text-dim); width: 1.2em; text-align: center; }
+.snd-track.is-playing { border-color: #7fe3ff; background: rgba(127, 227, 255, 0.16); box-shadow: 0 0 14px rgba(127, 227, 255, 0.35); }
+.snd-track.is-playing .snd-state { color: #9ff0ff; animation: snd-beat 0.9s ease-in-out infinite alternate; }
+.snd-track.is-failed .snd-name small::after { content: "（読み込めません）"; color: #ffb4b4; }
+@keyframes snd-beat { to { transform: scale(1.3); } }
+
+.snd-se-group { display: flex; flex-direction: column; gap: 6px; }
+.snd-se-group h4 { margin: 4px 0 0; font-size: 13px; color: var(--silver); }
+.snd-se-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
+.snd-se { min-height: 40px; padding: 6px 8px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 420px) {
+  .snd-tracks { grid-template-columns: 1fr; }
+  .snd-se-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snd-track.is-playing .snd-state { animation: none; }
+}
+.fx-reduced .snd-track.is-playing .snd-state { animation: none; }

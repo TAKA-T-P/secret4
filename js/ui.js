@@ -781,6 +781,12 @@
       box.appendChild(h('div', { class: 'setting-danger' }, [reset]));
     }
     $('settings-back').onclick = tap(handlers.onBack);
+    // サウンドテスト（Ver.2.3.1）：勝ち抜きバトルで優勝すると右上に「♬」が出る
+    const snd = $('settings-soundtest');
+    if (snd) {
+      snd.hidden = !(handlers.onSoundTest && S4.SoundTest && S4.SoundTest.unlocked());
+      snd.onclick = tap(handlers.onSoundTest || function () {});
+    }
   }
 
   /* ---------------- 交代画面 ---------------- */

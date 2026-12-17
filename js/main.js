@@ -128,6 +128,8 @@
         S4.Gauntlet.round(this.gauntlet).final && S4.Gauntlet.humanWon(game);
       const ctx = champ ? function () { return Object.assign(S4.Achievements.context(), { gauntletChampion: true }); } : S4.Achievements.context;
       const r = S4.Records.finalize(this.record, game, S4.RecordsStore, ctx);
+      // 初めて優勝した（この記録で H07 を獲得した）ときは、優勝の画面でサウンドテストの解放を案内する（Ver.2.3.1）
+      if (r && champ && r.newIds.indexOf(S4.SoundTest.UNLOCK_ID) >= 0) this.gauntlet._soundTestOpened = true;
       if (r) this.afterRecord(r, 'battle');
     },
 
@@ -253,9 +255,24 @@
       UI.renderSettings(function () { return self.prefs; }, Object.assign(this.prefHandlers(), {
         onTransfer: function () { self.goTransfer(); },
         onResetRecords: function () { self.confirmResetRecords(); },
+        onSoundTest: function () { self.goSoundTest(); },
         onBack: function () { self.goTitle(); }
       }));
       this.show('settings');
+    },
+
+    /** サウンドテスト（Ver.2.3.1）。入口はタイトルから開いた設定画面の「♬」だけ */
+    goSoundTest: function () {
+      const self = this;
+      if (this.game || this.battle || this.tutorial || !S4.SoundTest.unlocked()) return;
+      S4.SoundTest.open({
+        onBack: function () {
+          S4.SoundTest.close();
+          self.applyPrefs(); // 画面にいる間だけ鳴らしていた BGM・効果音を、設定どおりに戻す
+          self.goSettings();
+        }
+      });
+      this.show('soundtest');
     },
 
     /** データ引き継ぎ（Ver.2.3.0）。入口はタイトルから開いた設定画面だけで、対戦などの途中では開かない */
@@ -791,6 +808,7 @@
       // 優勝：CONGRATULATION! の画面。決勝戦のリザルトはボタンで見られる
       const champion = function () {
         S4.GauntletUI.renderChampion(run, {
+          soundTestOpened: !!run._soundTestOpened,
           onResult: function () {
             showResult([{ label: '優勝の画面に戻る', cls: 'btn-gold btn-lg', data: 'champion', onClick: champion }]);
           },

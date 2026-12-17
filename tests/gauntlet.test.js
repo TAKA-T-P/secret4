@@ -161,4 +161,39 @@ test('実績コレクション：勝ち抜きバトルが未開放のあいだ�
   S4.MissionStore.progress = orig;
 });
 
+/* ---------- サウンドテスト（sound-test.js、2.3.1）：勝ち抜きバトルの優勝で解放 ---------- */
+const loadJs = (f) => new Function('globalThis', fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'))({ S4: S4 });
+if (!S4.AUDIO_CONFIG) loadJs('audio-config.js');
+if (!S4.Audio) loadJs('audio.js');
+loadJs('sound-test.js');
+const ST = S4.SoundTest;
+
+test('サウンドテストの解放：実績 H07（勝ち抜きバトルの優勝）を持っているときだけ。記録が読めなくても止まらない', function () {
+  const orig = S4.RecordsStore;
+  S4.RecordsStore = { state: { achievements: { unlockedIds: ['A01', 'H05', 'H06'] } } };
+  eq(ST.unlocked(), false, 'STAGE EX クリアだけでは解放しない');
+  S4.RecordsStore.state.achievements.unlockedIds.push('H07');
+  eq(ST.unlocked(), true);
+  S4.RecordsStore = { get state() { throw new Error('broken'); } };
+  eq(ST.unlocked(), false);
+  S4.RecordsStore = undefined;
+  eq(ST.unlocked(), false);
+  S4.RecordsStore = orig;
+  eq(ST.UNLOCK_ID, 'H07');
+  eq(ST.UNLOCK_MESSAGE, 'サウンドテストがオープン！設定画面からゲーム中の好きな曲を聴けるようになりました。');
+});
+
+test('サウンドテストの一覧：ゲームのBGM 8曲（tournament を含む）と、すべての効果音を名前つきで1回ずつ', function () {
+  const bgm = ST.bgmList();
+  eq(bgm.map((b) => b.id).sort(), Object.keys(S4.AUDIO_CONFIG.bgm).sort(), 'BGM はすべて聴ける');
+  ok(bgm.length === 8 && bgm.every((b) => b.name && b.note), '曲名と使う場面');
+  eq(bgm.filter((b) => !b.loop).map((b) => b.id), ['ending', 'ending2'], 'ループしない曲');
+  const groups = ST.seGroups();
+  const ids = [].concat.apply([], groups.map((g) => g.items.map((x) => x.id)));
+  eq(ids.slice().sort(), S4.Audio.ids().slice().sort(), '効果音はすべて聴ける');
+  eq(new Set(ids).size, ids.length, '同じ音を2回並べない');
+  ok(groups.every((g) => g.name !== 'そのほか'), 'すべての効果音に名前がある');
+  ok(groups.every((g) => g.items.every((x) => x.name && x.name !== x.id)), '名前は日本語・表示用');
+});
+
 C.finish('勝ち抜きバトル');

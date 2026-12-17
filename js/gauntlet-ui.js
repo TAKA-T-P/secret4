@@ -187,6 +187,11 @@
       h('div', { class: 'gt-champ-title', text: '勝ち抜きバトル 優勝！' }),
       h('div', { class: 'gt-champ-sub', text: 'GRAND CHAMPION' }),
       h('p', { class: 'gt-champ-msg', text: '6人の探偵をすべて倒し、4連勝を達成した！' }),
+      // 初めて優勝したとき：サウンドテストの解放（Ver.2.3.1）
+      handlers.soundTestOpened ? h('div', { class: 'gt-unlock', role: 'status', dataset: { notice: 'soundtest' } }, [
+        h('span', { class: 'gt-unlock-icon', 'aria-hidden': 'true', text: '♬' }),
+        h('p', {}, S4.R(S4.SoundTest.UNLOCK_MESSAGE))
+      ]) : null,
       roundsBar(run, true),
       list,
       h('div', { class: 'gt-champ-actions' }, [

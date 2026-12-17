@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="css/transfer.css">
   <link rel="stylesheet" href="css/furigana.css">
   <link rel="stylesheet" href="css/gauntlet.css">
+  <link rel="stylesheet" href="css/sound-test.css">
   <link rel="stylesheet" href="css/responsive.css">
 </head>
 <body>
@@ -122,7 +123,7 @@
         <header class="page-head">
           <button id="settings-back" class="btn btn-text back-btn" type="button">‹ もどる</button>
           <h2>設定</h2>
-          <span class="head-spacer"></span>
+          <span class="head-spacer head-sound"><button id="settings-soundtest" class="soundtest-btn" type="button" aria-label="サウンドテスト" title="サウンドテスト" hidden>♬</button></span>
         </header>
         <div id="settings-body" class="settings-body"></div>
       </div>
@@ -196,6 +197,11 @@
       <div id="gauntlet-inner" class="gauntlet-inner"></div>
     </section>
     <!-- ============ リザルト ============ -->
+    <!-- ============ サウンドテスト（Ver.2.3.1。勝ち抜きバトルの優勝で解放） ============ -->
+    <section id="screen-soundtest" class="screen page soundtest-screen" aria-label="サウンドテスト">
+      <div id="soundtest-inner" class="soundtest-inner"></div>
+    </section>
+
     <section id="screen-result" class="screen page" aria-label="リザルト">
       <div id="result-inner" class="screen-inner result-inner"></div>
     </section>
@@ -254,6 +260,7 @@
   <script src="js/ending-ui.js"></script>
   <script src="js/mission-ui.js"></script>
   <script src="js/gauntlet-ui.js"></script>
+  <script src="js/sound-test.js"></script>
   <script src="js/battle.js"></script>
   <script src="js/main.js"></script>
 </body>

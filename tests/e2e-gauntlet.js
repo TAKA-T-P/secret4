@@ -302,12 +302,72 @@ async function run(browser, vp, full) {
   check(JSON.stringify(foes) === JSON.stringify(['1', '2', '3', '4', '5', 'MAX']), L + '6人と1回ずつ ' + foes);
   const ids = await page.evaluate(() => JSON.parse(localStorage.getItem('secret4.records.v1')).achievements.unlockedIds);
   check(ids.indexOf('H07') >= 0, L + '実績 H07 獲得');
+  const unlockText = () => page.evaluate(() => { const e = document.querySelector('.gt-unlock[data-notice="soundtest"]'); if (!e) return ''; const c = e.cloneNode(true); c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent; });
+  check((await unlockText()).indexOf('サウンドテストがオープン！設定画面からゲーム中の好きな曲を聴けるようになりました。') >= 0, L + '初めての優勝でサウンドテストの解放を案内 ' + await unlockText());
   check(await bgm(page) === 'result', L + '優勝のBGMは result');
   await shot('07-champion');
   await page.locator('[data-action="result"]').click();
   await active(page, 'result');
   await page.locator('[data-action="champion"]').click();
   await active(page, 'gauntlet');
+  check(!!(await unlockText()), L + '優勝の画面に戻っても案内が残る');
+  check(errors.length === 0, L + 'エラーなし ' + errors.join(' / '));
+  await ctx.close();
+}
+
+/* ---- 7. サウンドテスト（勝ち抜きバトルの優勝で解放） ---- */
+async function soundTest(browser, vp) {
+  const L = vp.name + ' SOUND: ';
+  const shot = (n) => page.screenshot({ path: path.join(outDir, engineName + '-' + vp.name + '-' + n + '.png') });
+  const { ctx, page, errors } = await newPage(browser, vp, true);
+  const openSettings = async () => {
+    await page.locator('.title-btn[data-menu="settings"]').click();
+    await active(page, 'settings');
+  };
+  // STAGE EX をクリアしただけでは出ない
+  await openSettings();
+  check(await page.locator('#settings-soundtest').isHidden(), L + '優勝する前は♬なし');
+  await page.locator('#settings-back').click();
+  await active(page, 'title');
+  // 優勝した記録（H07）にする
+  await page.evaluate(() => S4.RecordsStore.syncAchievements(Object.assign(S4.Achievements.context(), { gauntletChampion: true })));
+  await openSettings();
+  check(await page.locator('#settings-soundtest').isVisible(), L + '優勝したら設定に♬');
+  const pos = await page.evaluate(() => {
+    const b = document.getElementById('settings-soundtest').getBoundingClientRect();
+    const t = document.querySelector('#screen-settings .page-head h2').getBoundingClientRect();
+    const head = document.querySelector('#screen-settings .page-head').getBoundingClientRect();
+    return { right: b.left >= t.right - 1 && b.right >= head.right - 60, row: b.top < t.bottom && b.bottom > t.top };
+  });
+  check(pos.right && pos.row, L + '♬は設定の見出しの右上 ' + JSON.stringify(pos));
+  check(await reachable(page, '#settings-soundtest'), L + '♬が押せる');
+  const prefs = await page.evaluate(() => ({ bgm: S4.App.prefs.bgmEnabled, se: S4.App.prefs.seEnabled }));
+  await page.locator('#settings-soundtest').click();
+  await active(page, 'soundtest');
+  check(await page.locator('.snd-track').count() === 8, L + 'BGM 8曲');
+  const seCount = await page.evaluate(() => S4.Audio.ids().length);
+  check(await page.locator('.snd-se').count() === seCount, L + '効果音すべて ' + seCount);
+  check(await page.evaluate(() => { const s = document.getElementById('screen-soundtest'); return s.scrollWidth <= s.clientWidth + 1; }), L + '横にはみ出さない');
+  check(await page.evaluate(() => S4.BGM.isEnabled() && S4.Audio.isEnabled()), L + '設定の ON/OFF に関係なく鳴らす');
+  await page.locator('.snd-track[data-bgm="tournament"]').click();
+  check(await bgm(page) === 'tournament' && await page.locator('.snd-track[data-bgm="tournament"].is-playing').count() === 1, L + '曲を再生');
+  await page.locator('.snd-track[data-bgm="ending"]').click();
+  check(await bgm(page) === 'ending' && await page.locator('.snd-track.is-playing').count() === 1, L + '別の曲に切り替え（再生中は1曲だけ）');
+  await shot('10-soundtest');
+  await page.locator('[data-action="stop"]').click();
+  check(await bgm(page) === null && await page.locator('.snd-track.is-playing').count() === 0, L + '止める');
+  await page.evaluate(() => S4.Audio.clearHistory());
+  await page.locator('.snd-se[data-se="combo8"]').scrollIntoViewIfNeeded();
+  await page.locator('.snd-se[data-se="combo8"]').click();
+  await page.locator('.snd-se[data-se="achievementLegend"]').scrollIntoViewIfNeeded();
+  await page.locator('.snd-se[data-se="achievementLegend"]').click();
+  const hist = await page.evaluate(() => S4.Audio.history().map((x) => x.id));
+  check(hist.indexOf('combo8') >= 0 && hist.indexOf('achievementLegend') >= 0, L + '効果音を鳴らす ' + hist);
+  await page.locator('#soundtest-inner [data-action="back"]').click();
+  await active(page, 'settings');
+  const after = await page.evaluate(() => ({ bgm: S4.BGM.isEnabled(), se: S4.Audio.isEnabled() }));
+  check(after.bgm === prefs.bgm && after.se === prefs.se, L + 'もどると BGM・効果音の ON/OFF は設定どおり ' + JSON.stringify([prefs, after]));
+  check(await bgm(page) === 'title', L + 'もどると設定画面の曲');
   check(errors.length === 0, L + 'エラーなし ' + errors.join(' / '));
   await ctx.close();
 }
@@ -344,6 +404,16 @@ async function exFirstClear(browser, vp) {
   check(iItem >= 0 && iMode === iItem + 1, L + 'リザルト：アイテム獲得の次に案内 ' + notices.join(' / '));
   check(/CPU対戦で「勝ち抜きバトル」が遊べるようになりました。/.test(notices[iMode] || ''), L + '案内の文');
   await page.screenshot({ path: path.join(outDir, engineName + '-' + vp.name + '-08-ex-result.png') });
+  // ミッションの文は1つの要素で、ふりがなの断片ごとに改行されない（最初の断片と次の断片が同じ行にある。以前は断片ごとに縦に並んでいた）
+  const mlines = await page.evaluate(() => Array.from(document.querySelectorAll('.mr-mission')).map((li) => {
+    const t = li.querySelector('.mr-mtext');
+    const kids = Array.from(t.children).map((e) => e.className);
+    const line = t.querySelector('.mr-mline');
+    const parts = Array.from(line.childNodes).map((n) => { const r = document.createRange(); r.selectNodeContents(n); return r.getClientRects()[0]; }).filter(Boolean);
+    const top = parts.length ? parts[0].bottom : 0;
+    return { kids: kids.join(), oneLine: parts.length < 2 || Math.abs(parts[1].bottom - top) < 4, text: line.innerText.replace(/\s+/g, '') };
+  }));
+  check(mlines.length === 3 && mlines.every((m) => /^mr-mline( has-furigana)?(,mr-hint)?$/.test(m.kids) && m.oneLine), L + 'ミッションの文がふりがなの断片ごとに改行されない ' + JSON.stringify(mlines));
   await page.locator('[data-action="story"]').click();
   await active(page, 'story');
   const kinds = [];
@@ -374,10 +444,17 @@ async function exFirstClear(browser, vp) {
 (async function () {
   const browser = await ({ chromium, webkit }[engineName]).launch();
   const only = process.argv[4];
+  if (only === 'sound') {
+    for (const vp of VIEWPORTS) { console.log('- ' + vp.name + ' sound'); await soundTest(browser, vp); }
+    await browser.close();
+    console.log('\n' + engineName + ': ' + (checks - failures) + ' / ' + checks + ' 成功');
+    process.exit(failures ? 1 : 0);
+  }
   for (const vp of VIEWPORTS) {
     if (only && vp.name !== only) continue;
     console.log('- ' + vp.name);
     await run(browser, vp, vp.name === 'ipad-landscape' || vp.name === 'phone-portrait');
+    await soundTest(browser, vp);
     if (vp.name !== 'ipad-landscape' && vp.name !== 'phone-portrait') continue;
   }
   // 負けの流れは1つの画面サイズで

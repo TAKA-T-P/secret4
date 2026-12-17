@@ -724,7 +724,8 @@
       }
       return h('li', { class: 'mr-mission ' + cls, dataset: { mission: m.key, status: cls.slice(3) } }, [
         h('span', { class: 'mr-mkind', text: m.kind }),
-        h('span', { class: 'mr-mtext' }, [S4.R(m.text), hint]),
+        // 文は1つの要素にまとめる（.mr-mtext は縦並びの flex なので、ふりがなの断片がばらばらに改行されないように）
+        h('span', { class: 'mr-mtext' }, [h('span', { class: 'mr-mline', ruby: m.text }), hint]),
         h('span', { class: 'mr-mstat', text: label })
       ]);
     });

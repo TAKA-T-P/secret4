@@ -319,7 +319,7 @@ async function run() {
     await page.locator('.title-btn[data-menu="howto"]').click();
     await page.waitForSelector('#screen-howto.is-active');
     const howtoTotal = await page.evaluate(() => S4.HOWTO_SLIDES.length);
-    check(howtoTotal === 28, 'howto has 28 slides (Ver.2.0.0 structure)');
+    check(howtoTotal === 29, 'howto has 29 slides (Ver.2.3.1：勝ち抜きバトルのページを含む)');
     // 項目の一覧（基本ルール・推理アタック・3人対戦・4人対戦・CPU対戦・名探偵への道）
     const cats = await page.evaluate(() => S4.HOWTO_CATEGORIES.map((c) => ({ id: c.id, n: c.pages.length })));
     check(cats.map((c) => c.id).join() === 'basic,attack,three,tag,cpu,mission', 'howto categories ' + cats.map((c) => c.id).join());

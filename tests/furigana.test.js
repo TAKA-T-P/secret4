@@ -9,7 +9,7 @@ const store = {};
 global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
 const load = (f) => require(path.join(__dirname, '..', 'js', f));
 ['config.js', 'audio-config.js', 'cards.js', 'player.js', 'game.js', 'cpu-config.js', 'tutorial-config.js', 'tutorial-data.js', 'cpu-characters.js', 'special-results.js',
-  'mission-config.js', 'mission.js', 'story-data.js', 'storage.js', 'records.js', 'achievement-config.js', 'achievements.js', 'furigana.js'].forEach(load);
+  'mission-config.js', 'mission.js', 'story-data.js', 'storage.js', 'records.js', 'achievement-config.js', 'achievements.js', 'furigana.js', 'sound-test.js'].forEach(load);
 const S4 = global.S4;
 const F = S4.Furigana;
 
@@ -51,7 +51,8 @@ Object.values(S4.BATTLE_TYPES).forEach((d) => add(d.label));
 // 画面のコードに直接書いた文章：ruby: '…'・S4.R('…')・確認の文・引き継ぎの案内、あそびかたの本文
 const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8').replace(/\r\n/g, '\n');
 const literals = (s) => Array.from(s.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)).map((m) => m[1].replace(/\\n/g, '\n')).filter((t) => /[ぁ-ん一-龠]/.test(t));
-['ui.js', 'story-ui.js', 'mission-ui.js', 'detective-file-ui.js', 'transfer-ui.js', 'tutorial-ui.js', 'main.js'].forEach((f) => {
+add(S4.SoundTest.UNLOCK_MESSAGE); // 勝ち抜きバトルの初めての優勝で出す案内（2.3.1）
+['ui.js', 'story-ui.js', 'mission-ui.js', 'detective-file-ui.js', 'transfer-ui.js', 'tutorial-ui.js', 'main.js', 'sound-test.js'].forEach((f) => {
   src(f).split('\n').forEach((l) => {
     if (/^\s*(\*|\/\/|\/\*)/.test(l)) return;
     const m = l.search(/ruby: |S4\.R\(|confirmDialog\(|lines\('/);
