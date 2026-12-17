@@ -97,7 +97,11 @@ test('BGM: 画面とBGMの対応表（タイトル系＝title／手札選択・�
   eq([m.pass, m.hand], ['setup', 'setup']);
   eq(m.battle, 'battle');
   eq(m.result, 'result');
-  eq(Object.keys(S4.AUDIO_CONFIG.bgm).sort(), ['battle', 'climax', 'ending', 'ending2', 'result', 'setup', 'title']);
+  eq(Object.keys(S4.AUDIO_CONFIG.bgm).sort(), ['battle', 'climax', 'ending', 'ending2', 'result', 'setup', 'title', 'tournament']);
+  // 勝ち抜きバトル（2.3.1）：キャラカードと作戦タイムは tournament。ほかのモードの作戦タイムは setup のまま
+  eq(m.gauntlet, 'tournament');
+  eq(S4.AUDIO_CONFIG.modeScreenBgm.gauntlet.hand, 'tournament');
+  eq(Object.keys(S4.AUDIO_CONFIG.modeScreenBgm), ['gauntlet']);
   Object.keys(S4.AUDIO_CONFIG.bgm).forEach(function (k) {
     const t = S4.AUDIO_CONFIG.bgm[k];
     ok(t.src === 'assets/audio/bgm/' + k + '.mp3' && t.loop === !/^ending/.test(k) && 'loopStart' in t && 'loopEnd' in t && t.volumeMultiplier === 1, 'track config ' + k);
@@ -112,7 +116,7 @@ test('BGM: 音源が未配置（enabled:false）なら読み込まず、エラ�
   eq(e.calls.length, 0, 'no load');
   eq(S4.BGM.getState().current, null);
   eq(S4.BGM.getState().status.title, 'disabled');
-  eq(S4.BGM.unavailable().length, 7, 'developer can see unavailable tracks');
+  eq(S4.BGM.unavailable().length, 8, 'developer can see unavailable tracks');
 });
 
 test('BGM: 同じBGMの画面間では最初から再生し直さない', async function () {

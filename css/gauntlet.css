@@ -1,0 +1,175 @@
+/* =========================================================
+ * SECRET 4 - gauntlet.css（Ver.2.3.1）
+ * 勝ち抜きバトル：CPU対戦設定の「⚔」・キャラカードの抽選・各回戦の見出し・優勝（CONGRATULATION!）
+ * ========================================================= */
+
+/* ---------- CPU対戦設定の「⚔」（スピーカーの左） ---------- */
+.head-sound { gap: 8px; align-items: center; }
+.gauntlet-btn {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; padding: 0; border-radius: 50%; cursor: pointer;
+  font-size: 24px; line-height: 1; color: var(--gold-3); font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", var(--font);
+  border: 1px solid rgba(242, 201, 76, 0.75);
+  background: radial-gradient(circle at 50% 40%, rgba(242, 201, 76, 0.35), rgba(120, 40, 20, 0.55));
+  box-shadow: 0 0 12px rgba(242, 201, 76, 0.45);
+  animation: gt-btn-glow 2.4s ease-in-out infinite;
+}
+.gauntlet-btn[hidden] { display: none; }
+.gauntlet-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+@keyframes gt-btn-glow { 50% { box-shadow: 0 0 20px rgba(242, 201, 76, 0.8); } }
+
+/* ---------- 抽選画面 ---------- */
+.gauntlet-screen { overflow-y: auto; }
+.gauntlet-inner { min-height: 100%; }
+.gt-wrap { gap: 12px; }
+.gt-wrap .page-head { margin-bottom: 2px; }
+
+.gt-rounds { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.gt-round {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 10px;
+  background: rgba(10, 18, 44, 0.6); border: 1px solid rgba(200, 208, 228, 0.25); color: var(--text-dim);
+}
+.gr-label { font-weight: 900; font-size: 14px; white-space: nowrap; }
+.gr-mark { font-family: var(--font-display); font-size: 12px; min-height: 1.2em; letter-spacing: 0.08em; }
+.gt-round.is-done { border-color: rgba(54, 211, 153, 0.7); color: var(--ok); background: rgba(54, 211, 153, 0.12); }
+.gt-round.is-current { border-color: var(--gold); color: var(--gold-3); background: rgba(242, 201, 76, 0.16); box-shadow: 0 0 12px rgba(242, 201, 76, 0.35); }
+.gt-round.is-lost { border-color: var(--danger); color: var(--danger); background: rgba(255, 90, 110, 0.12); }
+.gt-round.is-final .gr-label { color: inherit; }
+
+.gt-info { text-align: center; }
+.gt-round-title { font-family: var(--font-display); font-weight: 900; font-size: clamp(26px, 7vmin, 40px); color: var(--gold-3); letter-spacing: 0.08em; text-shadow: 0 0 16px rgba(242, 201, 76, 0.5); }
+.gt-info.is-final .gt-round-title { color: #ffd88a; }
+.gt-format { font-weight: 800; color: var(--text); }
+.gt-ally { margin-top: 4px; font-size: 14px; color: #9cc0ff; font-weight: 700; }
+
+.gt-msg { margin: 0; text-align: center; font-weight: 800; color: var(--text); }
+.gt-left { display: inline-block; margin-left: 8px; padding: 1px 10px; border-radius: 999px; background: var(--gold); color: #3a2a00; }
+
+.gt-vs { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 12px; font-weight: 900; text-align: center; }
+.gv-side { padding: 6px 12px; border-radius: 10px; }
+.gv-me { background: rgba(76, 141, 255, 0.2); border: 1px solid rgba(76, 141, 255, 0.6); }
+.gv-foe { background: rgba(255, 84, 112, 0.2); border: 1px solid rgba(255, 84, 112, 0.6); }
+.gv-vs { font-family: var(--font-display); color: var(--gold); font-size: 22px; }
+
+/* キャラカード：スマートフォン縦 3列×2段、幅の広い画面は 6枚を1列 */
+.gt-cards {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 4px auto 0;
+  /* 低い画面でも2段が開始ボタンの上に収まるように、高さからも幅を決める（カードは 5:7） */
+  --gt-room: calc(100dvh - 330px - var(--safe-t) - var(--safe-b));
+  width: min(100%, 420px, max(210px, calc(var(--gt-room) / 2 / 1.4 * 3)));
+}
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) {
+  .gt-cards { grid-template-columns: repeat(6, 1fr); width: min(100%, 720px, max(330px, calc(var(--gt-room) / 1.4 * 6 + 60px))); }
+}
+.gt-card {
+  position: relative; aspect-ratio: 5 / 7; padding: 0; border: 0; background: none; cursor: pointer;
+  perspective: 700px; -webkit-tap-highlight-color: transparent; color: inherit; font: inherit;
+}
+.gt-card:disabled { cursor: default; }
+.gc-inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.3, 1); }
+.gt-card.is-open .gc-inner { transform: rotateY(180deg); }
+.gc-face {
+  position: absolute; inset: 0; border-radius: 12px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; overflow: hidden;
+}
+.gc-back {
+  background:
+    repeating-linear-gradient(45deg, rgba(242, 201, 76, 0.12) 0 6px, transparent 6px 12px),
+    linear-gradient(160deg, var(--navy-600), var(--navy-900));
+  border: 2px solid rgba(242, 201, 76, 0.75); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+.gt-card:not(:disabled):hover .gc-back, .gt-card:not(:disabled):focus-visible .gc-back { box-shadow: 0 0 18px rgba(242, 201, 76, 0.7); }
+.gt-card:not(:disabled):active .gc-inner { transform: scale(0.96); }
+.gc-q { font-family: var(--font-display); font-size: clamp(30px, 9vmin, 48px); color: var(--gold); text-shadow: 0 0 12px rgba(242, 201, 76, 0.6); }
+.gc-suits { font-size: 12px; letter-spacing: 0.2em; color: var(--gold-3); opacity: 0.8; }
+.gc-front {
+  transform: rotateY(180deg);
+  background: linear-gradient(170deg, var(--theme, #888), var(--navy-800) 85%);
+  border: 2px solid rgba(255, 255, 255, 0.7);
+}
+.gc-icon { font-size: clamp(30px, 9vmin, 46px); line-height: 1.1; }
+.gc-name { font-weight: 900; font-size: 14px; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); white-space: nowrap; }
+.gc-lv { font-family: var(--font-display); font-size: 11px; color: var(--gold-3); }
+.gc-tag {
+  position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); z-index: 2; white-space: nowrap;
+  padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 900; background: var(--silver-2); color: var(--navy-900);
+}
+.gt-card.is-current .gc-front { border-color: var(--gold); box-shadow: 0 0 18px rgba(242, 201, 76, 0.85); }
+.gt-card.is-current .gc-tag { background: var(--danger); color: #fff; }
+.gt-card.is-ally .gc-front { border-color: #7fb0ff; box-shadow: 0 0 14px rgba(127, 176, 255, 0.7); }
+.gt-card.is-ally .gc-tag { background: #4c8dff; color: #fff; }
+.gt-card.is-past .gc-front { filter: grayscale(0.7) brightness(0.65); }
+.gt-card.is-flipping .gc-front { animation: gt-reveal 0.65s ease-out; }
+@keyframes gt-reveal { 60% { box-shadow: 0 0 30px rgba(255, 241, 184, 1); } }
+
+.gt-foot {
+  margin-top: auto; padding: 12px 0 calc(4px + var(--safe-b)); display: flex; justify-content: center;
+  position: sticky; bottom: 0; z-index: 3; background: linear-gradient(180deg, rgba(8, 16, 41, 0), rgba(8, 16, 41, 0.92) 35%);
+}
+.gt-foot:has(.gt-start[hidden]) { position: static; background: none; padding: 0; }
+/* 低い画面（スマートフォン横・ブラウザのバーが出たスマートフォン縦）：見出しをつめる */
+@media (max-height: 600px) {
+  .gt-wrap { gap: 6px; }
+  .gt-round { flex-direction: row; justify-content: center; gap: 4px; padding: 3px 4px; }
+  .gr-mark { min-height: 0; }
+  .gt-round-title { font-size: 22px; }
+  .gt-info { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 0 10px; }
+  .gt-ally { margin-top: 0; }
+  .gv-side { padding: 3px 10px; }
+  .gt-cards { --gt-room: calc(100dvh - 270px - var(--safe-t) - var(--safe-b)); gap: 10px; }
+}
+.gt-start[hidden] { display: none; }
+.gt-start { animation: gt-btn-glow 1.8s ease-in-out infinite; }
+
+/* ---------- リザルトの上の見出し ---------- */
+.gt-banner { text-align: center; margin: 0 auto 10px; padding: 10px 14px; border-radius: 12px; max-width: 560px; }
+.gb-title { font-family: var(--font-display); font-weight: 900; font-size: clamp(22px, 6vmin, 34px); letter-spacing: 0.06em; }
+.gb-sub { font-weight: 800; font-size: 14px; margin-top: 2px; }
+.gt-banner.is-next { background: rgba(54, 211, 153, 0.14); border: 1px solid rgba(54, 211, 153, 0.6); color: #b9f5dc; }
+.gt-banner.is-lost { background: rgba(255, 90, 110, 0.14); border: 1px solid rgba(255, 90, 110, 0.6); color: #ffc2cb; }
+.gt-banner.is-champion { background: rgba(242, 201, 76, 0.16); border: 1px solid var(--gold); color: var(--gold-3); }
+
+/* ---------- 優勝（CONGRATULATION!） ---------- */
+.gt-champ { position: relative; align-items: center; text-align: center; overflow: hidden; justify-content: center; }
+.gt-congrats {
+  font-family: var(--font-display); font-weight: 900; font-size: clamp(26px, 8.2vw, 64px); letter-spacing: 0.02em;
+  white-space: nowrap; margin-top: 10px; color: var(--gold); position: relative; z-index: 1;
+  filter: drop-shadow(0 0 12px rgba(242, 201, 76, 0.7));
+}
+/* 文字ごとに動かすので、グラデーションも1文字ずつに付ける（親に付けると、動く文字には効かない） */
+.gt-congrats span {
+  background: linear-gradient(180deg, #fffbe0, #f2c94c 45%, #c9890f); -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.gt-congrats span { display: inline-block; animation: gt-letter 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; animation-delay: calc(var(--i) * 0.06s); }
+@keyframes gt-letter { from { opacity: 0; transform: translateY(-40px) scale(1.6) rotate(-12deg); } }
+.gt-trophy { font-size: clamp(56px, 16vmin, 96px); line-height: 1.1; animation: gt-trophy 1s 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) both; filter: drop-shadow(0 0 20px rgba(242, 201, 76, 0.8)); }
+@keyframes gt-trophy { from { opacity: 0; transform: scale(0.2) rotate(-20deg); } }
+.gt-champ-title { font-weight: 900; font-size: clamp(22px, 5.5vmin, 32px); color: var(--gold-3); animation: gt-fade 0.6s 1.4s both; }
+.gt-champ-sub { font-family: var(--font-display); letter-spacing: 0.4em; color: var(--silver); font-size: 13px; animation: gt-fade 0.6s 1.5s both; }
+.gt-champ-msg { margin: 4px 0 0; font-weight: 700; animation: gt-fade 0.6s 1.6s both; }
+.gt-champ .gt-rounds { width: min(100%, 520px); animation: gt-fade 0.6s 1.7s both; }
+.gt-champ-list { list-style: none; margin: 0; padding: 0; width: min(100%, 520px); display: flex; flex-direction: column; gap: 4px; animation: gt-fade 0.6s 1.8s both; }
+.gcl-row { display: grid; grid-template-columns: 4.5em 1fr auto; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(10, 18, 44, 0.6); text-align: left; font-size: 14px; }
+.gcl-round { font-weight: 900; color: var(--gold-3); }
+.gcl-win { font-family: var(--font-display); color: var(--ok); }
+.gt-champ-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(100%, 520px); margin-top: 10px; animation: gt-fade 0.6s 2s both; }
+@keyframes gt-fade { from { opacity: 0; transform: translateY(10px); } }
+
+.gt-confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.gt-confetti i {
+  position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; background: var(--c);
+  animation: gt-fall 3.2s linear var(--d) 2 both;
+}
+@keyframes gt-fall { to { transform: translateY(110vh) rotate(720deg); opacity: 0.3; } }
+
+.gt-champ.is-simple *, .fx-reduced .gt-champ * { animation-duration: 0.01s !important; animation-delay: 0s !important; }
+@media (prefers-reduced-motion: reduce) {
+  .gauntlet-btn, .gt-start { animation: none; }
+  .gc-inner { transition: none; }
+  .gt-champ * { animation-duration: 0.01s !important; animation-delay: 0s !important; }
+}
+@media (max-width: 420px) {
+  .gt-champ-actions { grid-template-columns: 1fr; }
+  .gcl-row { font-size: 13px; }
+}

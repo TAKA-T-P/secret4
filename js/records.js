@@ -5,7 +5,7 @@
  * 記録するのは「成功したこと」だけ。総対戦数・敗北数・勝率・攻撃の失敗数などは集計も保存もしない。
  *   - 勝利数・形式別／CPU別の勝利数・特別勝利：勝利した対戦だけ
  *   - 攻撃成功数・最高コンボ・ペア・ガード成功・撃破・DOUBLE KNOCKOUT：勝敗にかかわらず加算
- * 対象は「CPU対戦」と「名探偵への道」だけ（対戦を始めたときのモードで決める）。
+ * 対象は「CPU対戦」「名探偵への道」「勝ち抜きバトル」（2.3.1）だけ（対戦を始めたときのモードで決める）。
  *   みんなで対戦（人間1人＋CPUを含む）・チュートリアル・開発者用の自動対戦は対象外。
  *
  * 集計はゲームエンジンの統計（player.stats・eliminationOrder・game.result）を読むだけで、
@@ -18,7 +18,7 @@
   const S4 = (root.S4 = root.S4 || {});
 
   /** 記録の対象になるゲームモード（main.js の App.mode） */
-  const ELIGIBLE_MODES = ['cpu', 'mission'];
+  const ELIGIBLE_MODES = ['cpu', 'mission', 'gauntlet'];
   const FORMAT_OF = { duel: 'duel', free: 'triple', tag: 'tag' };
   const CPU_LEVELS = ['1', '2', '3', '4', '5', 'MAX'];
   const SPECIAL_KEYS = ['perfectWin', 'miracleWin', 'giantKilling', 'teamPerfectWin', 'teamMiracleWin', 'teamComeback', 'doubleKnockout'];

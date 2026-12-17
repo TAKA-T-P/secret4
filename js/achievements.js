@@ -25,11 +25,12 @@
       chapterClears: pr.chapters.map(function (c) { return c.cleared; }),
       normalStars: pr.starTotal,
       exClear: !!pr.cleared[S4.MISSION_EX_ID],
-      exStars: pr.exStars
+      exStars: pr.exStars,
+      gauntletChampion: false // 勝ち抜きバトルの優勝（優勝した対戦の記録のときだけ main.js が true にする）
     };
   }
   function emptyContext() {
-    return { tutorial: false, chapterClears: [0, 0, 0, 0, 0, 0], normalStars: 0, exClear: false, exStars: 0 };
+    return { tutorial: false, chapterClears: [0, 0, 0, 0, 0, 0], normalStars: 0, exClear: false, exStars: 0, gauntletChampion: false };
   }
 
   const VALUE = {
@@ -52,7 +53,8 @@
     chapter: function (c, r, x) { return x.chapterClears[c.chapter - 1] || 0; },
     normalStars: function (c, r, x) { return x.normalStars; },
     exClear: function (c, r, x) { return x.exClear ? 1 : 0; },
-    allStars: function (c, r, x) { return x.normalStars + x.exStars; }
+    allStars: function (c, r, x) { return x.normalStars + x.exStars; },
+    gauntlet: function (c, r, x) { return x.gauntletChampion ? 1 : 0; }
   };
   const UNIT = {
     wins: '勝', duelWins: '勝', tripleWins: '勝', tagWins: '勝', cpuWins: '勝', hits: '回', knockouts: '人',
@@ -107,6 +109,7 @@
       case 'normalStars': return '「名探偵への道」のミッションを達成すると★がもらえるよ。';
       case 'exClear': return '通常の18ステージすべてに勝利すると、EXステージが現れるよ。';
       case 'allStars': return '通常の18ステージとEXステージで、すべてのミッションを達成しよう！';
+      case 'gauntlet': return 'STAGE EXをクリアすると、CPU対戦の設定画面に「⚔」が現れるよ。勝ち抜きバトルで6人の探偵に勝ち抜こう！';
       default: return SPECIAL_HINT[c.key];
     }
   }
@@ -138,6 +141,15 @@
       if (v < c.target) out.rest = 'あと' + (c.target - v) + unit + 'で獲得！';
     }
     return out;
+  }
+
+  /**
+   * 条件を「？？？」で隠すか（2.3.1）。勝ち抜きバトルの実績は、モードが解放される（STAGE EX をクリアする）までは
+   * 条件を見せない。獲得済みなら隠さない。
+   */
+  function isSecret(def, unlocked) {
+    if (unlocked || !def || def.condition.type !== 'gauntlet') return false;
+    return !(S4.Gauntlet && S4.Gauntlet.unlocked());
   }
 
   /** 獲得数の集計（全体・カテゴリー別・レアリティ別）。分母は定義から数える */
@@ -175,6 +187,9 @@
     isMet: isMet,
     newlyMet: newlyMet,
     progress: progress,
+    isSecret: isSecret,
+    SECRET_TEXT: '？？？',
+    SECRET_HINT: '「名探偵への道」を最後まで進めると、条件が分かるよ。',
     counts: counts,
     sortByRarity: sortByRarity
   };

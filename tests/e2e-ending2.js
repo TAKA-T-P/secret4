@@ -3,8 +3,8 @@
  *   node tests/e2e-ending2.js [webkit|chromium] [出力フォルダ] [画面サイズ名（省略時はすべて）]
  *
  * 約100秒の演出を最後まで見るため、画面サイズごとのページを同時に動かす。曲も確認するので、簡単なWebサーバーを起動して開く。
- *   - 80種類目の獲得 → 完全制覇の画面 → エンディング → 元の画面（リザルト）／探偵ファイルに王冠
- *   - 演出：全80種類の名前・条件が画面を通り、読める時間がある・下から上だけ・最後に製作者名が中央で止まる・約100秒
+ *   - 最後の1種類の獲得 → 完全制覇の画面 → エンディング → 元の画面（リザルト）／探偵ファイルに王冠
+ *   - 演出：全種類（81）の名前・条件が画面を通り、読める時間がある・下から上だけ・最後に製作者名が中央で止まる・約100秒
  *   - 曲：ending2・演出の経過時間と合う・止まった後も鳴り続ける
  *   - スキップ・見返し・以前に完全制覇した記録（探偵ファイルで一度だけ）・記録のリセットで王冠が消える
  */
@@ -66,7 +66,7 @@ async function run(browser, vp, url) {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   const shot = (n) => page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-ending2-${n}.png`) });
 
-  /* ---- 79種類：王冠なし → リザルトで80種類目 → 完全制覇の画面 → エンディング ---- */
+  /* ---- 80種類：王冠なし → リザルトで81種類目 → 完全制覇の画面 → エンディング ---- */
   await open(page, url, records(IDS.filter((x) => x !== 'A01')));
   for (let i = 0; i < 2; i++) await page.locator('#title-bgm').click(); // ミュート → BGMあり
   const audio = await page.evaluate(() => !!(window.AudioContext || window.webkitAudioContext));
@@ -78,7 +78,7 @@ async function run(browser, vp, url) {
   });
   await page.locator('.title-btn[data-menu="detective"]').click();
   await active(page, 'detective');
-  check(await page.locator('.ms-crown').count() === 0, L + '79種類では王冠なし');
+  check(await page.locator('.ms-crown').count() === 0, L + '1つ足りないときは王冠なし');
   await page.evaluate(() => {
     document.getElementById('result-inner').innerHTML = '<p id="mark">result</p>';
     S4.App.show('result');
@@ -138,12 +138,12 @@ async function run(browser, vp, url) {
   check(up, L + '下から上だけに流れる');
   check(empty === 0, L + '何も見えない時間がない ' + empty);
   const missing = IDS.filter((x) => first[x] == null);
-  check(!missing.length, L + '全80種類が画面を通る ' + missing);
+  check(!missing.length, L + '全81種類が画面を通る ' + missing);
   const shortest = Math.min(...IDS.map((x) => last[x] - first[x]));
   check(shortest > 1.8, L + '読める時間がある（最短 ' + shortest.toFixed(1) + '秒）');
   console.log('    ' + L + '1つの実績が全部見えている時間 最短 ' + shortest.toFixed(1) + '秒');
   const texts = await page.evaluate(() => Array.from(document.querySelectorAll('.en-ach')).every((e) => { const d = S4.Achievements.get(e.dataset.ach); return e.textContent.includes(d.name) && e.textContent.includes(d.description); }));
-  check(texts && await page.locator('.en-ach').count() === 80, L + '名前と条件');
+  check(texts && await page.locator('.en-ach').count() === 81, L + '名前と条件');
   const end = await page.evaluate(() => {
     const c = document.querySelector('.en-credit');
     const r = c.getBoundingClientRect();

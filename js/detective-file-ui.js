@@ -211,13 +211,15 @@
     const s = store().state;
     const got = s.achievements.unlockedIds.indexOf(def.id) >= 0;
     const p = A.progress(def, s.records, A.context(), got);
+    const secret = A.isSecret(def, got); // 勝ち抜きバトルの開放前は H07 の条件を「？？？」にする（2.3.1）
+    if (secret) p.hint = A.SECRET_HINT;
     const close = button({ class: 'btn btn-gold menu-item', dataset: { action: 'detail-close' } }, '閉じる', S4.UI.closeModal);
     const box = S4.UI.openModal([
       S4.AchievementBadge.create(def, { locked: !got, cls: 'is-hero', glow: got }),
       h('div', { class: 'dd-text' }, [
         S4.AchievementEffects.rarityTag(def.rarity),
         h('h3', { class: 'dd-name', ruby: def.name }),
-        h('p', { class: 'dd-desc', ruby: def.description }),
+        secret ? h('p', { class: 'dd-desc is-secret', text: A.SECRET_TEXT }) : h('p', { class: 'dd-desc', ruby: def.description }),
         got ? h('div', { class: 'dd-got' }, [h('b', { ruby: '達成済み' })]) : h('div', { class: 'dd-progress', dataset: { kind: p.kind } }, [
           p.now ? h('div', { class: 'dd-now', ruby: p.now }) : null,
           p.ratio == null ? null : bar(Math.min(p.value, p.target), p.target, '今の進み具合'),

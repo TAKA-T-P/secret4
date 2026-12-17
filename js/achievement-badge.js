@@ -107,6 +107,8 @@
       return '<path d="M38 24h9l5 14h-9zM62 24h-9l-5 14h9z" fill="#4c8dff"/><circle cx="50" cy="50" r="15" fill="' + GOLD + '" stroke="#7a5200" stroke-width="1.6"/>' + star(50, 50, 9, '#fff6d1');
     },
     dragons: function () { return text('🐉', 38, 52, 25) + text('🐉', 62, 60, 25); },
+    // 勝ち抜きバトルの優勝（2.3.1）：交差した剣の前にトロフィー
+    champion: function () { return sword(-40) + sword(40) + '<g transform="translate(50 47) scale(.82) translate(-50 -44)">' + MOTIFS.trophy() + '</g>'; },
     dragoncrown: function () { return text('🐉', 50, 66, 32) + crown(50, 32, 0.8); },
     ex: function () { return '<path d="M30 46a20 20 0 1 1 40 0 20 20 0 0 1-40 0z" fill="rgba(156,92,255,.35)" stroke="#d6a8ff" stroke-width="2"/>' + text('🏆', 50, 57, 28); },
     gem: function () {

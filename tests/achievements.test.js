@@ -22,7 +22,7 @@ E07 ピコの好敵手 R 5|E08 ミミの好敵手 R 5|E09 フォックスの好�
 F01 完全勝利 R 1|F02 完璧なる探偵 SR 5|F03 パーフェクトマスター UR 10|F04 奇跡の逆転 N 1|F05 奇跡を起こす者 SR 10|F06 ジャイアントキラー SR 1|F07 巨人を倒し続ける者 UR 10
 F08 最強のコンビ L 1|F09 あきらめない心 R 1|F10 絆の勝利 N 1|F11 二重完全解読 SR 1|F12 ダブルノックアウトマスター UR 5
 G01 探偵への招待状 N 1|G02 推理のはじまり N 3|G03 小さな手がかり N 3|G04 知恵比べ R 3|G05 冷静なる推理 R 3|G06 名探偵の試練 SR 3|G07 消えた秘宝の真相 UR 3|H05 究極の推理戦 UR 1|G08 星を集める探偵 R 18|G09 星を極める探偵 SR 36|G10 伝説の完全攻略 UR 54
-H01 ライバル完全制覇 UR 6|H02 三つ巴の頂点 UR 3|H03 最強タッグへの挑戦 UR 3|H04 真の完全勝利 L 1|H06 究極の名探偵 L 57`
+H01 ライバル完全制覇 UR 6|H02 三つ巴の頂点 UR 3|H03 最強タッグへの挑戦 UR 3|H04 真の完全勝利 L 1|H06 究極の名探偵 L 57|H07 グランドチャンピオン L 1`
   .trim().split(/[|\n]/).map((s) => s.trim().split(' '));
 
 /** 記録・攻略記録の値だけを v にする（実装の判定関数は使わず、保存データの場所を直接書き換える） */
@@ -37,7 +37,7 @@ const SETTERS = {
   H: (v, n) => [
     { r: { duelWinsByCpu: Object.fromEntries(['1', '2', '3', '4', '5', 'MAX'].map((k, i) => [k, i < v ? 5 : 4])) } },
     { r: { challenges: { tripleMaxWins: v } } }, { r: { challenges: { tagVsDoubleMaxWins: v } } }, { r: { challenges: { perfectVsMaxWins: v } } },
-    { x: { exClear: v >= 1 } }, { x: { normalStars: Math.min(54, v), exStars: Math.max(0, v - 54) } }][n - 1]
+    { x: { exClear: v >= 1 } }, { x: { normalStars: Math.min(54, v), exStars: Math.max(0, v - 54) } }, { x: { gauntletChampion: v >= 1 } }][n - 1]
 };
 function situation(id, v) {
   const s = SETTERS[id[0]](v, Number(id.slice(1)));
@@ -58,15 +58,15 @@ const metAt = (id, v) => { const s = situation(id, v); return A.newlyMet(s.r, s.
 
 /* ---------- 定義 ---------- */
 
-test('実績は80種類。ID・名前・レアリティ・目標値が指示書 §14 と一致する', function () {
-  eq(SPEC.length, 80);
-  eq(DEFS.length, 80);
+test('実績は81種類（2.3.1 で H07 を追加）。ID・名前・レアリティ・目標値が指示書 §14 と一致する', function () {
+  eq(SPEC.length, 81);
+  eq(DEFS.length, 81);
   SPEC.forEach(([id, name, code, target], i) => {
     const d = DEFS[i];
     eq([d.id, d.name, S4.ACHIEVEMENT_RARITIES.find((r) => r.id === d.rarity).code, d.condition.target], [id, name, code, Number(target)], id);
   });
-  eq(new Set(DEFS.map((d) => d.id)).size, 80);
-  eq(new Set(DEFS.map((d) => d.name)).size, 80);
+  eq(new Set(DEFS.map((d) => d.id)).size, 81);
+  eq(new Set(DEFS.map((d) => d.name)).size, 81);
 });
 
 test('すべての実績に、名前・説明・カテゴリー・レアリティ・モチーフ・判定条件・ヒントがある', function () {
@@ -78,17 +78,17 @@ test('すべての実績に、名前・説明・カテゴリー・レアリテ�
   });
 });
 
-test('カテゴリー別の件数：8・9・13・10・13・12・12・3（H01 はライバル攻略、H05・H06 は名探偵への道）', function () {
+test('カテゴリー別の件数：8・9・13・10・13・12・12・4（H07 は究極の挑戦。H01 はライバル攻略、H05・H06 は名探偵への道）', function () {
   const c = A.counts([]);
-  eq(S4.ACHIEVEMENT_CATEGORIES.map((x) => c.categories[x.id].total), [8, 9, 13, 10, 13, 12, 12, 3]);
-  eq(c.all, { got: 0, total: 80 });
+  eq(S4.ACHIEVEMENT_CATEGORIES.map((x) => c.categories[x.id].total), [8, 9, 13, 10, 13, 12, 12, 4]);
+  eq(c.all, { got: 0, total: 81 });
 });
 
-test('レアリティ別の件数：§14 の一覧を数えると N19・R21・SR19・UR16・L5（§15 の表 20・20・19・16・5 とは異なる。確定仕様の §14 に従う）', function () {
+test('レアリティ別の件数：N19・R21・SR19・UR16・L6（2.3.1 で LEGEND の H07 を追加）', function () {
   const c = A.counts([]);
-  eq(S4.ACHIEVEMENT_RARITIES.map((x) => c.rarities[x.id].total), [19, 21, 19, 16, 5]);
-  eq(S4.ACHIEVEMENT_RARITIES.map((x) => SPEC.filter((s) => s[2] === x.code).length), [19, 21, 19, 16, 5]);
-  eq(DEFS.filter((d) => d.rarity === 'legend').map((d) => d.id), ['A08', 'C10', 'F08', 'H04', 'H06']);
+  eq(S4.ACHIEVEMENT_RARITIES.map((x) => c.rarities[x.id].total), [19, 21, 19, 16, 6]);
+  eq(S4.ACHIEVEMENT_RARITIES.map((x) => SPEC.filter((s) => s[2] === x.code).length), [19, 21, 19, 16, 6]);
+  eq(DEFS.filter((d) => d.rarity === 'legend').map((d) => d.id), ['A08', 'C10', 'F08', 'H04', 'H06', 'H07']);
 });
 
 test('最高条件：勝利100・コンボ5（6～8の専用実績なし）・PERFECT 10・MIRACLE 10・CPU別5・形式別20（2人対戦は30）', function () {
@@ -113,7 +113,7 @@ test('説明文と判定条件の数が一致する', function () {
   DEFS.filter((d) => d.condition.type === 'chapter').forEach((d) => ok(d.description.indexOf('第' + d.condition.chapter + '章') === 0, d.id));
 });
 
-/* ---------- 境界値（全80種類） ---------- */
+/* ---------- 境界値（全81種類） ---------- */
 
 SPEC.forEach(([id, name, code, t]) => {
   const target = Number(t);
@@ -163,7 +163,7 @@ test('一度獲得した実績は失われず、重複して獲得しない', fu
   eq(st.load().achievements.unlockedIds, ['G02', 'G08']);
 });
 
-test('完全制覇：80種類すべて獲得したときだけ complete。演出の表示済みは保存される', function () {
+test('完全制覇：81種類すべて獲得したときだけ complete。演出の表示済みは保存される', function () {
   eq(A.counts(A.ids().slice(1)).complete, false);
   eq(A.counts(A.ids()).complete, true);
   const ls = C.fakeStorage();
@@ -275,4 +275,4 @@ test('既存の記録：旧EXタッグ戦（2.0.0）のクリアでは H02 を�
   eq(r.records, R.empty());
 });
 
-C.finish('実績80種類');
+C.finish('実績81種類');

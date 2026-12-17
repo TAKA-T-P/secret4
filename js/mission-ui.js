@@ -349,6 +349,7 @@
       const ending = store().needsEnding();
       if (ending) S4.BGM.prepare('ending');
       this.playStories(ids, {
+        firstClear: true,
         doneLabel: next ? next.label : (ending ? 'エンディングへ ▶' : 'リザルトに戻る'),
         onDone: function (how) {
           r.storiesDone = true;
@@ -412,6 +413,7 @@
       S4.StoryUI.play(ids, {
         doneLabel: o.doneLabel,
         series: o.series,
+        firstClear: !!o.firstClear,
         onStoryEnd: function (id, how) {
           if (how === 'read') st.markStoryRead(id);
           else st.markStorySkipped(id);
@@ -737,6 +739,8 @@
       diff.newItems.forEach(function (iid) {
         const it = S4.MISSION_ITEMS.find(function (x) { return x.id === iid; });
         notices.push(h('li', { class: 'mr-notice is-item', dataset: { notice: 'item' } }, [h('b', { text: it.clue ? '手がかり発見！' : 'アイテム獲得！' }), ' ' + it.icon + ' ' + it.name]));
+        // STAGE EX の初回クリア（EXのアイテムを獲得したとき）：勝ち抜きバトルの解放を知らせる（Ver.2.3.1）
+        if (iid === 'extra_trophy') notices.push(h('li', { class: 'mr-notice is-mode', dataset: { notice: 'gauntlet' } }, [h('b', { text: '⚔ NEW MODE！' }), ' ', S4.R('CPU対戦で「勝ち抜きバトル」が遊べるようになりました。')]));
       });
       if (diff.rankUp) {
         const ri = M().rankInfo(diff.rankUp.to);

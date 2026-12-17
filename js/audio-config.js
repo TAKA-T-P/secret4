@@ -32,7 +32,8 @@
       climax: track('climax'), // 終盤戦
       result: track('result'), // リザルト
       ending: track('ending', false), // エンディング演出（EXクリア後。1回だけ再生。ending-ui.js）
-      ending2: track('ending2', false) // エンディング演出その2（実績の完全制覇後。1回だけ再生。ending-ui.js）
+      ending2: track('ending2', false), // エンディング演出その2（実績の完全制覇後。1回だけ再生。ending-ui.js）
+      tournament: track('tournament') // 勝ち抜きバトルの対戦相手決め・作戦タイム（Ver.2.3.1）
     },
 
     /** 画面 → 再生するBGM（null は変更しない） */
@@ -54,7 +55,14 @@
       mission: 'title',
       'mission-detail': 'title',
       casefile: 'title',
-      'mission-result': 'result'
+      'mission-result': 'result',
+      // 勝ち抜きバトル（Ver.2.3.1）：対戦相手の抽選（キャラカード）。優勝の画面は main.js が result に切り替える
+      gauntlet: 'tournament'
+    },
+
+    /** モードごとに screenBgm を上書きする画面（Ver.2.3.1：勝ち抜きバトルの作戦タイムは tournament） */
+    modeScreenBgm: {
+      gauntlet: { hand: 'tournament' }
     },
 
     /** BGM切り替え時のクロスフェード時間（ms） */

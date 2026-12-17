@@ -195,6 +195,12 @@
     // みんなで対戦：記録は探偵ファイルに反映しない（records.js の対象外）ことを案内する
     const recordNote = $('setup-record-note');
     recordNote.hidden = cpuMode;
+    // 勝ち抜きバトル（2.3.1）：STAGE EX をクリアすると、CPU対戦の設定画面のスピーカーの左に「⚔」が出る
+    const gBtn = $('setup-gauntlet');
+    if (gBtn) {
+      gBtn.hidden = !(cpuMode && handlers.onGauntlet && S4.Gauntlet && S4.Gauntlet.unlocked());
+      gBtn.onclick = gBtn.hidden ? null : tap(function () { handlers.onGauntlet(); });
+    }
     recordNote.replaceChildren(h('span', { ruby: 'みんなで対戦モードの記録は、' }), h('span', { ruby: '探偵ファイルの記録には反映されません。' }));
 
     function lineup() {
@@ -1123,8 +1129,15 @@
       }));
     }
 
+    // 勝ち抜きバトル（2.3.1）：opts.banner（何回戦の結果か）を上に、opts.actions（[{ label, cls, onClick, data }]）をボタンにする
+    const actions = opts.actions ? opts.actions.map(function (a) {
+      const b = h('button', { class: 'btn ' + (a.cls || 'btn-ghost'), type: 'button', text: a.label, dataset: a.data ? { action: a.data } : undefined });
+      b.addEventListener('click', tap(a.onClick));
+      return b;
+    }) : [again, setup, title];
     inner.appendChild(h('div', { class: 'res-wrap' + (multi ? ' is-multi' : '') + (solo ? ' is-solo' : '') }, [
       h('div', { class: 'res-body' }, [
+        opts.banner || null,
         head,
         teamsBox,
         ranking,
@@ -1132,7 +1145,7 @@
         h('div', { class: 'res-table-wrap' }, table),
         rotBtns
       ]),
-      h('div', { class: 'res-actions' }, [again, setup, title])
+      h('div', { class: 'res-actions' }, actions)
     ]));
   }
 
@@ -1202,8 +1215,9 @@
         handlers.onMission();
       }));
     }
-    const restart = h('button', { class: 'btn btn-ghost menu-item menu-restart', type: 'button', text: L.restart || '最初からやり直す' });
-    restart.addEventListener('click', tap(function () {
+    // onRestart がないとき（勝ち抜きバトル：やり直しはできない）は表示しない
+    const restart = handlers.onRestart ? h('button', { class: 'btn btn-ghost menu-item menu-restart', type: 'button', text: L.restart || '最初からやり直す' }) : null;
+    if (restart) restart.addEventListener('click', tap(function () {
       confirmDialog(ct.restart || '対戦を最初からやり直しますか？\n（手札選択からやり直します）', rotation, L.restartOk || 'やり直す').then(function (ok) {
         if (ok) handlers.onRestart();
         else openMenu(rotation, prefs, handlers);
@@ -1267,7 +1281,7 @@
         h('div', { class: 'menu-list' }, [
           btn('btn-gold', '最後まで観戦する', 'watch'),
           btn('btn-ghost', '結果までスキップ', 'skip'),
-          btn('btn-ghost', 'もう一度対戦する', 'again')
+          opts && opts.noAgain ? null : btn('btn-ghost', 'もう一度対戦する', 'again')
         ])
       ], rotation).classList.add('spectate-box');
     });

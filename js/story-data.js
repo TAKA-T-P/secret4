@@ -259,7 +259,9 @@
         N('君は、究極の推理戦に勝利した。\nしかし、推理の世界に終わりはない。'),
         N('新たな挑戦が、君を待っている。'),
         { kind: 'special', id: 'ex-clear', title: 'EXTRA STAGE CLEAR！', sub: '究極の推理戦を制覇！', lines: [], icon: '🏆' },
-        item('extra_trophy')
+        item('extra_trophy'),
+        // 勝ち抜きバトルの解放（Ver.2.3.1）：クリアした直後に読むときだけ表示（事件ファイルから読み直すときは出さない）
+        { kind: 'special', id: 'gauntlet-unlock', firstOnly: true, title: 'NEW MODE！', sub: '勝ち抜きバトル', lines: ['CPU対戦で「勝ち抜きバトル」が遊べるようになりました。'], icon: '⚔' }
       ]
     }
   };

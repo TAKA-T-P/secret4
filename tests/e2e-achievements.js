@@ -4,7 +4,7 @@
  *   node tests/e2e-achievements.js [webkit|chromium] [出力フォルダ] [画面サイズ名（省略時はすべて）]
  *
  * 毎回まっさらなブラウザの状態から、実際の対戦と、使い捨てのブラウザに書き込んだ保存データの両方で確認する。
- *   1. タイトル（ボタンの並び・高さ・画面内・NEW）と探偵ファイル（初期表示・一覧・絞り込み・全80種類の詳細）
+ *   1. タイトル（ボタンの並び・高さ・画面内・NEW）と探偵ファイル（初期表示・一覧・絞り込み・全81種類の詳細）
  *   2. CPU対戦の勝利／敗北：確定した瞬間に1回だけ記録・対戦中は演出を出さない・リザルト後に表示・再読み込み後も維持
  *   3. 3人対戦での脱落：脱落の時点で記録し、スキップして決着しても二重に加算しない
  *   4. 途中終了・みんなで対戦（人間1人＋CPU）は記録しない／名探偵への道は記録する
@@ -222,7 +222,7 @@ async function run(browser, vp) {
       total: document.querySelector('.df-total b').textContent
     }));
     check(c.tab === 'achievements', L + '初期表示は実績コレクション');
-    check(c.cells === 80 && c.total === '0／80', L + '80種類 ' + c.cells + ' ' + c.total);
+    check(c.cells === 81 && c.total === '0／81', L + '81種類 ' + c.cells + ' ' + c.total);
     check(c.cols >= vp.cols[0] && c.cols <= vp.cols[1], L + '列数 ' + c.cols);
     check(!c.cut.length, L + '名前が切れない ' + c.cut);
     check(c.badges && c.bgm === 'title', L + 'バッジの大きさ・BGM ' + c.bgm);
@@ -256,9 +256,9 @@ async function run(browser, vp) {
     await page.locator('.df-owned [data-owned="got"]').click();
     check((await ids()).length === 0, L + '獲得済みで絞り込むと0件');
     await page.locator('.df-owned [data-owned="locked"]').click();
-    check((await ids()).length === 80, L + '未獲得で絞り込むと80件');
+    check((await ids()).length === 81, L + '未獲得で絞り込むと81件');
 
-    // 全80種類の詳細：画面内に収まり、閉じられる。名前・条件を隠さない
+    // 全81種類の詳細：画面内に収まり、閉じられる。名前・条件を隠さない（H07 だけは勝ち抜きバトルの開放前は条件を「？？？」。2.3.1）
     const bad = await page.evaluate(() => {
       const out = [];
       S4.ACHIEVEMENTS.forEach((d) => {
@@ -267,12 +267,12 @@ async function run(browser, vp) {
         const r = box.getBoundingClientRect();
         const b = box.querySelector('[data-action="detail-close"]').getBoundingClientRect();
         const t = box.textContent;
-        if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || b.bottom > r.bottom || t.indexOf(d.name) < 0 || t.indexOf(d.description) < 0) out.push(d.id);
+        if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || b.bottom > r.bottom || t.indexOf(d.name) < 0 || t.indexOf(S4.Achievements.isSecret(d, false) ? '？？？' : d.description) < 0 || (d.id === 'H07') !== (t.indexOf(d.description) < 0)) out.push(d.id);
         box.querySelector('[data-action="detail-close"]').click();
       });
       return out;
     });
-    check(!bad.length, L + '全80種類の詳細が収まる ' + bad);
+    check(!bad.length, L + '全81種類の詳細が収まる ' + bad);
     await page.locator('.df-cell[data-id="A05"]').click();
     check(/今の記録：0／20勝/.test(await page.locator('.df-detail').textContent()) && /あと20勝/.test(await page.locator('.df-detail').textContent()), L + '未獲得の進み具合');
     await shot('detail-locked');
@@ -536,7 +536,7 @@ async function run(browser, vp) {
     await c.page.waitForSelector('.ach-box.is-complete');
     await c.page.waitForTimeout(900);
     const t = await c.page.locator('.ach-box').textContent();
-    check(/ALL ACHIEVEMENTS COMPLETE！/.test(t) && /実績コレクション完全制覇！/.test(t) && /80／80/.test(t), L + '全コンプリートの演出');
+    check(/ALL ACHIEVEMENTS COMPLETE！/.test(t) && /実績コレクション完全制覇！/.test(t) && /81／81/.test(t), L + '全コンプリートの演出');
     check(await reachable(c.page, '[data-action="ach-ending"]'), L + '全コンプリートの「エンディングへ」');
     await shot('complete');
     await c.page.locator('[data-action="ach-ending"]').click();
@@ -544,7 +544,7 @@ async function run(browser, vp) {
     await c.page.locator('.en-close').click();
     await active(c.page, 'title');
     await c.page.locator('.title-btn[data-menu="detective"]').click();
-    check(await c.page.locator('.df-complete').isVisible() && await c.page.locator('.df-cell.is-got').count() === 80, L + '探偵ファイルに完全制覇');
+    check(await c.page.locator('.df-complete').isVisible() && await c.page.locator('.df-cell.is-got').count() === 81, L + '探偵ファイルに完全制覇');
     await shot('collection-complete');
     await c.page.evaluate(() => { document.getElementById('screen-detective').scrollTop = 700; });
     await shot('collection-badges');
@@ -596,10 +596,10 @@ async function run(browser, vp) {
     const b = await newPage(browser, vp, { [KEY]: '{"schemaVersion":1,"records":{"wins":-5,"totalHits":12' });
     check(await b.page.evaluate((k) => localStorage.getItem(k + '.corrupt-backup') !== null, KEY), L + '壊れたデータを退避');
     await b.page.locator('.title-btn[data-menu="detective"]').click();
-    check(await b.page.locator('.df-cell').count() === 80 && !b.errors.length, L + '壊れたデータでも開ける ' + b.errors);
+    check(await b.page.locator('.df-cell').count() === 81 && !b.errors.length, L + '壊れたデータでも開ける ' + b.errors);
     await b.ctx.close();
   }
-  check(all80 === 80, L + '定義は80種類');
+  check(all80 === 81, L + '定義は81種類（2.3.1 で H07 を追加）');
 }
 
 function recordsDataAll() {

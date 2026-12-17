@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="css/achievements.css">
   <link rel="stylesheet" href="css/transfer.css">
   <link rel="stylesheet" href="css/furigana.css">
+  <link rel="stylesheet" href="css/gauntlet.css">
   <link rel="stylesheet" href="css/responsive.css">
 </head>
 <body>
@@ -62,7 +63,7 @@
         <header class="page-head">
           <button id="setup-back" class="btn btn-text back-btn" type="button">‹ もどる</button>
           <h2 id="setup-title">対戦設定</h2>
-          <span class="head-spacer head-sound"><button id="setup-sound" class="sound-btn" type="button" aria-label="サウンド"></button></span>
+          <span class="head-spacer head-sound"><button id="setup-gauntlet" class="gauntlet-btn" type="button" aria-label="勝ち抜きバトル" title="勝ち抜きバトル" hidden>⚔&#xFE0E;</button><button id="setup-sound" class="sound-btn" type="button" aria-label="サウンド"></button></span>
         </header>
         <div class="form">
           <div class="field">
@@ -190,6 +191,10 @@
     <section id="screen-tutorial-clear" class="screen page tutorial-screen" aria-label="チュートリアルクリア">
       <div id="tutorial-clear-inner" class="tutorial-inner"></div>
     </section>
+    <!-- ============ 勝ち抜きバトル（Ver.2.3.1）：対戦相手の抽選・優勝 ============ -->
+    <section id="screen-gauntlet" class="screen page gauntlet-screen" aria-label="勝ち抜きバトル">
+      <div id="gauntlet-inner" class="gauntlet-inner"></div>
+    </section>
     <!-- ============ リザルト ============ -->
     <section id="screen-result" class="screen page" aria-label="リザルト">
       <div id="result-inner" class="screen-inner result-inner"></div>
@@ -221,6 +226,7 @@
   <script src="js/mission.js"></script>
   <script src="js/story-data.js"></script>
   <script src="js/mission-storage.js"></script>
+  <script src="js/gauntlet.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/tutorial-storage.js"></script>
   <script src="js/records.js"></script>
@@ -247,6 +253,7 @@
   <script src="js/story-ui.js"></script>
   <script src="js/ending-ui.js"></script>
   <script src="js/mission-ui.js"></script>
+  <script src="js/gauntlet-ui.js"></script>
   <script src="js/battle.js"></script>
   <script src="js/main.js"></script>
 </body>

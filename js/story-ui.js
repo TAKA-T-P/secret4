@@ -378,13 +378,17 @@
   }
 
   function openStory(id) {
-    const story = S4.STORY_DATA[id];
+    let story = S4.STORY_DATA[id];
     if (!story) {
       if (state.queue.length) return openStory(state.queue.shift());
       const done = state.opts.onDone;
       stop();
       if (done) done();
       return;
+    }
+    // firstOnly のページ（勝ち抜きバトルの解放など）は、クリアした直後に読むとき（opts.firstClear）だけ表示する
+    if (!state.opts.firstClear && story.pages.some(function (p) { return p.firstOnly; })) {
+      story = Object.assign({}, story, { pages: story.pages.filter(function (p) { return !p.firstOnly; }) });
     }
     state.story = story;
     state.storyId = id;
@@ -398,7 +402,7 @@
   /**
    * ストーリーを順番に表示する。
    * @param {string[]} ids ストーリーID（STORY_DATA のキー）
-   * @param {object} opts { onStoryEnd(id, 'read'|'skip'), onDone(how: 'read'|'skip'|undefined), onCelebration(id), doneLabel,
+   * @param {object} opts { onStoryEnd(id, 'read'|'skip'), onDone(how: 'read'|'skip'|undefined), onCelebration(id), doneLabel, firstClear（クリア直後：firstOnly のページも表示）,
    *   series: true なら「まとめて読む」（話の終わりのボタンは「次の話へ」、スキップは次の話へ進むか戻るかを選ぶ） }
    */
   function play(ids, opts) {

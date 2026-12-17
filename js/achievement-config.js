@@ -1,6 +1,6 @@
 /* =========================================================
  * SECRET 4 - achievement-config.js（Ver.2.2.0）
- * 実績コレクションの定義（全80種類）。DOMに依存しない。
+ * 実績コレクションの定義（全81種類。2.3.1 で H07 グランドチャンピオンを追加）。DOMに依存しない。
  *
  * - ID は保存データに使うため、今後のアップデートでも変更しない（名前・説明は変更してよい）。
  * - 件数（カテゴリー別・レアリティ別・全体）は、すべてこの定義から数える。画面に数を直接書かない。
@@ -10,6 +10,7 @@
  *   special（key）／challenge（key）：累積プレイ記録（secret4.records.v1）
  *   tutorial／chapter（chapter）／normalStars／exClear／allStars（通常＋EXの★）：既存のチュートリアル・攻略記録を直接参照
  *   rivals（wins）：1対1で wins 勝以上したCPUのレベルの数
+ *   gauntlet：勝ち抜きバトルの優勝（優勝した対戦の記録のときだけ ctx.gauntletChampion が true。2.3.1）
  * icon：バッジのモチーフ（achievement-badge.js）。mark：バッジの下のリボンに入れる文字（同じモチーフの段階を区別する）
  * ========================================================= */
 (function (root) {
@@ -153,6 +154,7 @@
     a('H02', '三つ巴の頂点', 'UR', 'ファントム2人との3人対戦で3回勝利する', ch('tripleMaxWins', 3), 'dragons', 'VS 2'),
     a('H03', '最強タッグへの挑戦', 'UR', '相手チームがファントム2人のタッグ戦で3回勝利する', ch('tagVsDoubleMaxWins', 3), 'dragons', 'TAG'),
     a('H04', '真の完全勝利', 'L', '基本ルールでファントムとの1対1でPERFECT WINを達成する', ch('perfectVsMaxWins', 1), 'dragoncrown'),
-    a('H06', '究極の名探偵', 'L', '通常ステージ・EXステージ合わせて★を57個すべて獲得する', c('allStars', 57), 'gem', 57, 'mission')
+    a('H06', '究極の名探偵', 'L', '通常ステージ・EXステージ合わせて★を57個すべて獲得する', c('allStars', 57), 'gem', 57, 'mission'),
+    a('H07', 'グランドチャンピオン', 'L', '勝ち抜きバトルで4連勝して優勝する', c('gauntlet', 1), 'champion')
   ];
 })(typeof globalThis !== 'undefined' ? globalThis : window);

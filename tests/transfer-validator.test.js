@@ -10,10 +10,10 @@ const base = SAMPLES.完全攻略();
 /** edit を加えると expected で断られる */
 const reject = (name, edit, expected) => eq(check(base, (p) => edit(p.data, p)), expected || 'invalid', name);
 
-test('正しい記録はすべて通る（初期状態・序盤・中盤・全57★と全80実績・上限付近）', function () {
+test('正しい記録はすべて通る（初期状態・序盤・中盤・全57★と全81実績・上限付近）', function () {
   Object.keys(SAMPLES).forEach((n) => eq(check(SAMPLES[n]()), null, n));
   const pr = S4.Mission.progress(base.mission);
-  eq([pr.starTotal, pr.exStars, base.records.achievements.unlockedIds.length, base.records.records.maxCombo], [54, 3, 80, 8], '見本の内容');
+  eq([pr.starTotal, pr.exStars, base.records.achievements.unlockedIds.length, base.records.records.maxCombo], [54, 3, 81, 8], '見本の内容');
 });
 
 test('実際の対戦の集計で作った記録が通る（2人・3人・タッグ、いろいろな勝ち方・負け方）', function () {

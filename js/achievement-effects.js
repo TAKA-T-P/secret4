@@ -16,7 +16,7 @@
   const h = S4.h;
 
   /** 演出を表示してよい画面と、画面が開いてから表示するまでの時間（ms。既存のリザルト・★の演出の後にする） */
-  const SAFE = { title: 400, result: 700, 'mission-result': 2000, mission: 500, 'mission-detail': 500, 'tutorial-clear': 1200, setup: 400, howto: 400, detective: 300 };
+  const SAFE = { title: 400, result: 700, 'mission-result': 2000, mission: 500, 'mission-detail': 500, 'tutorial-clear': 1200, setup: 400, howto: 400, detective: 300, gauntlet: 3000 }; // 勝ち抜きバトル：CONGRATULATION! の動きが終わってから
   const WAIT_MS = 400;
   const NOTICE_MS = 7000;
   const SOUND = { normal: 'achievementUnlock', rare: 'achievementRare', super: 'achievementRare', ultra: 'achievementUltra', legend: 'achievementLegend' };

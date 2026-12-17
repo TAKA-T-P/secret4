@@ -7,6 +7,7 @@
  *   対戦は startMission() で既存のCPU対戦と同じ仕組みで行う（通常対戦の設定は変更しない）。
  *   チュートリアル（Ver.2.1.0）：導入 → 作戦タイム（指定操作）→ 対戦（固定シナリオ）→ クリア画面。
  *   進行は S4.TutorialController、ピコの操作は S4.TutorialDriver。通常対戦の設定・ミッションの記録は変更しない。
+ *   勝ち抜きバトル（Ver.2.3.1）：CPU対戦設定の「⚔」から。キャラカードで相手を決め、4回戦を勝ち抜く（S4.Gauntlet／S4.GauntletUI）。
  *   累積プレイ記録・実績（Ver.2.2.0）：対戦ごとに record（S4.Records の session）を作り、勝敗が確定した時点で1回だけ記録する。
  * ========================================================= */
 (function (root) {
@@ -16,7 +17,8 @@
 
   const App = {
     prefs: null, // 保存される設定
-    mode: 'versus', // 'versus'（みんなで対戦）／'cpu'（CPU対戦）／'mission'（名探偵への道）／'tutorial'（チュートリアル）
+    mode: 'versus', // 'versus'（みんなで対戦）／'cpu'（CPU対戦）／'mission'（名探偵への道）／'tutorial'（チュートリアル）／'gauntlet'（勝ち抜きバトル）
+    gauntlet: null, // 勝ち抜きバトルの挑戦（S4.Gauntlet.create）。保存しない
     tutorial: null, // チュートリアルの進行（S4.TutorialController）
     tutorialFrom: 'title', // チュートリアルを始めた画面（'title'／'howto'）。終了したらそこへ戻る
     modeSettings: null, // { versus: {...}, cpu: {...} } モードごとに独立
@@ -121,7 +123,11 @@
 
     /** 勝敗が確定していれば記録する（1回の対戦につき1回だけ。途中でやめた対戦は記録しない） */
     finalizeRecord: function (game) {
-      const r = S4.Records.finalize(this.record, game, S4.RecordsStore, S4.Achievements.context);
+      // 勝ち抜きバトルの決勝戦に勝った対戦の記録では、実績「グランドチャンピオン」も判定する
+      const champ = this.mode === 'gauntlet' && this.gauntlet && this.gauntlet.status === 'ready' &&
+        S4.Gauntlet.round(this.gauntlet).final && S4.Gauntlet.humanWon(game);
+      const ctx = champ ? function () { return Object.assign(S4.Achievements.context(), { gauntletChampion: true }); } : S4.Achievements.context;
+      const r = S4.Records.finalize(this.record, game, S4.RecordsStore, ctx);
       if (r) this.afterRecord(r, 'battle');
     },
 
@@ -190,7 +196,8 @@
       // チュートリアルの説明パネルは、チュートリアルの手札選択・対戦の画面にだけ表示する
       if (S4.TutorialUI) S4.TutorialUI.panel.show(this.mode === 'tutorial' && !!this.tutorial && (name === 'hand' || name === 'battle'));
       UI.showScreen(name);
-      const id = (S4.AUDIO_CONFIG.screenBgm || {})[name];
+      const byMode = (S4.AUDIO_CONFIG.modeScreenBgm || {})[this.mode] || {};
+      const id = byMode[name] || (S4.AUDIO_CONFIG.screenBgm || {})[name];
       if (id) S4.BGM.play(id);
       // 実績の獲得演出は、対戦・ストーリーなどの途中を避けて表示する（Ver.2.2.0）
       S4.AchievementEffects.onScreen(name);
@@ -234,6 +241,7 @@
 
     goTitle: function () {
       this.stopTutorial();
+      this.gauntlet = null;
       this.endBattle();
       this.game = null;
       if (S4.StoryUI) S4.StoryUI.stop();
@@ -321,12 +329,15 @@
       const self = this;
       this.stopTutorial();
       if (mode) this.mode = mode;
+      if (this.mode === 'gauntlet') this.mode = 'cpu'; // 勝ち抜きバトルから戻るときは CPU対戦の設定
+      this.gauntlet = null;
       this.settings = this.modeSettings[this.mode];
       this.endBattle();
       this.game = null;
       UI.renderSetup(this.settings, {
         onStart: function () { self.startMatch(); },
-        onBack: function () { self.goTitle(); }
+        onBack: function () { self.goTitle(); },
+        onGauntlet: function () { self.offerGauntlet(); }
       });
       this.show('setup');
     },
@@ -360,6 +371,7 @@
       // ミッションモードでは同じステージの新しい挑戦
       if (this.mode === 'mission') return S4.MissionMode.retry();
       if (this.mode === 'tutorial') return this.startTutorial();
+      if (this.mode === 'gauntlet') return; // 勝ち抜きバトルは同じ対戦のやり直しができない
       this.endBattle();
       const s = this.settings;
       for (let i = 0; i < 4; i++) s.names[i] = String(s.names[i] || '').trim().slice(0, S4.NAME_MAX_LENGTH);
@@ -413,6 +425,7 @@
 
     /** 手札選択を中断して戻る先（ミッションモードはステージ詳細、それ以外は対戦設定） */
     backFromHand: function () {
+      if (this.mode === 'gauntlet') return this.gauntletDraw();
       if (this.mode === 'mission') return S4.MissionMode.openDetail(S4.MissionMode.stageId);
       this.goSetup();
     },
@@ -473,8 +486,9 @@
         .map(function (o) { return o.name; })
         .join('・');
       const mission = this.mode === 'mission';
+      const gauntlet = this.mode === 'gauntlet';
       const quit = function () {
-        UI.confirmDialog(mission ? '手札をえらぶのをやめて、ステージの説明に戻りますか？' : '手札をえらぶのをやめて、対戦設定に戻りますか？', rotation, '戻る').then(function (ok) {
+        UI.confirmDialog(mission ? '手札をえらぶのをやめて、ステージの説明に戻りますか？' : (gauntlet ? '手札をえらぶのをやめて、対戦相手の画面に戻りますか？' : '手札をえらぶのをやめて、対戦設定に戻りますか？'), rotation, '戻る').then(function (ok) {
           if (ok) self.backFromHand();
         });
       };
@@ -488,8 +502,8 @@
           team: team,
           ally: self.allyShare(p),
           onQuit: humans.length === 1 ? quit : null,
-          quitLabel: mission ? '詳細に戻る' : null,
-          quitAria: mission ? 'ステージ詳細に戻る' : null,
+          quitLabel: mission ? '詳細に戻る' : (gauntlet ? 'もどる' : null),
+          quitAria: mission ? 'ステージ詳細に戻る' : (gauntlet ? '対戦相手の画面に戻る' : null),
           onConfirm: function (values) {
             if (self.game !== game) return;
             const r = game.setHand(index, values);
@@ -692,6 +706,104 @@
       this.goSetup('cpu');
     },
 
+    /* ---------- 勝ち抜きバトル（Ver.2.3.1） ---------- */
+
+    /** CPU対戦設定の「⚔」：挑戦するか確認する */
+    offerGauntlet: function () {
+      const self = this;
+      if (!S4.Gauntlet.unlocked()) return;
+      UI.confirmDialog('推理力と運で優勝を目指せ！\n勝ち抜きバトルに挑戦しますか？', 0, 'はい', 'いいえ').then(function (ok) {
+        if (ok) self.startGauntlet();
+      });
+    },
+
+    /** 新しい挑戦（1回戦から。6枚のキャラカードをシャッフルして裏向きに並べる） */
+    startGauntlet: function () {
+      this.stopTutorial();
+      this.endBattle();
+      this.game = null;
+      this.mode = 'gauntlet';
+      this.gauntlet = S4.Gauntlet.create();
+      this.gauntletDraw();
+    },
+
+    /** 対戦相手を決める画面（キャラカードをめくる） */
+    gauntletDraw: function () {
+      const self = this;
+      const run = this.gauntlet;
+      if (!run) return this.goSetup('cpu');
+      this.endBattle();
+      this.game = null;
+      S4.GauntletUI.renderDraw(run, {
+        onDraw: function (pos) { return self.gauntlet === run ? S4.Gauntlet.draw(run, pos) : null; },
+        onStart: function () { if (self.gauntlet === run) self.gauntletBattle(); },
+        onQuit: function () {
+          UI.confirmDialog('勝ち抜きバトルをやめますか？\nやめると、次は1回戦からの挑戦になります。', 0, 'やめる', 'つづける').then(function (ok) {
+            if (ok && self.gauntlet === run) self.goSetup('cpu');
+          });
+        }
+      });
+      this.show('gauntlet');
+    },
+
+    /** 今の回戦の対戦を作る（CPU対戦・名探偵への道と同じしくみ。通常のCPU対戦の設定は変更しない） */
+    gauntletBattle: function () {
+      const run = this.gauntlet;
+      if (!run || run.status !== 'ready') return;
+      this.endBattle();
+      this.mode = 'gauntlet';
+      const s = S4.Gauntlet.settings(run, S4.MISSION_PLAYER_NAME);
+      this.createGame(s, S4.buildLineup(s));
+      this.handFlow(0);
+    },
+
+    /** 対戦の結果：次の回戦へ／ゲームオーバー／優勝 */
+    gauntletResult: function (game, info) {
+      const self = this;
+      const run = this.gauntlet;
+      const skipped = !!(info && info.skipped);
+      if (!run || game !== this.game) return this.goSetup('cpu');
+      const outcome = S4.Gauntlet.finish(run, S4.Gauntlet.humanWon(game)) || run._outcome;
+      run._outcome = outcome;
+      this.endBattle();
+      const showResult = function (actions) {
+        UI.renderResult(game, {}, { solo: true, skipped: skipped, banner: S4.GauntletUI.banner(run, outcome), actions: actions });
+        self.show('result');
+      };
+      const toSetup = function () { self.goSetup('cpu'); };
+      const toTitle = function () { self.goTitle(); };
+      const again = function () { self.startGauntlet(); };
+      if (outcome === 'next') {
+        return showResult([
+          { label: '次の対戦へ ▶', cls: 'btn-gold btn-lg', data: 'next', onClick: function () { if (self.gauntlet === run) self.gauntletDraw(); } },
+          { label: 'やめる', data: 'quit', onClick: function () {
+            UI.confirmDialog('勝ち抜きバトルをやめますか？\nやめると、次は1回戦からの挑戦になります。', 0, 'やめる', 'つづける').then(function (ok) { if (ok) toSetup(); });
+          } }
+        ]);
+      }
+      if (outcome === 'lost') {
+        return showResult([
+          { label: 'もう一度挑戦する', cls: 'btn-gold btn-lg', data: 'again', onClick: again },
+          { label: 'CPU対戦設定に戻る', data: 'setup', onClick: toSetup },
+          { label: 'タイトルに戻る', data: 'title', onClick: toTitle }
+        ]);
+      }
+      // 優勝：CONGRATULATION! の画面。決勝戦のリザルトはボタンで見られる
+      const champion = function () {
+        S4.GauntletUI.renderChampion(run, {
+          onResult: function () {
+            showResult([{ label: '優勝の画面に戻る', cls: 'btn-gold btn-lg', data: 'champion', onClick: champion }]);
+          },
+          onAgain: again,
+          onSetup: toSetup,
+          onTitle: toTitle
+        });
+        self.show('gauntlet');
+        S4.BGM.play('result');
+      };
+      champion();
+    },
+
     /* ---------- 対戦 ---------- */
 
     beginBattle: function () {
@@ -742,6 +854,17 @@
           confirmText: { restart: 'チュートリアルを最初からやり直しますか？', title: 'チュートリアルを終了しますか？\n次に遊ぶときは、最初からになります。' }
         }));
       }
+      if (this.mode === 'gauntlet') {
+        // 勝ち抜きバトル：やり直しはできない。やめると挑戦は終わり
+        const gq = '勝ち抜きバトルをやめて、タイトルに戻りますか？\nやめると、次は1回戦からの挑戦になります。';
+        return UI.openMenu(rotation, function () { return self.prefs; }, Object.assign(ph, {
+          onSkip: battle && battle.spectating ? function () { battle.skipToResult(); } : null,
+          onRestart: null,
+          onTitle: function () { self.goTitle(); },
+          onClose: resume,
+          confirmText: { title: gq }
+        }));
+      }
       UI.openMenu(rotation, function () { return self.prefs; }, Object.assign(ph, {
         onSpeed: this.driver ? ph.onSpeed : null,
         onSkip: battle && battle.spectating ? function () { battle.skipToResult(); } : null,
@@ -784,6 +907,7 @@
       const self = this;
       // ミッションモード：人間の脱落で敗北が確定した時点で記録する（タッグ戦はチームの決着まで確定しない）
       if (this.mode === 'mission' && this.game) S4.MissionMode.onHumansOut(this.game);
+      if (this.mode === 'gauntlet') opts = Object.assign({}, opts, { noAgain: true });
       return UI.spectateDialog(0, opts).then(function (v) {
         if (v === 'again') self.startMatch();
         return v;
@@ -794,6 +918,7 @@
       const self = this;
       if (this.mode === 'mission') return S4.MissionMode.showResult(game, info);
       if (this.mode === 'tutorial') return this.tutorialClear(game);
+      if (this.mode === 'gauntlet') return this.gauntletResult(game, info);
       const solo = this.solo;
       const watch = this.watch;
       this.endBattle();
