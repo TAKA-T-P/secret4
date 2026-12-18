@@ -146,18 +146,26 @@ test('実績「グランドチャンピオン」（H07）：究極の挑戦・LE
   eq(st.syncAchievements(Object.assign(A.emptyContext(), { gauntletChampion: true })).newIds, [], '2回目の優勝では獲得しない');
 });
 
-test('実績コレクション：勝ち抜きバトルが未開放のあいだは H07 の条件を隠す（獲得済み・開放後は見せる。ほかの実績は隠さない）', function () {
+test('実績コレクション：H07 は勝ち抜きバトルの開放前、H06 は STAGE EX の出現前に条件を隠す（獲得済み・開放後は見せる。ほかの実績は隠さない）', function () {
   const A = S4.Achievements;
   const d = A.get('H07');
+  const d6 = A.get('H06');
   const orig = S4.MissionStore.progress;
-  S4.MissionStore.progress = () => ({ cleared: {} });
+  S4.MissionStore.progress = () => ({ cleared: {}, exUnlocked: false });
   eq(A.isSecret(d, false), true);
   eq(A.isSecret(d, true), false, '獲得済みなら隠さない');
-  eq(S4.ACHIEVEMENTS.filter(x => A.isSecret(x, false)).map(x => x.id), ['H07'], '隠すのは H07 だけ');
+  eq(A.isSecret(d6, false), true, 'STAGE EX の出現前は H06 も隠す');
+  eq(A.isSecret(d6, true), false, 'H06 も獲得済みなら隠さない');
+  eq(S4.ACHIEVEMENTS.filter(x => A.isSecret(x, false)).map(x => x.id).sort(), ['H06', 'H07'], '隠すのは H06・H07 だけ');
   eq(A.SECRET_TEXT, '？？？');
-  ok(A.SECRET_HINT.indexOf('勝ち抜き') < 0 && A.SECRET_HINT.indexOf('⚔') < 0, 'ヒントでモードを明かさない');
-  S4.MissionStore.progress = () => ({ cleared: { [S4.MISSION_EX_ID]: 1 } });
+  ok(A.SECRET_HINT.indexOf('勝ち抜き') < 0 && A.SECRET_HINT.indexOf('⚔') < 0 && A.SECRET_HINT.indexOf('EX') < 0, 'ヒントでモードやステージを明かさない');
+  S4.MissionStore.progress = () => ({ cleared: {}, exUnlocked: true });
+  eq(A.isSecret(d6, false), false, 'STAGE EX が出現したら H06 は見せる');
+  eq(A.isSecret(d, false), true, 'EX が出ただけでは H07 は隠したまま');
+  S4.MissionStore.progress = () => ({ cleared: { [S4.MISSION_EX_ID]: 1 }, exUnlocked: true });
   eq(A.isSecret(d, false), false, '開放後は見せる');
+  S4.MissionStore.progress = () => { throw new Error('broken'); };
+  eq(A.isSecret(d6, false), true, '攻略記録が読めなくても止まらない');
   S4.MissionStore.progress = orig;
 });
 

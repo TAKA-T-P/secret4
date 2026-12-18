@@ -340,3 +340,9 @@ button.card {
   z-index: 3;
   white-space: nowrap;
 }
+/* リザルトの SECRET：カードが小さい画面（スマートフォン）で隣のバッジと重ならないよう、カードの幅に合わせて小さくする（2.3.1） */
+.res-card .kept-badge {
+  font-size: clamp(7px, calc(var(--cw) * 0.17), 9px);
+  padding: 1px clamp(3px, calc(var(--cw) * 0.11), 6px);
+  letter-spacing: 0.03em;
+}

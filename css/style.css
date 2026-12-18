@@ -813,7 +813,7 @@ button {
   font-family: var(--font-display);
   font-weight: 900;
 }
-.res-hand { display: flex; gap: 6px; }
+.res-hand { display: flex; gap: 8px; } /* SECRET のバッジが隣と重ならない隙間（2.3.1：6px → 8px） */
 .res-table-wrap { width: 100%; overflow-x: auto; }
 .res-table {
   width: 100%;

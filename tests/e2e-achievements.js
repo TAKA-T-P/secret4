@@ -258,7 +258,7 @@ async function run(browser, vp) {
     await page.locator('.df-owned [data-owned="locked"]').click();
     check((await ids()).length === 81, L + '未獲得で絞り込むと81件');
 
-    // 全81種類の詳細：画面内に収まり、閉じられる。名前・条件を隠さない（H07 だけは勝ち抜きバトルの開放前は条件を「？？？」。2.3.1）
+    // 全81種類の詳細：画面内に収まり、閉じられる。名前・条件を隠さない（H07 は勝ち抜きバトルの開放前、H06 は STAGE EX の出現前は条件を「？？？」。2.3.1）
     const bad = await page.evaluate(() => {
       const out = [];
       S4.ACHIEVEMENTS.forEach((d) => {
@@ -267,12 +267,14 @@ async function run(browser, vp) {
         const r = box.getBoundingClientRect();
         const b = box.querySelector('[data-action="detail-close"]').getBoundingClientRect();
         const t = box.textContent;
-        if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || b.bottom > r.bottom || t.indexOf(d.name) < 0 || t.indexOf(S4.Achievements.isSecret(d, false) ? '？？？' : d.description) < 0 || (d.id === 'H07') !== (t.indexOf(d.description) < 0)) out.push(d.id);
+        if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || b.bottom > r.bottom || t.indexOf(d.name) < 0 || t.indexOf(S4.Achievements.isSecret(d, false) ? '？？？' : d.description) < 0 || S4.Achievements.isSecret(d, false) !== (t.indexOf(d.description) < 0)) out.push(d.id);
         box.querySelector('[data-action="detail-close"]').click();
       });
       return out;
     });
     check(!bad.length, L + '全81種類の詳細が収まる ' + bad);
+    const hidden = await page.evaluate(() => S4.ACHIEVEMENTS.filter((d) => S4.Achievements.isSecret(d, false)).map((d) => d.id).sort().join());
+    check(hidden === 'H06,H07', L + 'STAGE EX の出現前は H06・H07 の条件が「？？？」 ' + hidden);
     await page.locator('.df-cell[data-id="A05"]').click();
     check(/今の記録：0／20勝/.test(await page.locator('.df-detail').textContent()) && /あと20勝/.test(await page.locator('.df-detail').textContent()), L + '未獲得の進み具合');
     await shot('detail-locked');

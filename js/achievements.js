@@ -143,13 +143,25 @@
     return out;
   }
 
+  /** STAGE EX が出現しているか（通常の18ステージすべてに勝利） */
+  function exAppeared() {
+    try {
+      return !!(S4.MissionStore && S4.MissionStore.progress().exUnlocked);
+    } catch (e) {
+      return false;
+    }
+  }
+
   /**
-   * 条件を「？？？」で隠すか（2.3.1）。勝ち抜きバトルの実績は、モードが解放される（STAGE EX をクリアする）までは
-   * 条件を見せない。獲得済みなら隠さない。
+   * 条件を「？？？」で隠すか（2.3.1）。獲得済みなら隠さない。
+   *   - H07「グランドチャンピオン」（勝ち抜きバトル）：モードが解放される（STAGE EX をクリアする）まで
+   *   - H06「究極の名探偵」（★57個）：STAGE EX が出現する（通常の18ステージすべてに勝利する）まで
    */
   function isSecret(def, unlocked) {
-    if (unlocked || !def || def.condition.type !== 'gauntlet') return false;
-    return !(S4.Gauntlet && S4.Gauntlet.unlocked());
+    if (unlocked || !def) return false;
+    if (def.condition.type === 'gauntlet') return !(S4.Gauntlet && S4.Gauntlet.unlocked());
+    if (def.id === 'H06') return !exAppeared();
+    return false;
   }
 
   /** 獲得数の集計（全体・カテゴリー別・レアリティ別）。分母は定義から数える */
