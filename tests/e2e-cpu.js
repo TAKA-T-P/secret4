@@ -653,9 +653,12 @@ async function finishAndResult(page, cfg, label, vp, skipped) {
     badges: document.querySelectorAll('.res-pname .cpu-badge').length,
     rankText: Array.from(document.querySelectorAll('.res-rank')).map((e) => e.textContent),
     skippedNote: !!document.querySelector('.res-skipped'),
-    head: document.querySelector('.res-winner').textContent
+    head: document.querySelector('.res-winner').textContent,
+    text: document.getElementById('result-inner').textContent
   }));
   check(res.badges === cfg.n - cfg.humans, label + 'result CPU badges ' + res.badges);
+  // リザルトにはCPUのレベルを表示しない（2.3.1）
+  check(!/Lv\./.test(res.text), label + 'result has no CPU level');
   if (cfg.humans === 1) {
     check(res.rot === '0', label + 'result 0deg (solo)');
     check(res.rotBtns === 0, label + 'no rotate buttons (solo)');
@@ -669,14 +672,12 @@ async function finishAndResult(page, cfg, label, vp, skipped) {
     const tr = await G(page, () => ({
       ranking: document.querySelectorAll('.res-ranking').length,
       teams: Array.from(document.querySelectorAll('.res-teams .res-team')).map((e) => e.dataset.team + ':' + e.querySelector('.rt-result').textContent),
-      team: S4.App.game.result.winnerTeamId,
-      text: (document.querySelector('.res-teams') || {}).textContent || ''
+      team: S4.App.game.result.winnerTeamId
     }));
     const lt = tr.team === 'black' ? 'red' : 'black';
     check(tr.ranking === 0 && tr.teams.join() === `${tr.team}:WIN,${lt}:LOSE`, label + 'result .res-teams ' + tr.teams);
-    check(/Lv\.(1|2|3|4|5)|MAX/.test(tr.text), label + 'team result shows CPU level');
     check(res.head.indexOf(TEAM_LABEL[tr.team]) >= 0, label + 'result winner team ' + res.head);
-  } else if (cfg.n > 2) check(res.rankText.some((t) => /CPU ?Lv\.(1|2|3|4|5|MAX)/.test(t)), label + 'ranking shows CPU level');
+  } else if (cfg.n > 2) check(res.rankText.some((t) => /CPU/.test(t)), label + 'ranking shows CPU badge');
   check(res.skippedNote === !!skipped, label + 'skip note ' + skipped);
   if (vp.shots) await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-${cfg.key}-result.png`) });
 }

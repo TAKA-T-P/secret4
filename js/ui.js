@@ -967,9 +967,9 @@
     return m + '分' + String(s % 60).padStart(2, '0') + '秒';
   }
 
-  /** 表示名（CPUはキャラクターのアイコンとレベルつき） */
+  /** リザルトの表示名（CPUはキャラクターのアイコンつき。レベルは表示しない。2.3.1） */
   function displayName(p) {
-    return p.type === 'cpu' ? charIcon(p) + p.name + ' ' + S4.cpuLevelLabel(p.level) : p.name;
+    return p.type === 'cpu' ? charIcon(p) + p.name : p.name;
   }
   function charIcon(p) {
     return p.type === 'cpu' && S4.cpuCharacter ? S4.cpuCharacter(p.level).icon + ' ' : '';
@@ -978,7 +978,6 @@
     if (p.type !== 'cpu') return null;
     return h('span', { class: 'cpu-badge' }, [
       h('b', { text: 'CPU' }),
-      ' ' + S4.cpuLevelLabel(p.level),
       withName ? h('small', { text: S4.cpuCharacter(p.level).title }) : null
     ]);
   }
@@ -1037,7 +1036,7 @@
         h('ul', { class: 'rt-members' }, t.memberIds.map(function (id) {
           const p = res.players[id];
           return h('li', { class: 'color-' + p.color }, [
-            h('span', { class: 'rt-name' }, [h('b', { text: p.symbol }), ' ' + charIcon(p) + p.name, p.type === 'cpu' ? ' ' + S4.cpuLevelLabel(p.level) : '']),
+            h('span', { class: 'rt-name' }, [h('b', { text: p.symbol }), ' ' + charIcon(p) + p.name]),
             h('span', { class: 'rt-note', text: (p.eliminated ? '脱落' : '生存') + '・攻撃成功' + p.stats.hits + '回' })
           ]);
         })),
