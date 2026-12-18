@@ -56,7 +56,7 @@
     4: { title: '4 COMBO！', sub: '驚異の推理力！', tier: 4 },
     5: { title: '5 COMBO！', sub: '見事な読み！', tier: 5 },
     6: { title: '6 COMBO！', sub: '超絶推理！', tier: 6 },
-    7: { title: '7 COMBO！', sub: '真実まであと一歩！', tier: 7 },
+    7: { title: '7 COMBO！', sub: '真実はここにある！', tier: 7 },
     8: { title: '8 COMBO！', sub: '究極の完全解読！', tier: 8 }
   };
   function comboInfo(combo) {

@@ -192,7 +192,7 @@ test('コンボ演出: 1～8（8以上は8）のタイトルと文言（4 COMBO 
   eq([1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return S4.Special.comboInfo(n).title; }),
     ['HIT！', '2 COMBO！', '3 COMBO！', '4 COMBO！', '5 COMBO！', '6 COMBO！', '7 COMBO！', '8 COMBO！', '8 COMBO！']);
   eq([1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return S4.Special.comboInfo(n).sub; }),
-    ['推理成功！', '連続推理成功！', '鋭い推理力！', '驚異の推理力！', '見事な読み！', '超絶推理！', '真実まであと一歩！', '究極の完全解読！']);
+    ['推理成功！', '連続推理成功！', '鋭い推理力！', '驚異の推理力！', '見事な読み！', '超絶推理！', '真実はここにある！', '究極の完全解読！']);
   eq([1, 4, 5, 8].map(function (n) { return S4.Special.comboInfo(n).tier; }), [1, 4, 5, 8]);
 });
 
