@@ -934,8 +934,7 @@
       const a = o.ally;
       allyBox = h('div', { class: 'hs-ally color-' + a.color }, [
         h('div', { class: 'hs-ally-name', text: (a.cpu ? '味方CPU：' : '味方：') + a.name }),
-        h('div', { class: 'hs-ally-cards' }, [h('b', { text: a.symbol }), ' ' + a.values.join('・')]),
-        h('div', { class: 'hs-ally-note', text: '味方の手札をヒントにして、自分の4枚を決めよう！' })
+        h('div', { class: 'hs-ally-cards' }, [h('b', { text: a.symbol }), ' ' + a.values.join('・')])
       ]);
     } else if (o.team) {
       allyBox = h('div', { class: 'hs-ally is-pending' }, [

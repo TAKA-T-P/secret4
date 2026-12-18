@@ -183,11 +183,22 @@ test('サウンドテストの解放：実績 H07（勝ち抜きバトルの優�
   eq(ST.UNLOCK_MESSAGE, 'サウンドテストがオープン！設定画面からゲーム中の好きな曲を聴けるようになりました。');
 });
 
-test('サウンドテストの一覧：ゲームのBGM 8曲（tournament を含む）と、すべての効果音を名前つきで1回ずつ', function () {
-  const bgm = ST.bgmList();
-  eq(bgm.map((b) => b.id).sort(), Object.keys(S4.AUDIO_CONFIG.bgm).sort(), 'BGM はすべて聴ける');
-  ok(bgm.length === 8 && bgm.every((b) => b.name && b.note), '曲名と使う場面');
+test('サウンドテストの一覧：BGM（08 champion・09 ending2）と、すべての効果音を名前つきで1回ずつ。ending2 は実績の完全制覇の後だけ', function () {
+  const orig = S4.RecordsStore;
+  const all = S4.ACHIEVEMENTS.map((d) => d.id);
+  S4.RecordsStore = { state: { achievements: { unlockedIds: all.filter((id) => id !== 'A08') } } };
+  let bgm = ST.bgmList();
+  eq(bgm.map((b) => b.id), ['title', 'setup', 'battle', 'climax', 'result', 'tournament', 'ending', 'champion'], '完全制覇の前は8曲（ending2 は出さない）');
+  eq(bgm.map((b) => b.no), [1, 2, 3, 4, 5, 6, 7, 8], '曲の番号');
+  S4.RecordsStore = { state: { achievements: { unlockedIds: all } } };
+  bgm = ST.bgmList();
+  eq(bgm.map((b) => b.id).sort(), Object.keys(S4.AUDIO_CONFIG.bgm).sort(), '完全制覇の後は BGM をすべて聴ける');
+  eq(bgm.map((b) => b.id + ':' + b.no).slice(-2), ['champion:8', 'ending2:9'], 'champion は 08・ending2 は 09');
+  ok(bgm.length === 9 && bgm.every((b) => b.name && b.note), '曲名と使う場面');
   eq(bgm.filter((b) => !b.loop).map((b) => b.id), ['ending', 'ending2'], 'ループしない曲');
+  S4.RecordsStore = { get state() { throw new Error('broken'); } };
+  eq(ST.bgmList().length, 8, '記録が読めなくても止まらない');
+  S4.RecordsStore = orig;
   const groups = ST.seGroups();
   const ids = [].concat.apply([], groups.map((g) => g.items.map((x) => x.id)));
   eq(ids.slice().sort(), S4.Audio.ids().slice().sort(), '効果音はすべて聴ける');

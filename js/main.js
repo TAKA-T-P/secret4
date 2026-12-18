@@ -817,7 +817,7 @@
           onTitle: toTitle
         });
         self.show('gauntlet');
-        S4.BGM.play('result');
+        S4.BGM.play('champion');
       };
       champion();
     },

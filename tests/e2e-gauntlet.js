@@ -304,7 +304,7 @@ async function run(browser, vp, full) {
   check(ids.indexOf('H07') >= 0, L + '実績 H07 獲得');
   const unlockText = () => page.evaluate(() => { const e = document.querySelector('.gt-unlock[data-notice="soundtest"]'); if (!e) return ''; const c = e.cloneNode(true); c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent; });
   check((await unlockText()).indexOf('サウンドテストがオープン！設定画面からゲーム中の好きな曲を聴けるようになりました。') >= 0, L + '初めての優勝でサウンドテストの解放を案内 ' + await unlockText());
-  check(await bgm(page) === 'result', L + '優勝のBGMは result');
+  check(await bgm(page) === 'champion', L + '優勝のBGMは champion');
   await shot('07-champion');
   await page.locator('[data-action="result"]').click();
   await active(page, 'result');
@@ -344,7 +344,8 @@ async function soundTest(browser, vp) {
   const prefs = await page.evaluate(() => ({ bgm: S4.App.prefs.bgmEnabled, se: S4.App.prefs.seEnabled }));
   await page.locator('#settings-soundtest').click();
   await active(page, 'soundtest');
-  check(await page.locator('.snd-track').count() === 8, L + 'BGM 8曲');
+  const nos = () => page.locator('.snd-track').evaluateAll((a) => a.map((e) => e.dataset.bgm + ':' + e.querySelector('.snd-no').textContent).join());
+  check(await nos() === 'title:01,setup:02,battle:03,climax:04,result:05,tournament:06,ending:07,champion:08', L + 'BGM 8曲（完全制覇の前は エンディング その2 を出さない） ' + await nos());
   const seCount = await page.evaluate(() => S4.Audio.ids().length);
   check(await page.locator('.snd-se').count() === seCount, L + '効果音すべて ' + seCount);
   check(await page.evaluate(() => { const s = document.getElementById('screen-soundtest'); return s.scrollWidth <= s.clientWidth + 1; }), L + '横にはみ出さない');
@@ -363,6 +364,13 @@ async function soundTest(browser, vp) {
   await page.locator('.snd-se[data-se="achievementLegend"]').click();
   const hist = await page.evaluate(() => S4.Audio.history().map((x) => x.id));
   check(hist.indexOf('combo8') >= 0 && hist.indexOf('achievementLegend') >= 0, L + '効果音を鳴らす ' + hist);
+  await page.locator('#soundtest-inner [data-action="back"]').click();
+  await active(page, 'settings');
+  // 実績の完全制覇の後は 09 エンディング その2 も出る
+  await page.evaluate(() => S4.RecordsStore._update((s) => { s.achievements.unlockedIds = S4.ACHIEVEMENTS.map((d) => d.id); }));
+  await page.locator('#settings-soundtest').click();
+  await active(page, 'soundtest');
+  check(await nos() === 'title:01,setup:02,battle:03,climax:04,result:05,tournament:06,ending:07,champion:08,ending2:09', L + '完全制覇の後は BGM 9曲 ' + await nos());
   await page.locator('#soundtest-inner [data-action="back"]').click();
   await active(page, 'settings');
   const after = await page.evaluate(() => ({ bgm: S4.BGM.isEnabled(), se: S4.Audio.isEnabled() }));

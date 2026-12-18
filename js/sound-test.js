@@ -16,16 +16,20 @@
   /** 勝ち抜きバトルを初めて優勝したときの案内 */
   const UNLOCK_MESSAGE = 'サウンドテストがオープン！設定画面からゲーム中の好きな曲を聴けるようになりました。';
 
-  /** BGM（S4.AUDIO_CONFIG.bgm の曲。並びはゲームで流れる順） */
+  /**
+   * BGM（S4.AUDIO_CONFIG.bgm の曲。no は画面に出す曲の番号）。
+   * unlock: 'complete' の曲は、実績の完全制覇の後だけ表示する（それまでは非表示）。
+   */
   const BGM_LIST = [
-    { id: 'title', name: 'タイトル', note: 'タイトル・設定・ステージ選択' },
-    { id: 'setup', name: '作戦タイム', note: '手札選択・ストーリー' },
-    { id: 'battle', name: '推理バトル', note: '対戦' },
-    { id: 'climax', name: 'FINAL PHASE', note: '終盤戦から決着まで' },
-    { id: 'result', name: 'リザルト', note: '対戦の結果・優勝' },
-    { id: 'tournament', name: '勝ち抜きバトル', note: 'キャラカード・作戦タイム' },
-    { id: 'ending', name: 'エンディング', note: 'STAGE EX クリアのあと' },
-    { id: 'ending2', name: 'エンディング その2', note: '実績の完全制覇のあと' }
+    { no: 1, id: 'title', name: 'タイトル', note: 'タイトル・設定・ステージ選択' },
+    { no: 2, id: 'setup', name: '作戦タイム', note: '手札選択・ストーリー' },
+    { no: 3, id: 'battle', name: '推理バトル', note: '対戦' },
+    { no: 4, id: 'climax', name: 'FINAL PHASE', note: '終盤戦から決着まで' },
+    { no: 5, id: 'result', name: 'リザルト', note: '対戦の結果' },
+    { no: 6, id: 'tournament', name: '勝ち抜きバトル', note: 'キャラカード・作戦タイム' },
+    { no: 7, id: 'ending', name: 'エンディング', note: 'STAGE EX クリアのあと' },
+    { no: 8, id: 'champion', name: 'チャンピオン', note: '勝ち抜きバトルの優勝' },
+    { no: 9, id: 'ending2', name: 'エンディング その2', note: '実績の完全制覇のあと', unlock: 'complete' }
   ];
 
   /** 効果音（S4.Audio.ids() の音。ここにない音は「そのほか」に入る） */
@@ -46,10 +50,21 @@
     }
   }
 
-  /** 曲の一覧（audio-config.js にない曲は出さない） */
+  /** 実績の完全制覇を達成しているか */
+  function completed() {
+    try {
+      const st = S4.RecordsStore && S4.RecordsStore.state;
+      return !!(st && S4.Achievements && S4.Achievements.counts(st.achievements.unlockedIds).complete);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** 曲の一覧（audio-config.js にない曲と、まだ解放されていない曲は出さない） */
   function bgmList() {
     const cfg = (S4.AUDIO_CONFIG && S4.AUDIO_CONFIG.bgm) || {};
-    return BGM_LIST.filter(function (b) { return cfg[b.id]; }).map(function (b) {
+    const complete = completed();
+    return BGM_LIST.filter(function (b) { return cfg[b.id] && (b.unlock !== 'complete' || complete); }).map(function (b) {
       return Object.assign({ loop: cfg[b.id].loop !== false }, b);
     });
   }
@@ -83,14 +98,14 @@
     const stop = h('button', { class: 'btn btn-ghost st-stop', type: 'button', text: '■ 止める', dataset: { action: 'stop' } });
     stop.disabled = !view.playing;
     stop.addEventListener('click', function () { stopBgm(); });
-    const tracks = bgmList().map(function (b, i) {
+    const tracks = bgmList().map(function (b) {
       const on = view.playing === b.id;
       const failed = status[b.id] === 'failed' || status[b.id] === 'disabled';
       const btn = h('button', {
         class: 'snd-track' + (on ? ' is-playing' : '') + (failed ? ' is-failed' : ''), type: 'button',
         'aria-pressed': on ? 'true' : 'false', dataset: { bgm: b.id }
       }, [
-        h('span', { class: 'snd-no', text: String(i + 1).padStart(2, '0') }),
+        h('span', { class: 'snd-no', text: String(b.no).padStart(2, '0') }),
         h('span', { class: 'snd-name' }, [h('b', { text: b.name }), h('small', { text: b.note + (b.loop ? '' : '（ループなし）') })]),
         h('span', { class: 'snd-state', 'aria-hidden': 'true', text: on ? '♪' : '▶' })
       ]);
