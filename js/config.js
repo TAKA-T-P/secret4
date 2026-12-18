@@ -28,7 +28,7 @@
 
   S4.DIFFICULTY_INFO = {
     beginner: { label: '初心者ルール', comment: 'はじめて遊ぶ人におすすめ！' },
-    basic: { label: '基本ルール', comment: '記憶力と推理力で真剣勝負！' }
+    basic: { label: '基本ルール', comment: '記憶と推理で真剣勝負！' }
   };
 
   /**

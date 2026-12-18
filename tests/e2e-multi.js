@@ -530,6 +530,10 @@ async function runConfig(browser, vp, cfg) {
   await page.locator(`.seg-count[data-count="${cfg.n}"]`).click();
   check((await page.locator('.name-input').count()) === cfg.n, label + ' name inputs = ' + cfg.n);
   check((await page.locator('#setup-first .seg-btn').count()) === cfg.n + 1, label + ' first-player options');
+  // 先攻のボタン：「ランダム」「1P」～「4P」が1行に収まり、文字が切れない（2.3.1）
+  const firstBtns = await G(page, () => Array.from(document.querySelectorAll('#setup-first .seg-btn')).map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent, y: Math.round(r.top), right: r.right, cut: b.scrollWidth > b.clientWidth }; }));
+  check(firstBtns.map((b) => b.t).join() === ['ランダム', '1P', '2P', '3P', '4P'].slice(0, cfg.n + 1).join(), label + ' first-player labels ' + firstBtns.map((b) => b.t));
+  check(firstBtns.every((b) => b.y === firstBtns[0].y && !b.cut && b.right <= vp.width), label + ' first-player buttons in one row');
   // タッグ戦：BLACK TEAM（1P・3P） VS RED TEAM（2P・4P）
   const teams = await G(page, () => ({
     heads: Array.from(document.querySelectorAll('#setup-names .team-head')).map((e) => e.querySelector('b').textContent),

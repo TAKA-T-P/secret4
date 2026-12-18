@@ -400,6 +400,10 @@ button {
   cursor: pointer;
 }
 .seg-counts .seg-btn { font-family: var(--font-display); font-weight: 900; font-size: 18px; }
+/* 先攻：「ランダム」「1P」～「4P」の5つを、スマートフォン縦でも1行に収める（2.3.1） */
+#setup-first { flex-wrap: nowrap; gap: 6px; }
+#setup-first .seg-btn { flex: 1 1 0; min-width: 0; padding: 0 2px; white-space: nowrap; }
+#setup-first .seg-btn:first-child { flex-grow: 1.8; }
 .setup-notice {
   margin: 8px 0 0;
   padding: 8px 12px;

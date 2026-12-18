@@ -652,6 +652,8 @@ async function finishAndResult(page, cfg, label, vp, skipped) {
     rotBtns: document.querySelectorAll('.res-rotate').length,
     badges: document.querySelectorAll('.res-pname .cpu-badge').length,
     rankText: Array.from(document.querySelectorAll('.res-rank')).map((e) => e.textContent),
+    rankBadges: document.querySelectorAll('.res-rank .cpu-badge').length,
+    rankCut: Array.from(document.querySelectorAll('.rk-name')).filter((e) => e.scrollWidth > e.clientWidth + 1).length,
     skippedNote: !!document.querySelector('.res-skipped'),
     head: document.querySelector('.res-winner').textContent,
     text: document.getElementById('result-inner').textContent
@@ -677,7 +679,7 @@ async function finishAndResult(page, cfg, label, vp, skipped) {
     const lt = tr.team === 'black' ? 'red' : 'black';
     check(tr.ranking === 0 && tr.teams.join() === `${tr.team}:WIN,${lt}:LOSE`, label + 'result .res-teams ' + tr.teams);
     check(res.head.indexOf(TEAM_LABEL[tr.team]) >= 0, label + 'result winner team ' + res.head);
-  } else if (cfg.n > 2) check(res.rankText.some((t) => /CPU/.test(t)), label + 'ranking shows CPU badge');
+  } else if (cfg.n > 2) check(res.rankText.length === cfg.n && !res.rankText.some((t) => /探偵|ディテクティブ/.test(t)) && !res.rankBadges && !res.rankCut, label + 'ranking: no CPU badge / title, names not cut ' + res.rankText.join(' | '));
   check(res.skippedNote === !!skipped, label + 'skip note ' + skipped);
   if (vp.shots) await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-${cfg.key}-result.png`) });
 }

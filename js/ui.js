@@ -267,13 +267,15 @@
       const lu = lineup();
       const opts = [{ v: 'random', label: 'ランダム' }];
       for (let i = 0; i < settings.playerCount; i++) {
-        opts.push({ v: i, label: lu[i].type === 'cpu' ? lu[i].name : 'PLAYER ' + (i + 1) });
+        // ボタンは「1P」～「4P」（5つを1行に収める。2.3.1）。名前は読み上げ用
+        opts.push({ v: i, label: (i + 1) + 'P', aria: (i + 1) + 'P ' + lu[i].name });
       }
       opts.forEach(function (o) {
         const b = h('button', {
           class: 'seg-btn' + (settings.firstPlayer === o.v ? ' is-selected' : ''),
           type: 'button',
           text: o.label,
+          'aria-label': o.aria || o.label,
           'aria-pressed': settings.firstPlayer === o.v ? 'true' : 'false'
         });
         b.addEventListener('click', tap(function () {
@@ -1052,7 +1054,7 @@
       return h('li', { class: 'res-rank color-' + p.color + (p.rank === 1 ? ' is-first' : ''), dataset: { rank: p.rank } }, [
         h('span', { class: 'rk-num', text: p.rank + '位' }),
         h('span', { class: 'rk-suit', text: p.symbol }),
-        h('span', { class: 'rk-name' }, [charIcon(p) + p.name, cpuTag(p, true)]),
+        h('span', { class: 'rk-name', text: charIcon(p) + p.name }), // [CPU] と肩書きは、スマホ縦で切れるため表示しない（2.3.1）
         h('span', { class: 'rk-note', text: p.rank === 1 ? 'WINNER' : (p.eliminatedTurn ? p.eliminatedTurn + 'ターン目に脱落' : '') })
       ]);
     })) : null;
