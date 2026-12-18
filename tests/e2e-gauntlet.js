@@ -306,10 +306,16 @@ async function run(browser, vp, full) {
   check((await unlockText()).indexOf('サウンドテストがオープン！設定画面からゲーム中の好きな曲を聴けるようになりました。') >= 0, L + '初めての優勝でサウンドテストの解放を案内 ' + await unlockText());
   check(await bgm(page) === 'champion', L + '優勝のBGMは champion');
   await shot('07-champion');
+  // 決勝戦のリザルトと行き来しても、champion のまま（途中でほかの曲を指定しない＝最初から流れ直さない）
+  await page.evaluate(() => { const B = window.S4.BGM, play = B.play; window.__plays = []; B.play = function (id) { window.__plays.push(id); return play.apply(this, arguments); }; });
   await page.locator('[data-action="result"]').click();
   await active(page, 'result');
+  check(await bgm(page) === 'champion', L + '決勝戦のリザルトでも champion のまま ' + await bgm(page));
   await page.locator('[data-action="champion"]').click();
   await active(page, 'gauntlet');
+  check(await bgm(page) === 'champion', L + '優勝の画面に戻っても champion');
+  const plays = await page.evaluate(() => window.__plays);
+  check(plays.length > 0 && plays.every((id) => id === 'champion'), L + '行き来の途中でほかの曲に切り替えない ' + plays);
   check(!!(await unlockText()), L + '優勝の画面に戻っても案内が残る');
   check(errors.length === 0, L + 'エラーなし ' + errors.join(' / '));
   await ctx.close();

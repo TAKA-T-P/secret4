@@ -193,13 +193,13 @@
       S4.Furigana.setEnabled(pr.furiganaEnabled);
     },
 
-    /** 画面を切り替え、その画面のBGMにする（同じBGMの画面どうしでは曲を再生し直さない） */
-    show: function (name) {
+    /** 画面を切り替え、その画面のBGMにする（同じBGMの画面どうしでは曲を再生し直さない）。bgmId を渡すと、画面の標準の曲の代わりにその曲にする */
+    show: function (name, bgmId) {
       // チュートリアルの説明パネルは、チュートリアルの手札選択・対戦の画面にだけ表示する
       if (S4.TutorialUI) S4.TutorialUI.panel.show(this.mode === 'tutorial' && !!this.tutorial && (name === 'hand' || name === 'battle'));
       UI.showScreen(name);
       const byMode = (S4.AUDIO_CONFIG.modeScreenBgm || {})[this.mode] || {};
-      const id = byMode[name] || (S4.AUDIO_CONFIG.screenBgm || {})[name];
+      const id = bgmId || byMode[name] || (S4.AUDIO_CONFIG.screenBgm || {})[name];
       if (id) S4.BGM.play(id);
       // 実績の獲得演出は、対戦・ストーリーなどの途中を避けて表示する（Ver.2.2.0）
       S4.AchievementEffects.onScreen(name);
@@ -783,9 +783,9 @@
       const outcome = S4.Gauntlet.finish(run, S4.Gauntlet.humanWon(game)) || run._outcome;
       run._outcome = outcome;
       this.endBattle();
-      const showResult = function (actions) {
+      const showResult = function (actions, bgmId) {
         UI.renderResult(game, {}, { solo: true, skipped: skipped, banner: S4.GauntletUI.banner(run, outcome), actions: actions });
-        self.show('result');
+        self.show('result', bgmId);
       };
       const toSetup = function () { self.goSetup('cpu'); };
       const toTitle = function () { self.goTitle(); };
@@ -805,19 +805,18 @@
           { label: 'タイトルに戻る', data: 'title', onClick: toTitle }
         ]);
       }
-      // 優勝：CONGRATULATION! の画面。決勝戦のリザルトはボタンで見られる
+      // 優勝：CONGRATULATION! の画面。決勝戦のリザルトはボタンで見られる（行き来しても champion を流し続ける）
       const champion = function () {
         S4.GauntletUI.renderChampion(run, {
           soundTestOpened: !!run._soundTestOpened,
           onResult: function () {
-            showResult([{ label: '優勝の画面に戻る', cls: 'btn-gold btn-lg', data: 'champion', onClick: champion }]);
+            showResult([{ label: '優勝の画面に戻る', cls: 'btn-gold btn-lg', data: 'champion', onClick: champion }], 'champion');
           },
           onAgain: again,
           onSetup: toSetup,
           onTitle: toTitle
         });
-        self.show('gauntlet');
-        S4.BGM.play('champion');
+        self.show('gauntlet', 'champion');
       };
       champion();
     },
