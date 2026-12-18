@@ -461,13 +461,13 @@ async function run() {
     await shot(page, vp, '14-result');
     const res = await page.evaluate(() => Array.from(document.querySelectorAll('.res-table tbody tr')).map((tr) => Array.from(tr.children).map((c) => c.textContent)));
     const row = (label) => (res.find((r) => r[0] === label) || []).slice(1).join('|');
-    check(row('勝者') === 'たろう', 'winner row');
+    check(!res.some((r) => r[0] === '勝者' || r[0] === 'そろえたペア'), 'no winner row (Ver.2.3.1)');
     check(row('ターン数') === '3ターン', 'turns: ' + row('ターン数'));
     check(row('攻撃回数') === '4回|2回', 'attacks: ' + row('攻撃回数'));
     check(row('攻撃成功数') === '3回|1回', 'hits: ' + row('攻撃成功数'));
     check(row('攻撃成功率') === '75%|50%', 'rate: ' + row('攻撃成功率'));
     check(row('コンボ数') === '3 COMBO|1 COMBO', 'maxcombo: ' + row('コンボ数'));
-    check(row('そろえたペア') === '1ペア|0ペア', 'pairs: ' + row('そろえたペア'));
+    check(row('ペア獲得数') === '1ペア|0ペア', 'pairs: ' + row('ペア獲得数'));
     check(row('ガード成功回数') === '', 'no guard-success row (Ver.2.0.2)');
     check(row('残りカード') === '3枚|0枚', 'remaining: ' + row('残りカード'));
     check((await page.locator('.res-perfect').count()) === 0, 'not perfect');

@@ -234,7 +234,7 @@ async function runViewport(browser, vp) {
     const intro = await page.locator('#screen-tutorial').textContent();
     check(intro.indexOf('はじめてのシークレット4') >= 0 && intro.indexOf('練習相手') >= 0, label + 'intro texts');
     // 導入画面の「もどる」→ タイトルへ
-    await page.locator('#screen-tutorial .tut-actions .btn').last().click();
+    await page.locator('#screen-tutorial .tut-back').click();
     await page.waitForSelector('#screen-title.is-active');
     check(!(await page.evaluate(() => document.getElementById('app').classList.contains('tut-on'))), label + 'panel off after leaving intro');
     check(errors.length === 0, label + 'no console errors (offer): ' + errors.join(' / '));
@@ -259,7 +259,7 @@ async function runViewport(browser, vp) {
     // 導入画面の「もどる」→ あそびかたへ
     await page.locator('.howto-tut-btn').click();
     await page.waitForSelector('#screen-tutorial.is-active .tut-start');
-    await page.locator('#screen-tutorial .tut-actions .btn').last().click();
+    await page.locator('#screen-tutorial .tut-back').click();
     await page.waitForSelector('#screen-howto.is-active');
     await page.locator('.howto-tut-btn').click();
     await page.waitForSelector('#screen-tutorial.is-active .tut-start');

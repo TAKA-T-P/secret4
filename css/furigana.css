@@ -26,6 +26,8 @@ body:not(.furigana-off) .dd-name.has-furigana { margin-top: 14px; line-height: 1
 }
 /* それでもあふれるとき（Safari はふりがなの分だけ行が高くなる）は、本文だけをスクロールし、「閉じる」はいつも見えるようにする */
 body:not(.furigana-off) .df-detail .menu-list { position: sticky; bottom: -10px; z-index: 1; }
+/* チュートリアルの開始前の画面：ピコのセリフのカードを低くする */
+body:not(.furigana-off) .tut-bubble p.has-furigana { line-height: 1.7; }
 /* チュートリアルの説明パネル：パネルの高さ（＝対戦画面の大きさ）は変えず、パネルの中の余白と行間だけをつめる */
 body:not(.furigana-off) .tut-panel { gap: 3px; padding-top: 4px; padding-bottom: 5px; }
 body:not(.furigana-off) .tut-panel .tp-text.has-furigana { line-height: 1.65; }

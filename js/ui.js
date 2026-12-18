@@ -969,10 +969,6 @@
     return m + '分' + String(s % 60).padStart(2, '0') + '秒';
   }
 
-  /** リザルトの表示名（CPUはキャラクターのアイコンつき。レベルは表示しない。2.3.1） */
-  function displayName(p) {
-    return p.type === 'cpu' ? charIcon(p) + p.name : p.name;
-  }
   function charIcon(p) {
     return p.type === 'cpu' && S4.cpuCharacter ? S4.cpuCharacter(p.level).icon + ' ' : '';
   }
@@ -1075,25 +1071,23 @@
 
     const table = h('table', { class: 'res-table' });
     const thead = h('tr', {}, [h('th', { text: '' })].concat(ordered.map(function (p) {
-      return h('th', { class: 'color-' + p.color }, [h('b', { text: p.symbol }), ' ' + displayName(p)]);
+      return h('th', { class: 'color-' + p.color }, [h('b', { text: p.symbol }), ' ' + charIcon(p), h('span', { class: 'rt-th-name', text: p.name })]);
     })));
     table.appendChild(h('thead', {}, thead));
     const tbody = h('tbody');
     function spanRow(label, value) {
       tbody.appendChild(h('tr', {}, [h('th', { text: label }), h('td', { colspan: res.players.length, class: 'span', text: value })]));
     }
-    function row(label, fn) {
+    function row(label, fn, cls) {
       tbody.appendChild(h('tr', {}, [h('th', { text: label })].concat(ordered.map(function (p) {
-        return h('td', { text: fn(p) });
+        return h('td', { text: fn(p), class: (cls && cls(p)) || '' });
       }))));
     }
     if (tag) {
       row('チーム', function (p) { return p.teamId === 'black' ? 'BLACK' : 'RED'; });
-      row('結果', function (p) { return isWin(p) ? '勝利' : '敗北'; });
-      spanRow('勝者', winTeam.label + '（' + res.players.filter(isWin).map(displayName).join('・') + '）');
-    } else {
-      if (multi) row('順位', function (p) { return p.rank + '位'; });
-      spanRow('勝者', winner ? displayName(winner) : '－');
+      row('結果', function (p) { return isWin(p) ? '勝利' : '敗北'; }, function (p) { return isWin(p) ? 'is-win' : ''; });
+    } else if (multi) {
+      row('順位', function (p) { return p.rank + '位'; });
     }
     spanRow('対戦時間', formatDuration(res.durationMs) + (opts.skipped ? '（スキップを含む）' : ''));
     spanRow('ターン数', res.turns + 'ターン');
@@ -1103,7 +1097,7 @@
       return p.stats.attacks === 0 ? '－' : Math.round((p.stats.hits / p.stats.attacks) * 100) + '%';
     });
     row('コンボ数', function (p) { return p.stats.maxCombo + ' COMBO'; });
-    row('そろえたペア', function (p) { return p.pairs + 'ペア'; });
+    row('ペア獲得数', function (p) { return p.pairs + 'ペア'; });
     row('残りカード', function (p) { return p.remaining + '枚'; });
     if (multi) {
       row('倒した人数', function (p) { return p.stats.knockouts + '人'; });

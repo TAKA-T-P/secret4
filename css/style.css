@@ -835,6 +835,7 @@ button {
 .res-table thead th b { color: var(--pc); }
 .res-table td { font-weight: 800; font-variant-numeric: tabular-nums; }
 .res-table td.span { color: var(--gold-3); }
+.res-table td.is-win { color: var(--gold); }
 .res-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .res-rotate { font-size: 14px; }
 .res-rotate-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }

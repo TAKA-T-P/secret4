@@ -656,9 +656,19 @@ async function finishAndResult(page, cfg, label, vp, skipped) {
     rankCut: Array.from(document.querySelectorAll('.rk-name')).filter((e) => e.scrollWidth > e.clientWidth + 1).length,
     skippedNote: !!document.querySelector('.res-skipped'),
     head: document.querySelector('.res-winner').textContent,
+    table: (() => {
+      const w = document.querySelector('.res-table-wrap');
+      const rows = Array.from(document.querySelectorAll('.res-table tbody tr'));
+      const rr = rows.find((tr) => tr.children[0].textContent === '結果');
+      return { over: w.scrollWidth - w.clientWidth, labels: rows.map((tr) => tr.children[0].textContent), wins: rr ? Array.from(rr.querySelectorAll('td')).every((td) => td.classList.contains('is-win') === (td.textContent === '勝利')) : null };
+    })(),
     text: document.getElementById('result-inner').textContent
   }));
   check(res.badges === cfg.n - cfg.humans, label + 'result CPU badges ' + res.badges);
+  // 成績表：横スクロールなし・「勝者」の行なし・「勝利」は黄色（2.3.1）
+  check(res.table.over <= 0, label + 'result table fits without horizontal scroll ' + res.table.over);
+  check(res.table.labels.indexOf('勝者') < 0 && res.table.labels.indexOf('ペア獲得数') >= 0, label + 'result table rows ' + res.table.labels);
+  check(res.table.wins === (isTag(cfg) ? true : null), label + 'win cells highlighted');
   // リザルトにはCPUのレベルを表示しない（2.3.1）
   check(!/Lv\./.test(res.text), label + 'result has no CPU level');
   if (cfg.humans === 1) {

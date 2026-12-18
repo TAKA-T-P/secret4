@@ -228,10 +228,9 @@
       ]),
       h('div', { class: 'tut-bubble' }, S4.TUTORIAL_INTRO.map(function (t) { return h('p', { ruby: t }); })),
       h('ul', { class: 'tut-facts' }, [
-        h('li', { ruby: '2人対戦・初心者ルール（1～8）' }),
-        h('li', { ruby: '全7STEP・5～8分くらい' })
+        h('li', { ruby: '2人対戦・初心者ルール（1～8）' })
       ]),
-      h('div', { class: 'tut-actions' }, [start, back])
+      h('div', { class: 'tut-actions' }, [back, start])
     ]));
   }
 
