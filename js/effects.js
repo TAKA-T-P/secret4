@@ -68,6 +68,31 @@
   }
 
   /**
+   * 1行で表示するバナー（多人数戦）のタイトルが枠で切れないように、画面の幅まで枠を広げ、それでも足りなければ文字を縮める。
+   * 画面の端からはみ出すときは、内側へずらす。寸法は回転前の値で測る（90°／270° の座席では画面の縦方向が文字の向き）。
+   */
+  function fitBanner(layer, el, deg) {
+    const EDGE = 6; // 画面の端との間（px）
+    const title = el.querySelector('.fx-title');
+    const over = function () { return title.scrollWidth > title.clientWidth; };
+    const side = deg % 180 !== 0;
+    const size = side ? layer.clientHeight : layer.clientWidth;
+    if (!size) return;
+    if (over()) {
+      el.style.maxWidth = (size - EDGE * 2) + 'px';
+      if (over()) {
+        const font = parseFloat(getComputedStyle(title).fontSize);
+        title.style.fontSize = (Math.floor(font * title.clientWidth / title.scrollWidth * 10) / 10 - 0.2) + 'px';
+      }
+    }
+    // left／top はバナーの中心（translate(-50%, -50%) で中央に合わせている）
+    const pos = side ? el.offsetTop : el.offsetLeft;
+    const half = el.offsetWidth / 2 + EDGE;
+    const fixed = Math.max(half, Math.min(size - half, pos));
+    if (fixed !== pos) el.style[side ? 'top' : 'left'] = fixed + 'px';
+  }
+
+  /**
    * 中央にバナーを表示する。
    * @param {HTMLElement} layer 表示先
    * @param {{title:string, sub?:string, kind?:string, rotation?:number, ms?:number, scheduler}} o
@@ -89,6 +114,7 @@
       el.style.top = o.at.y + 'px';
     }
     layer.appendChild(el);
+    if (o.compact) fitBanner(layer, el, deg);
     const ms = o.ms || S4.TIMING.BANNER_MS;
     const sch = o.scheduler;
     // 取り消された場合も要素が残らないように、レイヤー掃除は呼び出し側の clear でも行う

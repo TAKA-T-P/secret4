@@ -3,6 +3,7 @@
  * 1. ストーリーの全ページ：特別な表示（アイテム獲得・4つの秘宝・認定）が本文の枠に隠れず、はみ出さない。
  *    「13 / 13」「事件ファイルに戻る」「スキップ」が1行で、画面の中にある（ふりがなON／OFF）
  * 2. ペナルティの操作ボックスが、そのプレイヤーの手札に重ならず、画面からはみ出さない（2～4人・全員の席・チュートリアル）
+ * 3. 3～4人対戦のバナー（「ファントム②　連続攻撃！」など）の文字が枠で切れず、画面からはみ出さない（全員の向き）
  * 375×517 は、ブラウザの上下のバーが出ている iPhone（4.7インチ）の大きさ。
  */
 'use strict';
@@ -96,6 +97,28 @@ async function penalty(browser, size, mode, count, tutorial) {
       check(r.shown && r.over <= 0 && !r.out && !r.scroll, `${size.join('×')} ${mode}${tutorial ? '（チュートリアルの高さ）' : ''} ${count}人 ${i + 1}P ペナルティ ` + JSON.stringify(r));
     }
     if (size[1] === 517) { await page.waitForTimeout(300); await page.screenshot({ path: path.join(outDir, `${engineName}-fit-penalty-${mode}${tutorial ? '-tut' : ''}-${count}p-P${i + 1}.png`) }); }
+  }
+  if (count > 2) {
+    // バナー：一番長い名前でも、どの席の向きでも、文字が枠で切れず、画面からはみ出さない
+    const r = await page.evaluate(() => {
+      const B = S4.App.battle; const bad = []; let n = 0;
+      const root = B.fx.getBoundingClientRect();
+      const L = [['ファントム②　連続攻撃！', 'combo'], ['ファントム②　ターン終了', 'cpu'], ['🐉 ファントム② の攻撃！', 'cpu', '♥ ハート の 4枚目（小さい順）'], ['ファントム② TURN！', 'turn', 'BLACK TEAM'], ['DOUBLE KNOCKOUT！', 'double-ko', '2人の秘密を完全解読！']];
+      B.game.players.forEach((p) => L.forEach(([title, kind, sub]) => {
+        B._banner({ title, kind, sub, rotation: p.rotation, ms: 60000 });
+        const el = B.fx.lastElementChild; const t = el.querySelector('.fx-title');
+        el.style.animation = 'none';
+        const x = el.getBoundingClientRect(); n++;
+        if (t.scrollWidth > t.clientWidth) bad.push(p.rotation + '° 文字切れ ' + title);
+        if (x.left < root.left || x.right > root.right || x.top < root.top || x.bottom > root.bottom) bad.push(p.rotation + '° はみ出し ' + title);
+        if (parseFloat(getComputedStyle(t).fontSize) < 16) bad.push(p.rotation + '° 小さすぎ ' + title);
+        el.remove();
+      }));
+      if (innerWidth < 400) B._banner({ title: L[0][0], kind: 'combo', rotation: 0, ms: 60000 });
+      return { bad, n };
+    });
+    check(r.n > 0 && !r.bad.length, `${size.join('×')} ${mode} ${count}人 バナー ` + r.bad.join('・'));
+    if (size[1] === 517) { await page.waitForTimeout(400); await page.screenshot({ path: path.join(outDir, `${engineName}-fit-banner-${mode}-${count}p.png`) }); }
   }
   await page.close();
 }
