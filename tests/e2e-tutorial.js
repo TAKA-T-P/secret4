@@ -399,7 +399,7 @@ async function runViewport(browser, vp) {
       await page.locator('.tut-howto-tag').click();
       await page.waitForSelector('#screen-howto.is-active');
       check(await page.locator('#howto-view').isVisible(), label + 'tag rules opened directly');
-      await page.locator('#howto-close2').click();
+      await page.locator('#howto-close').click();
       check((await page.locator('.howto-tut-btn').textContent()).indexOf('クリア済み・もう一度練習する') >= 0, label + 'howto state after clear');
       await shot(page, '10-howto-done');
 

@@ -59,7 +59,7 @@
 /* ---------- 狭い画面（スマートフォン縦向き） ---------- */
 @media (max-width: 480px) {
   .page-head h2 { font-size: 19px; }
-  .head-spacer, .back-btn, .howto-page { min-width: 72px; }
+  .head-spacer, .back-btn { min-width: 72px; }
   .title-btn { padding-left: 14px; padding-right: 14px; }
   .tb-sub { font-size: clamp(10px, 2.9vw, 12px); }
   .tb-label { font-size: 18px; }

@@ -80,7 +80,7 @@ async function run(browser, [w, h], furigana) {
   await cat.scrollIntoViewIfNeeded();
   await shot('menu');
   await cat.click();
-  check(await page.locator('#howto-prev').isDisabled(), L + '最初のページでは「もどる」が無効');
+  check(await page.locator('#howto-prev').isDisabled(), L + '最初のページでは「前へ」が無効');
   for (let i = 1; i <= 10; i++) {
     const p = (i < 10 ? '0' : '') + i;
     check((await text('#howto-page')) === p + ' / 10', L + 'ページ番号 ' + await text('#howto-page'));
@@ -102,18 +102,51 @@ async function run(browser, [w, h], furigana) {
   check((await text('#howto-page')) === '01 / 10', L + 'もう一度読む → 心得01');
   await page.click('#howto-next');
   await page.click('#howto-prev');
-  check((await text('#howto-page')) === '01 / 10', L + 'もどる');
+  check((await text('#howto-page')) === '01 / 10', L + '前へ');
   // スワイプ：10ページ目 → メッセージ → 10ページ目
   const swipe = (dx) => page.evaluate((x) => { const s = document.getElementById('howto-stage'); s.onpointerdown({ clientX: 300 }); s.onpointerup({ clientX: 300 + x }); }, dx);
   for (let i = 0; i < 12; i++) await swipe(-100);
   check(await page.locator('#howto-tips-cpu').isVisible(), L + 'スワイプで最後のメッセージ');
   await swipe(100);
   check((await text('#howto-page')) === '10 / 10' && await page.locator('.howto-nav').isVisible(), L + 'スワイプで10ページ目に戻る');
-  await page.click('#howto-close2');
-  check(await page.locator('#howto-menu').isVisible(), L + 'あそびかたに戻る（ボタン）');
-  // ほかの項目のボタンは元のまま
+  await page.click('#howto-close');
+  check(await page.locator('#howto-menu').isVisible(), L + 'あそびかたに戻る（項目一覧）');
+  // ヘッダー（すべての項目・全ページ）：2段に収まり、読み進めても画面の上に残る
+  const cats = await page.evaluate(() => S4.HOWTO_CATEGORIES.map((c) => [c.id, c.pages.length]));
+  for (const [id, n] of cats) {
+    await page.click('[data-cat=' + id + ']');
+    for (let i = 1; i <= n; i++) {
+      const r = await page.evaluate(() => {
+        const R = (s) => document.querySelector(s).getBoundingClientRect(); const bad = [];
+        const scr = document.getElementById('screen-howto');
+        if (scr.scrollTop) bad.push('上から表示されない');
+        const line = (ids) => {
+          const b = ids.map(R);
+          b.forEach((x, k) => {
+            if (x.left < 0 || x.right > innerWidth) bad.push('画面の外 ' + ids[k]);
+            if (k && x.left < b[k - 1].right - 0.5) bad.push('重なり ' + ids[k]);
+            if (Math.abs((x.top + x.bottom) / 2 - (b[0].top + b[0].bottom) / 2) > 2) bad.push('同じ段でない ' + ids[k]);
+          });
+        };
+        line(['#howto-close', '#howto-heading', '#howto-page']); line(['#howto-prev', '#howto-dots', '#howto-next']);
+        ['#howto-close', '#howto-heading', '#howto-page', '#howto-prev', '#howto-next'].forEach((s) => { const e = document.querySelector(s); const g = document.createRange(); g.selectNodeContents(e); if (g.getBoundingClientRect().height > 34 || e.scrollWidth > e.clientWidth + 1 && e.clientWidth) bad.push('1行でない ' + s); });
+        if (R('#howto-prev').top < R('#howto-close').bottom - 1) bad.push('段の重なり');
+        if (R('.howto-slide').top < R('#howto-head').bottom) bad.push('本文に重なる');
+        scr.scrollTop = 1e6;
+        const p = R('#howto-next');
+        if (Math.abs(R('#howto-head').top) > 1 || !document.getElementById('howto-next').contains(document.elementFromPoint(p.left + p.width / 2, p.top + p.height / 2))) bad.push('スクロールで隠れる');
+        if (R('.howto-slide').bottom > innerHeight) bad.push('最後まで読めない');
+        return { bad, dots: document.querySelectorAll('#howto-dots .dot').length, on: Array.from(document.querySelectorAll('#howto-dots .dot')).findIndex((d) => d.classList.contains('on')) + 1 };
+      });
+      check(!r.bad.length && r.dots === n && r.on === i, L + 'ヘッダー ' + id + ' ' + i + ' ' + JSON.stringify(r));
+      if (i === n && id === 'tag') await shot('head-' + id);
+      if (i < n) await page.click('#howto-next');
+    }
+    await page.click('#howto-close');
+  }
+  // ほかの項目
   await page.click('[data-cat=basic]');
-  check((await text('#howto-prev')) === '◀ 前へ' && (await text('#howto-close2')) === '項目一覧へ' && (await text('#howto-next')) === '次へ ▶' && (await text('.howto-step')) === 'STEP 1' && (await text('#howto-page')) === '1 / 9', L + 'ほかの項目は元のまま');
+  check((await text('#howto-prev')) === '◀ 前へ' && (await text('#howto-close')) === '‹ 項目一覧' && (await text('#howto-next')) === '次へ ▶' && (await text('.howto-step')) === 'STEP 1' && (await text('#howto-page')) === '1 / 9', L + 'ほかの項目のボタン');
   await page.click('#howto-close');
   await page.click('[data-cat=tips]');
   for (let i = 0; i < 10; i++) await page.click('#howto-next');

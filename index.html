@@ -95,10 +95,17 @@
     <!-- ============ あそびかた ============ -->
     <section id="screen-howto" class="screen page" aria-label="あそびかた">
       <div class="page-wrap howto-wrap">
-        <header class="page-head">
-          <button id="howto-close" class="btn btn-text back-btn" type="button">‹ 閉じる</button>
-          <h2 id="howto-heading">あそびかた</h2>
-          <span id="howto-page" class="howto-page"></span>
+        <header id="howto-head" class="howto-head">
+          <div class="page-head">
+            <button id="howto-close" class="btn btn-text back-btn" type="button">‹ 閉じる</button>
+            <h2 id="howto-heading">あそびかた</h2>
+            <span id="howto-page" class="howto-page"></span>
+          </div>
+          <div id="howto-nav" class="howto-nav" hidden>
+            <button id="howto-prev" class="btn btn-ghost" type="button">◀ 前へ</button>
+            <div id="howto-dots" class="howto-dots" aria-hidden="true"></div>
+            <button id="howto-next" class="btn btn-gold" type="button">次へ ▶</button>
+          </div>
         </header>
         <div id="howto-menu" class="howto-menu">
           <div id="howto-tutorial" class="howto-tutorial" hidden></div>
@@ -107,12 +114,6 @@
         </div>
         <div id="howto-view" class="howto-view" hidden>
           <div id="howto-stage" class="howto-stage"></div>
-          <div id="howto-dots" class="howto-dots" aria-hidden="true"></div>
-          <div class="howto-nav">
-            <button id="howto-prev" class="btn btn-ghost" type="button">◀ 前へ</button>
-            <button id="howto-close2" class="btn btn-text" type="button">項目一覧へ</button>
-            <button id="howto-next" class="btn btn-gold" type="button">次へ ▶</button>
-          </div>
         </div>
       </div>
     </section>

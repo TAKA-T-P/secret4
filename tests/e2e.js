@@ -338,10 +338,10 @@ async function run() {
     await shot(page, vp, '02-howto');
     for (let i = 5; i < cats[0].n; i++) await page.locator('#howto-next').click();
     check((await page.locator('#howto-page').textContent()) === cats[0].n + ' / ' + cats[0].n, 'howto last page of category');
-    check(/次の項目：推理アタック/.test(await page.locator('#howto-next').textContent()), 'howto last page shows next category');
+    check((await page.locator('#howto-next').textContent()) === '次の項目 ▶', 'howto last page shows next category');
     await page.locator('#howto-next').click();
     check((await page.locator('#howto-heading').textContent()) === '推理アタック' && (await page.locator('#howto-page').textContent()) === '1 / ' + cats[1].n, 'howto next category');
-    await page.locator('#howto-close2').click();
+    await page.locator('#howto-close').click();
     check(await page.locator('#howto-menu').isVisible(), 'howto back to category menu');
     // 4人対戦（タッグ戦）
     await page.locator('.howto-cat[data-cat="tag"]').click();
@@ -352,10 +352,10 @@ async function run() {
     // 最後の項目の最後のページ →「項目一覧へ」
     await page.locator('.howto-cat[data-cat="mission"]').click();
     for (let i = 1; i < cats[5].n; i++) await page.locator('#howto-next').click();
-    check(/次の項目：名探偵の心得/.test(await page.locator('#howto-next').textContent()), 'mission last page shows tips category');
+    check((await page.locator('#howto-next').textContent()) === '次の項目 ▶', 'mission last page shows tips category');
     await page.locator('#howto-next').click();
     check((await page.locator('#howto-heading').textContent()) === '名探偵の心得' && (await page.locator('#howto-page').textContent()) === '01 / 10', 'tips category opened'); // 中身は e2e-tips.js
-    await page.locator('#howto-close2').click();
+    await page.locator('#howto-close').click();
     check(await page.locator('#howto-menu').isVisible(), 'howto menu after tips');
     await page.locator('#howto-close').click();
     await page.waitForSelector('#screen-title.is-active');

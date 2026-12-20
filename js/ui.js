@@ -506,6 +506,8 @@
       $('howto-page').textContent = '';
       $('howto-close').textContent = '‹ 閉じる';
       $('howto-view').hidden = true;
+      $('howto-nav').hidden = true;
+      $('howto-head').classList.remove('is-view');
       $('howto-menu').hidden = false;
       // チュートリアル（実際に遊んで覚える）：項目の上に置く（ページの1つとしては扱わない）
       const tut = $('howto-tutorial');
@@ -555,6 +557,7 @@
       $('howto-close').textContent = '‹ 項目一覧';
       $('howto-menu').hidden = true;
       $('howto-view').hidden = false;
+      $('howto-head').classList.add('is-view');
       draw();
     }
 
@@ -602,9 +605,8 @@
       const list = pages();
       const total = list.length;
       const tips = howto.cat.tips;
-      $('howto-view').classList.toggle('is-tips', tips);
-      $('howto-view').classList.toggle('is-tips-end', tips && howto.end);
-      if (tips) $('screen-howto').scrollTop = 0; // 心得は縦に長いので、いつもページの上から読み始める
+      $('howto-nav').hidden = !!(tips && howto.end); // ページ送りはヘッダーの2段目（2.3.2）
+      $('screen-howto').scrollTop = 0; // いつもページの上から読み始める
       if (tips && howto.end) {
         stage.innerHTML = '';
         $('howto-page').textContent = '';
@@ -624,18 +626,16 @@
         s.tip ? tipBody(s.tip, text) : text
       ]));
       $('howto-page').textContent = tips ? pad2(howto.page + 1) + ' / ' + pad2(total) : (howto.page + 1) + ' / ' + total;
-      $('howto-prev').textContent = tips ? '◀ もどる' : '◀ 前へ';
-      $('howto-close2').textContent = tips ? 'あそびかたに戻る' : '項目一覧へ';
       $('howto-prev').disabled = howto.page === 0;
       const last = howto.page === total - 1;
       const nc = nextCat();
       const next = $('howto-next');
       next.disabled = false;
-      next.textContent = !last ? '次へ ▶' : (nc ? '次の項目：' + nc.title + ' ▶' : '項目一覧へ');
+      next.textContent = !last ? '次へ ▶' : (nc ? '次の項目 ▶' : '項目一覧へ');
       next.dataset.action = !last ? 'next' : (nc ? 'next-cat' : 'menu');
-      if (tips) {
-        next.textContent = 'つぎへ ▶';
-        next.dataset.action = last ? 'tips-end' : 'next';
+      if (tips && last) {
+        next.textContent = '次へ ▶';
+        next.dataset.action = 'tips-end';
       }
       const dots = $('howto-dots');
       dots.innerHTML = '';
@@ -657,7 +657,6 @@
       if (howto.cat) showMenu();
       else onClose();
     });
-    $('howto-close2').onclick = tap(showMenu);
 
     // スワイプでページ送り（項目の中だけ）
     let sx = null;
