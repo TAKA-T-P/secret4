@@ -1952,9 +1952,10 @@
         // 例：BLACK TEAM WIN！ ／ ♠ PLAYER 1 ＆ ♣ PLAYER 3（途中で脱落した味方も勝利チームのメンバーとして表示）
         if (sp.main === 'teamWin') title = team.label + ' WIN！';
         nameLine = sp.main === 'teamWin' ? null : team.label + ' WIN！';
-        membersLine = winners.map(function (p) {
-          return (p.type === 'cpu' && S4.cpuCharacter ? S4.cpuCharacter(p.level).icon + ' ' : '') + p.symbol + ' ' + p.name;
-        }).join(' ＆ ');
+        // 1人分の名前の途中では改行しない
+        membersLine = winners.map(function (p, i) {
+          return h('span', { text: (i ? ' ＆ ' : '') + (p.type === 'cpu' && S4.cpuCharacter ? S4.cpuCharacter(p.level).icon + ' ' : '') + p.symbol + ' ' + p.name });
+        });
       } else {
         nameLine = winner
           ? (winner.type === 'cpu' && S4.cpuCharacter ? S4.cpuCharacter(winner.level).icon + ' ' : '') + winner.name + ' WIN！'
@@ -1969,20 +1970,23 @@
         dataset: { main: sp.main, team: tag ? team.id : '' }
       }, [
         h('div', { class: 'win-rays' }),
+        h('div', { class: 'win-body' }, [
         defeat ? h('div', { class: 'win-defeat-icon', html: FX.ICONS.magnifier }) : h('div', { class: 'win-crown', html: FX.ICONS.crown }),
         h('div', { class: 'win-title', text: title }),
         defeat ? h('div', { class: 'win-sub', text: info.sub }) : null,
         nameLine ? h('div', { class: 'win-name', text: nameLine }) : null,
-        membersLine ? h('div', { class: 'win-members', text: membersLine }) : null,
+        membersLine ? h('div', { class: 'win-members' }, membersLine) : null,
         perfectCards,
         !defeat && info.sub ? h('div', { class: 'win-perfect-sub', text: info.sub }) : null,
         defeat ? h('div', { class: 'win-sub2', text: info.sub2 }) : null,
         sp.badges.length ? h('div', { class: 'win-badges' }, sp.badges.map(function (b) { return h('span', { class: 'win-badge', text: S4.Special.badgeLabel(b) }); })) : null,
-        speech,
+        speech
+        ]),
         btn
       ]);
       const overlay = h('div', { class: 'win-overlay win-' + sp.main }, box);
       this.fx.appendChild(overlay);
+      this._fitWin(overlay, box, rot);
       if (!defeat && !S4.FxPrefs.isSimple()) {
         const c = { x: this.fx.clientWidth / 2, y: this.fx.clientHeight / 2 };
         S4.BattleFX.particles(this.fx, c, { kind: perfect ? 'perfect' : 'win', count: perfect ? 16 : 14, dist: 160, ms: 1100, scheduler: this.sch });
@@ -2007,6 +2011,40 @@
         btn.style.visibility = 'visible';
         btn.classList.add('pop-in');
       }, delay);
+    }
+
+    /**
+     * 勝敗の画面を、どの向きでも画面内に収める（2.3.2）。
+     * タイトルは1行に入る大きさにし、高さが足りなければ小さい表示（is-compact）、それでも足りなければ中身だけをスクロールする。
+     * ボタンは常に見える。画面の大きさが変わったら（端末の回転など）計算し直す。
+     */
+    _fitWin(overlay, box, rot) {
+      const fit = function () {
+        const side = rot % 180 !== 0;
+        const w = side ? overlay.clientHeight : overlay.clientWidth;
+        const hgt = side ? overlay.clientWidth : overlay.clientHeight;
+        if (!w || !hgt) return;
+        const maxH = Math.floor(hgt - Math.max(12, hgt * 0.04));
+        const title = box.querySelector('.win-title');
+        const sizeTitle = function () {
+          title.style.fontSize = '';
+          const room = title.parentNode.clientWidth;
+          if (title.scrollWidth > room) title.style.fontSize = Math.floor(parseFloat(getComputedStyle(title).fontSize) * room / title.scrollWidth * 10) / 10 + 'px';
+        };
+        box.classList.remove('is-compact', 'is-scroll');
+        box.style.maxHeight = '';
+        box.style.maxWidth = Math.floor(Math.min(w * 0.94, 760)) + 'px';
+        sizeTitle();
+        if (box.offsetHeight > maxH) { box.classList.add('is-compact'); sizeTitle(); }
+        if (box.offsetHeight > maxH) box.classList.add('is-scroll');
+        box.style.maxHeight = maxH + 'px';
+      };
+      fit();
+      const onResize = function () {
+        if (overlay.isConnected) fit();
+        else root.removeEventListener('resize', onResize);
+      };
+      root.addEventListener('resize', onResize);
     }
 
     /* =================== CPUのセリフ =================== */

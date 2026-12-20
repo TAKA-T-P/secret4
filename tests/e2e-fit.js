@@ -120,8 +120,45 @@ async function penalty(browser, size, mode, count, tutorial) {
     check(r.n > 0 && !r.bad.length, `${size.join('×')} ${mode} ${count}人 バナー ` + r.bad.join('・'));
     if (size[1] === 517) { await page.waitForTimeout(400); await page.screenshot({ path: path.join(outDir, `${engineName}-fit-banner-${mode}-${count}p.png`) }); }
   }
+  await winScreen(page, size, mode, count, tutorial);
   await page.close();
 }
+
+/** 勝敗の画面（2.3.2）：一番長い名前・セリフ・バッジでも、どの席の向きでも、枠が画面内に収まり、タイトルが1行で、ボタンが押せる */
+async function winScreen(page, size, mode, count, tutorial) {
+  const tag = count === 4;
+  const mains = tag ? ['teamPerfect', 'teamMiracle', 'teamComeback', 'giant', 'teamWin', 'teamDefeat'] : ['perfect', 'miracle', 'giant', 'winner', 'defeat'];
+  for (const main of mains) for (const rot of mode === 'cpu' ? [0] : [0, 90, 180, 270]) {
+    const r = await page.evaluate(([m, deg, isTag]) => {
+      const B = S4.App.battle; const g = B.game;
+      B.fx.querySelectorAll('.win-overlay, .fx-banner').forEach((e) => e.remove());
+      g.players.forEach((p, i) => { p.type = 'cpu'; p.level = 'MAX'; p.name = 'ファントム' + '①②③④'[i]; p.rotation = deg; });
+      g.result = { battleType: isTag ? 'tag' : 'individual', winnerId: isTag ? null : 0, winnerTeamId: isTag ? g.players[0].teamId : null, players: [] };
+      S4.Special.evaluate = () => ({ main: m, badges: ['complete', 'combo8', 'giant'] });
+      S4.FxPrefs.set({ mode: 'simple', speech: true });
+      const lines = JSON.stringify(S4.CPU_DIALOGUE || {}).match(/[^"]{8,40}/g) || [];
+      S4.Dialogue.pick = () => lines.filter((x) => /[ぁ-ん]/.test(x)).sort((a, b) => b.length - a.length)[0] || 'なるほど……そこまで見抜いていたのか。すばらしい推理だ！';
+      B._showWinOverlay();
+      const R = (s) => B.fx.querySelector(s).getBoundingClientRect(); const box = B.fx.querySelector('.win-box'); const body = box.querySelector('.win-body');
+      box.style.animation = 'none';
+      const btn = box.querySelector('.win-btn'); btn.style.visibility = 'visible';
+      const root = B.fx.getBoundingClientRect(); const b = R('.win-box'); const x = R('.win-btn'); const t = box.querySelector('.win-title'); const bad = [];
+      if (b.left < root.left || b.right > root.right || b.top < root.top || b.bottom > root.bottom) bad.push('枠が画面の外');
+      if (x.left < b.left || x.right > b.right || x.top < b.top || x.bottom > b.bottom) bad.push('ボタンが枠の外');
+      if (!btn.contains(document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2))) bad.push('ボタンが押せない');
+      if (t.offsetHeight > parseFloat(getComputedStyle(t).fontSize) * 1.3 || t.offsetWidth > body.clientWidth + 1) bad.push('タイトルが1行でない');
+      if (parseFloat(getComputedStyle(t).fontSize) < 20) bad.push('タイトルが小さすぎ');
+      if (body.scrollWidth > body.clientWidth + 1) bad.push('横にあふれる');
+      const scroll = box.classList.contains('is-scroll');
+      if (!scroll && body.scrollHeight > body.clientHeight + 1) bad.push('縦にあふれる');
+      return { bad, scroll, box: [box.offsetWidth, box.offsetHeight], font: getComputedStyle(t).fontSize };
+    }, [main, rot, tag]);
+    check(!r.bad.length, `${size.join('×')} ${mode}${tutorial ? '（チュートリアルの高さ）' : ''} ${count}人 勝敗の画面 ${main} ${rot}° ` + JSON.stringify(r));
+    if (r.scroll) scrolls.push(`${size.join('×')} ${main} ${rot}°${tutorial ? ' tut' : ''}`);
+    if (rot === 0 && main === mains[0]) { await page.waitForTimeout(500); await page.screenshot({ path: path.join(outDir, `${engineName}-fit-win-${size.join('x')}-${mode}${tutorial ? '-tut' : ''}-${count}p.png`) }); }
+  }
+}
+const scrolls = [];
 
 (async () => {
   const browser = await { chromium, webkit }[engineName].launch();
@@ -131,6 +168,7 @@ async function penalty(browser, size, mode, count, tutorial) {
     for (const [m, c, t] of [['versus', 3], ['versus', 4], ['cpu', 2], ['cpu', 2, true], ['cpu', 3], ['cpu', 4]]) await guard(s.join('×') + ' ' + m + c, () => penalty(browser, s, m, c, t));
   }
   await browser.close();
+  console.log('勝敗の画面でスクロールになる組み合わせ：' + (scrolls.join('、') || 'なし'));
   console.log(`${engineName}: ${checks} checks, ${failures} failed`);
   process.exit(failures ? 1 : 0);
 })();

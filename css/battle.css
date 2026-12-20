@@ -548,15 +548,21 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: 22px 34px 20px;
+  padding: 22px clamp(18px, 5vmin, 34px) 20px;
   border-radius: 22px;
   border: 2px solid var(--gold);
   background: linear-gradient(170deg, rgba(28, 45, 99, 0.96), rgba(8, 16, 41, 0.97));
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 60px rgba(242, 201, 76, 0.45);
   transform: rotate(var(--rot, 0deg));
   animation: win-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
-  max-width: 92%;
+  flex: none;
+  width: max-content;
+  max-width: 92%; /* 実際の上限は battle.js の _fitWin が、向きに合わせて決める */
 }
+.win-body { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-height: 0; }
+.win-body > * { flex: none; max-width: 100%; }
+.win-body > .win-title { max-width: none; }
+.win-box > .win-btn { flex: none; }
 .win-rays {
   position: absolute;
   left: 50%;
@@ -578,6 +584,7 @@
   font-weight: 900;
   font-size: clamp(36px, 9vmin, 72px);
   line-height: 1;
+  white-space: nowrap;
   background: linear-gradient(180deg, #fff, var(--gold-3) 30%, var(--gold) 60%, var(--gold-2));
   -webkit-background-clip: text;
   background-clip: text;
@@ -587,6 +594,21 @@
   font-weight: 900; font-size: clamp(20px, 4.4vmin, 34px); color: var(--pc, #fff); text-align: center; }
 .win-perfect-sub { font-size: 14px; font-weight: 800; color: var(--gold-3); }
 .win-btn { margin-top: 12px; }
+/* 高さが足りない画面（スマートフォンなど）：全体を小さくする。それでも入らなければ、ボタン以外をスクロールする */
+.win-box.is-compact { padding-top: 10px; padding-bottom: 10px; gap: 2px; }
+.win-box.is-compact .win-body { gap: 2px; }
+.win-box.is-compact .win-crown { width: 44px; }
+.win-box.is-compact .win-defeat-icon { width: 36px; height: 36px; }
+.win-box.is-compact .win-title { font-size: 32px; }
+.win-box.is-compact .win-name { font-size: 19px; line-height: 1.25; }
+.win-box.is-compact .win-members { font-size: 14px; }
+.win-box.is-compact .win-perfect-cards { margin: 3px 0 1px; }
+.win-box.is-compact .win-perfect-cards .wpc { width: 19px; height: 26px; }
+.win-box.is-compact .win-perfect-sub, .win-box.is-compact .win-sub2 { font-size: 13px; }
+.win-box.is-compact .win-badges { margin-top: 2px; }
+.win-box.is-compact .win-speech { margin-top: 3px; padding: 3px 10px; font-size: 13px; }
+.win-box.is-compact .win-btn { min-height: 44px; margin-top: 6px; padding: 6px 24px; font-size: 17px; }
+.win-box.is-scroll .win-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding-top: 6px; }
 
 /* =========================================================
  * 3～4人対戦（.battle.multi）
@@ -841,7 +863,6 @@
 .fx-banner.is-compact.fx-start .fx-title { font-size: clamp(16px, 3.2vmin, 28px); }
 .fx-elim { border-color: #ff5a70; background: linear-gradient(170deg, rgba(90, 10, 28, 0.96), rgba(30, 4, 12, 0.96)); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6), 0 0 40px rgba(255, 90, 110, 0.45); }
 .fx-elim .fx-title { background: linear-gradient(180deg, #ffe0e5, #ff6a80 60%, #c0203c); -webkit-background-clip: text; background-clip: text; }
-.battle.multi .win-box { max-width: min(92%, 88vmin); }
 /* 情報欄が狭いとき：メニューボタンを優先して表示し、ほかの項目を縮める */
 .battle.field-in-areas .pa.al-tall .pa-info .menu-btn { order: 9; flex-shrink: 0; }
 .battle.field-in-areas .pa.al-tall .pa-name,
@@ -1055,6 +1076,7 @@
   text-align: center;
   line-height: 1.4;
 }
+.win-members > span { display: inline-block; white-space: pre; }
 .fx-turn.team-black { border-color: #5b7cff; }
 .fx-turn.team-red { border-color: #ff4d6a; }
 
