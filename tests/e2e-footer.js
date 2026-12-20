@@ -137,6 +137,30 @@ async function run(browser, [name, w, h]) {
     check(r.btns.map((b) => b.t).join('|') === 'もう一度対戦する|対戦設定に戻る|タイトルに戻る', L + 'result buttons');
     await page.evaluate(() => { document.querySelector('#result-inner').scrollTop = 0; document.querySelector('.res-body').scrollTop = 0; });
     if (n !== 4) await shot('result-' + n + 'p');
+    // 3～4人の成績表：一番長い名前でも、どの席の向きでも、横スクロールせずに収まる（2.3.2）
+    if (n > 2) {
+      const sizes = name === 'phone-landscape' ? [[844, 390], [667, 375], [568, 320], [932, 430], [960, 540]] : [[w, h]];
+      for (const [sw, sh] of sizes) {
+        await page.setViewportSize({ width: sw, height: sh });
+        await page.waitForTimeout(200);
+        for (let k = 0; k < 4; k++) {
+          const t = await page.evaluate(() => {
+            document.querySelectorAll('.rt-th-name').forEach((e) => { e.textContent = 'ファントム②'; });
+            const x = document.querySelector('.res-table-wrap');
+            return { rot: document.getElementById('result-inner').dataset.rot, over: x.scrollWidth - x.clientWidth,
+              cut: Array.from(x.querySelectorAll('th, td')).filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent) };
+          });
+          check(t.over <= 0 && !t.cut.length, L + n + 'p result table fits ' + sw + 'x' + sh + ' ' + JSON.stringify(t));
+          if (n === 4 && sw === 844 && Number(t.rot) === 90) {
+            await page.evaluate(() => document.querySelector('.res-table-wrap').scrollIntoView({ block: 'center', inline: 'center' }));
+            await shot('result-4p-table-rot90');
+          }
+          await page.evaluate(() => document.querySelector('.res-rotate[data-rotate="right"]').click());
+        }
+      }
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(200);
+    }
     if (!fixed) continue;
     // 向きを変えても、見ている人から見た下側に固定される
     await page.evaluate(() => { const b = document.querySelector('.res-rotate[data-rotate="right"]') || document.querySelector('.res-rotate'); b.click(); document.querySelector('.res-body').scrollTop = 0; });
