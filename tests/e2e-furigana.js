@@ -82,7 +82,7 @@ async function run(browser, [w, h]) {
     return out;
   };
   const on = await readHowto();
-  check(on.length === 31, L + 'あそびかたの全31ページ（2.3.1 で「勝ち抜きバトル」を追加） ' + on.length);
+  check(on.length === 41, L + 'あそびかたの全41ページ（2.3.2 で「名探偵の心得」10ページを追加） ' + on.length);
   check(on.every((s) => !s.shown || (s.min >= 0.49 && s.max <= 0.72)), L + 'ふりがなの大きさ ' + Math.min(...on.map((s) => s.min)) + '～' + Math.max(...on.filter((s) => s.shown).map((s) => s.max)));
   check(on.every((s) => !s.bad.length), L + 'あそびかたのはみ出し（ON） ' + JSON.stringify(on.map((s) => s.bad).filter((b) => b.length)));
   await toggleTo(false);

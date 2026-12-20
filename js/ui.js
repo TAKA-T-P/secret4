@@ -482,14 +482,14 @@
 
   /* ---------------- あそびかた ---------------- */
 
-  const howto = { cat: null, page: 0 };
+  const howto = { cat: null, page: 0, end: false }; // end：名探偵の心得の、最後のメッセージを表示中
 
   /**
    * あそびかた：最初に項目の一覧（S4.HOWTO_CATEGORIES）を表示し、選んだ項目のページだけを順に読む。
    * ページの中身は S4.HOWTO_SLIDES（項目は slides の番号を並べたもの）。
    */
   /**
-   * あそびかた。opts（Ver.2.1.0）：{ onTutorial（チュートリアルを始める）, tutorialDone（クリア済みか）, openCat（最初に開く項目ID） }
+   * あそびかた。opts（Ver.2.1.0）：{ onTutorial（チュートリアルを始める）, tutorialDone（クリア済みか）, openCat（最初に開く項目ID）, onCpu（CPU対戦の設定へ。2.3.2） }
    */
   function renderHowto(onClose, opts) {
     opts = opts || {};
@@ -507,7 +507,7 @@
       $('howto-close').textContent = '‹ 閉じる';
       $('howto-view').hidden = true;
       $('howto-menu').hidden = false;
-      // チュートリアル（実際に遊んで覚える）：6つの項目の上に置く（28ページの1つとしては扱わない）
+      // チュートリアル（実際に遊んで覚える）：項目の上に置く（ページの1つとしては扱わない）
       const tut = $('howto-tutorial');
       if (tut) {
         tut.innerHTML = '';
@@ -532,7 +532,7 @@
       const list = $('howto-cats');
       list.innerHTML = '';
       cats.forEach(function (c) {
-        const b = h('button', { class: 'howto-cat', type: 'button', dataset: { cat: c.id } }, [
+        const b = h('button', { class: 'howto-cat' + (c.tips ? ' is-tips' : ''), type: 'button', dataset: { cat: c.id } }, [
           h('span', { class: 'howto-cat-icon', text: c.icon, 'aria-hidden': 'true' }),
           h('span', { class: 'howto-cat-body' }, [
             h('span', { class: 'howto-cat-title', ruby: c.title }),
@@ -550,6 +550,7 @@
     function openCat(c) {
       howto.cat = c;
       howto.page = 0;
+      howto.end = false;
       $('howto-heading').textContent = c.title;
       $('howto-close').textContent = '‹ 項目一覧';
       $('howto-menu').hidden = true;
@@ -562,20 +563,69 @@
       return i >= 0 && i < cats.length - 1 ? cats[i + 1] : null;
     }
 
+    const pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+
+    /** 名探偵の心得：10ページ目の次に出すメッセージ（ページ数には数えない。記録や演出はない） */
+    function drawTipsEnd() {
+      const end = S4.DETECTIVE_TIPS_END;
+      const button = function (id, cls, label, fn) {
+        const b = h('button', { id: id, class: 'btn ' + cls, type: 'button', text: label });
+        b.addEventListener('click', tap(fn));
+        return b;
+      };
+      stage.appendChild(h('div', { class: 'howto-slide is-tip tip-end' }, [
+        h('h3', { class: 'howto-title', ruby: end.title }),
+        h('p', { class: 'tip-end-text', ruby: end.text }),
+        opts.onCpu ? button('howto-tips-cpu', 'btn-gold btn-lg', 'CPU対戦に挑戦する ▶', function () { opts.onCpu(); }) : null,
+        button('howto-tips-again', 'btn-ghost', 'もう一度読む', function () { openCat(howto.cat); }),
+        button('howto-tips-menu', 'btn-text', 'あそびかたに戻る', showMenu)
+      ]));
+    }
+
+    /** 名探偵の心得：解説役のキャラクター・説明・POINT・注意書き */
+    function tipBody(tip, text) {
+      const ch = S4.cpuCharacter(tip.speaker);
+      return h('div', { class: 'tip-body' }, [
+        h('div', { class: 'tip-speaker', style: { '--tip-color': ch.themeColor } }, [
+          h('span', { class: 'tip-avatar', text: ch.icon, 'aria-hidden': 'true' }),
+          h('b', { text: ch.name }),
+          h('span', { class: 'tip-role', ruby: ch.title }),
+          h('span', { class: 'tip-lv', text: 'Lv.' + tip.speaker })
+        ]),
+        text,
+        h('div', { class: 'tip-point' }, [h('b', { class: 'tip-point-head', text: 'POINT' }), h('p', { ruby: tip.point })]),
+        tip.note ? h('p', { class: 'tip-note', ruby: '※ ' + tip.note }) : null
+      ]);
+    }
+
     function draw() {
       const list = pages();
       const total = list.length;
+      const tips = howto.cat.tips;
+      $('howto-view').classList.toggle('is-tips', tips);
+      $('howto-view').classList.toggle('is-tips-end', tips && howto.end);
+      if (tips) $('screen-howto').scrollTop = 0; // 心得は縦に長いので、いつもページの上から読み始める
+      if (tips && howto.end) {
+        stage.innerHTML = '';
+        $('howto-page').textContent = '';
+        drawTipsEnd();
+        return;
+      }
       const s = slides[list[howto.page]];
       stage.innerHTML = '';
       const text = h('div', { class: 'howto-text' });
       s.text.forEach(function (t) { text.appendChild(S4.Furigana.decorate(h('p', { html: t }))); });
-      stage.appendChild(h('div', { class: 'howto-slide' }, [
-        h('div', { class: 'howto-step', text: 'STEP ' + (howto.page + 1) }),
+      stage.appendChild(h('div', { class: 'howto-slide' + (s.tip ? ' is-tip' : '') }, [
+        s.tip
+          ? h('div', { class: 'howto-step', ruby: '心得 ' + pad2(howto.page + 1) })
+          : h('div', { class: 'howto-step', text: 'STEP ' + (howto.page + 1) }),
         h('h3', { class: 'howto-title', ruby: s.title }),
         h('div', { class: 'howto-illus' }, s.illus()),
-        text
+        s.tip ? tipBody(s.tip, text) : text
       ]));
-      $('howto-page').textContent = (howto.page + 1) + ' / ' + total;
+      $('howto-page').textContent = tips ? pad2(howto.page + 1) + ' / ' + pad2(total) : (howto.page + 1) + ' / ' + total;
+      $('howto-prev').textContent = tips ? '◀ もどる' : '◀ 前へ';
+      $('howto-close2').textContent = tips ? 'あそびかたに戻る' : '項目一覧へ';
       $('howto-prev').disabled = howto.page === 0;
       const last = howto.page === total - 1;
       const nc = nextCat();
@@ -583,6 +633,10 @@
       next.disabled = false;
       next.textContent = !last ? '次へ ▶' : (nc ? '次の項目：' + nc.title + ' ▶' : '項目一覧へ');
       next.dataset.action = !last ? 'next' : (nc ? 'next-cat' : 'menu');
+      if (tips) {
+        next.textContent = 'つぎへ ▶';
+        next.dataset.action = last ? 'tips-end' : 'next';
+      }
       const dots = $('howto-dots');
       dots.innerHTML = '';
       for (let i = 0; i < total; i++) dots.appendChild(h('span', { class: 'dot' + (i === howto.page ? ' on' : '') }));
@@ -594,6 +648,7 @@
     $('howto-next').onclick = tap(function () {
       if (!howto.cat) return;
       if (howto.page < pages().length - 1) { howto.page++; draw(); return; }
+      if (howto.cat.tips) { howto.end = true; draw(); return; }
       const nc = nextCat();
       if (nc) openCat(nc);
       else showMenu();
@@ -612,7 +667,11 @@
       const dx = e.clientX - sx;
       sx = null;
       if (Math.abs(dx) < 60) return;
-      if (dx < 0 && howto.page < pages().length - 1) howto.page++;
+      if (howto.end) {
+        if (dx < 0) return;
+        howto.end = false;
+      } else if (dx < 0 && howto.page < pages().length - 1) howto.page++;
+      else if (dx < 0 && howto.cat.tips) howto.end = true;
       else if (dx > 0 && howto.page > 0) howto.page--;
       else return;
       S4.Audio.play('tap');

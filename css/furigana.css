@@ -12,6 +12,9 @@ body.furigana-off rt { display: none; }
 body:not(.furigana-off) p.has-furigana,
 body:not(.furigana-off) li.has-furigana { line-height: 1.95; }
 body:not(.furigana-off) .st-text { line-height: 2.1; }
+/* 名探偵の心得（2.3.2）：図の中の文と解説役の肩書き */
+body:not(.furigana-off) .tip-illus .has-furigana,
+body:not(.furigana-off) .tip-speaker .has-furigana { line-height: 1.85; }
 /* 実績の詳細：名前のふりがなが、上のレアリティの札に重ならないようにする */
 body:not(.furigana-off) .dd-name.has-furigana { margin-top: 14px; line-height: 1.5; }
 /* 高さの低い縦画面：実績の詳細が収まるように、余白とバッジだけをつめる（文字の大きさはそのまま） */

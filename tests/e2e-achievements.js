@@ -378,8 +378,15 @@ async function run(browser, vp) {
     await page.evaluate(() => S4.App.goTitle());
 
     // 敗北：成功だけ記録する
-    await startBattle(page, 'cpu', Object.assign({}, cpu2, { levels: [null, '5', '1', '1'] }));
-    await play(page, 'lose', L + '敗北: ');
+    // 相手が外し続けて自滅し、まれに勝ってしまうことがある（乱数）。そのときは記録を消してやり直す
+    for (let t = 0; t < 5; t++) {
+      await startBattle(page, 'cpu', Object.assign({}, cpu2, { levels: [null, '5', '1', '1'] }));
+      await play(page, 'lose', L + '敗北: ');
+      if (await page.evaluate(() => S4.App.game.winnerId !== 0)) break;
+      await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).records.wins > 0, KEY);
+      await page.evaluate(() => { S4.AchievementEffects.clear(); S4.RecordsStore.reset(S4.Achievements.context()); S4.App.goTitle(); });
+      await active(page, 'title');
+    }
     await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).records.totalHits > 0, KEY, { timeout: 5000 }).catch(() => {});
     const lost = await page.evaluate(() => S4.App.game.winnerId !== 0);
     const s3 = await saved(page);

@@ -560,6 +560,79 @@ button {
 .howto-cat-desc { font-size: clamp(13px, 2vmin, 15px); line-height: 1.5; color: var(--silver); }
 .howto-cat-count { flex: none; font-size: 12px; font-weight: 800; color: var(--gold); white-space: nowrap; }
 
+/* ---------- 名探偵の心得（Ver.2.3.2）：ゴールドの枠・解説役・POINT・説明用の図 ---------- */
+.howto-cat.is-tips { border-color: rgba(242, 201, 76, 0.75); background: linear-gradient(170deg, rgba(120, 92, 24, 0.5), rgba(8, 16, 41, 0.8)); }
+@media (min-width: 660px) { .howto-cat.is-tips { grid-column: 1 / -1; } }
+.howto-slide.is-tip { min-width: 0; border-color: rgba(242, 201, 76, 0.6); }
+.howto-view.is-tips .howto-nav .btn { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+.howto-view.is-tips #howto-close2 { font-size: 14px; }
+.howto-view.is-tips-end .howto-nav, .howto-view.is-tips-end .howto-dots { display: none; }
+.tip-body { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 8px; }
+.tip-speaker { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; font-size: 13px; }
+.tip-avatar { width: 38px; height: 38px; flex: none; display: grid; place-items: center; font-size: 23px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); border: 2px solid var(--tip-color, var(--gold)); }
+.tip-speaker b { font-size: 16px; }
+.tip-role { color: var(--silver); font-weight: 700; }
+.tip-lv { padding: 1px 6px; border-radius: 6px; border: 1px solid rgba(242, 201, 76, 0.55); color: var(--gold-3); font-size: 12px; font-weight: 800; }
+.tip-point { padding: 8px 12px; border-radius: 12px; border: 2px solid var(--gold); background: rgba(242, 201, 76, 0.12); }
+.tip-point-head { font-family: var(--font-display); font-weight: 900; font-size: 13px; letter-spacing: 0.16em; color: var(--gold); }
+.tip-point p { margin: 2px 0 0; font-size: clamp(15px, 2.4vmin, 18px); font-weight: 800; line-height: 1.6; }
+.tip-note { margin: 0; font-size: 14px; line-height: 1.6; color: var(--silver); }
+.tip-end { justify-content: center; gap: 16px; text-align: center; }
+.tip-end .btn { width: min(360px, 100%); }
+.tip-end-text { margin: 0; font-size: clamp(15px, 2.4vmin, 18px); line-height: 1.7; }
+
+.illus.tip-illus { width: 100%; gap: 8px; text-align: center; }
+.tip-cards { --cw: clamp(36px, 7vmin, 50px); --ch: calc(var(--cw) * 1.4); display: flex; justify-content: center; gap: 8px; }
+.tip-label { font-size: 13px; font-weight: 800; color: var(--silver); line-height: 1.4; }
+.tip-label.is-rule { padding: 1px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); }
+.tip-label.is-note { font-size: 12px; font-weight: 600; }
+.tip-caption { font-size: clamp(15px, 2.4vmin, 18px); font-weight: 900; color: var(--gold-3); line-height: 1.5; }
+.tip-arrow { color: var(--gold); font-size: 16px; line-height: 1; }
+.tip-flow { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.tip-group { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.tip-clues, .tip-hands { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 10px 22px; }
+.tip-nums { display: flex; justify-content: center; gap: 4px; }
+.tip-num { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; font-size: 18px; font-weight: 900; }
+.tip-num.is-out { color: var(--text-dim); background: rgba(255, 255, 255, 0.05); text-decoration: line-through 2px var(--danger); }
+.tip-num.is-left { background: var(--gold); color: #2a1c00; }
+.tip-items { width: 100%; max-width: 560px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; text-align: left; }
+@media (min-width: 600px) { .tip-items { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tip-item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(200, 208, 228, 0.25); background: rgba(255, 255, 255, 0.05); }
+.tip-item-icon { flex: none; width: 26px; font-size: 20px; text-align: center; }
+.tip-item-body { display: flex; flex-direction: column; min-width: 0; font-size: 14px; line-height: 1.5; }
+.tip-item-body b { color: var(--gold-3); }
+.tip-item.is-good, .tip-group.is-good { border-color: rgba(92, 214, 140, 0.7); }
+.tip-item.is-mid { border-color: rgba(242, 201, 76, 0.7); }
+.tip-item.is-bad, .tip-group.is-bad { border-color: rgba(255, 84, 112, 0.75); }
+.tip-group.is-good, .tip-group.is-bad { flex: 1 1 230px; max-width: 270px; padding: 6px 8px 8px; border-width: 1px; border-style: solid; border-radius: 12px; }
+.tip-result { font-size: 14px; font-weight: 800; line-height: 1.5; }
+.tip-danger { width: 100%; max-width: 560px; display: flex; flex-direction: column; padding: 6px 10px; border-radius: 10px; border: 2px solid var(--danger); background: rgba(255, 84, 112, 0.12); font-size: 14px; line-height: 1.5; }
+.tip-danger b { color: #ffc2cc; }
+.tip-pair { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+.illus-field.tip-three { align-items: stretch; }
+.tip-three-row { display: grid; grid-template-columns: 3em auto 5.1em; align-items: center; gap: 2px; font-size: 13px; text-align: left; white-space: nowrap; }
+.tip-three-row > span { font-weight: 800; color: var(--gold-3); }
+.tip-three-row.is-self > span { color: var(--silver); }
+.illus-team-legend.tip-vs { align-items: center; flex-wrap: nowrap; margin: 0; }
+.tip-vs .illus-team-chip { padding: 3px 8px; gap: 4px; font-size: 12px; }
+.tip-talk { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 8px; }
+.tip-say { display: flex; align-items: center; gap: 8px; }
+.tip-say.is-right { flex-direction: row-reverse; }
+.tip-say-mark { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #f7f3e6; font-size: 20px; }
+.tip-say-text { padding: 5px 12px; border-radius: 12px; background: rgba(250, 247, 236, 0.97); color: #1b2440; font-size: 14px; font-weight: 800; line-height: 1.5; text-align: left; }
+.is-tip .howto-illus { padding-bottom: 12px; }
+/* スマートフォン縦：見出し・図のまとめ・チーム名・解説役を1行に収める */
+@media (max-width: 480px) {
+  .is-tip .howto-title { font-size: clamp(16px, 4.75vw, 20px); letter-spacing: 0; }
+  .is-tip .howto-illus { padding-left: 6px; padding-right: 6px; }
+  .tip-caption { font-size: clamp(13px, 3.7vw, 15px); }
+  .tip-vs .illus-team-chip { padding: 3px 6px; font-size: 11px; }
+  .tip-vs .illus-team-chip b { letter-spacing: 0; }
+  .tip-speaker { gap: 4px 5px; }
+  .tip-role { font-size: 11.5px; }
+  .tip-lv { padding: 1px 4px; font-size: 11px; }
+}
+
 /* イラスト */
 .illus {
   --cw: clamp(38px, 8vmin, 56px);

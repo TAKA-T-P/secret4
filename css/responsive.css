@@ -28,6 +28,8 @@
   .howto-illus { min-height: 110px; padding: 6px; }
   .howto-slide { padding: 10px; gap: 6px; }
   .howto-text p { margin: 3px 0; line-height: 1.5; }
+  .tip-flow { flex-direction: row; gap: 14px; }
+  .tip-flow .tip-arrow { transform: rotate(-90deg); }
 
   .pass-box { padding: 14px 18px; gap: 8px; }
   .pass-suit { font-size: 44px; }

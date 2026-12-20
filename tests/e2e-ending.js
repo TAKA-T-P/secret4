@@ -95,7 +95,7 @@ async function run(browser, vp, url) {
   });
   await page.locator('.mr-story').click();
   await active(page, 'story');
-  for (let i = 0; i < 9; i++) await page.locator('.st-next').click();
+  for (let i = 0; i < 10; i++) await page.locator('.st-next').click(); // 最後は「NEW MODE！」（勝ち抜きバトルの案内。2.3.1）のページ
   check((await page.locator('.st-next').textContent()) === 'エンディングへ ▶', L + 'last story page leads to ending');
   await page.locator('.st-next').click();
 

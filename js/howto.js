@@ -1,6 +1,6 @@
 /* =========================================================
  * SECRET 4 - howto.js
- * 「あそびかた」スライドの内容（Ver.2.0.0 の新ルール・全28ページ）。
+ * 「あそびかた」スライドの内容（Ver.2.0.0 の新ルール）と、「名探偵の心得」（Ver.2.3.2・全10ページ）。
  * ========================================================= */
 (function (root) {
   'use strict';
@@ -612,6 +612,300 @@
     }
   ];
 
+  /* ================= 名探偵の心得 ～勝つための10のコツ～（Ver.2.3.2） =================
+   * 1つのコツ＝1ページ。文章と図の内容は S4.DETECTIVE_TIPS のデータで持ち、図は TIP_DIAGRAMS が diagram.type ごとに描く。
+   * 図のカードは説明用の静的な表示で、ゲームエンジンにはつながない。数字の正しさは tests/tips.test.js で確かめる。
+   *   speaker … 解説役のCPUのレベル／point … POINT の文／note … 注意書き（あるページだけ）
+   *   手札の配列は左から順。null は裏向き（まだ分からない）、gold は推理で分かった位置（金色の枠）
+   */
+  S4.DETECTIVE_TIPS = [
+    {
+      title: 'カードの並び順に注目しよう',
+      speaker: '1',
+      diagram: { type: 'order', suit: 'heart', label: '相手の手札', before: [null, null, 3, null], after: [1, 2, 3, null], gold: [0, 1],
+        caption: '1枚のカードから、ほかの2枚の数字が分かる！' },
+      text: [
+        '手札は必ず<b>小さい数字から順番</b>に並んでいるよ。',
+        '左から3番目のカードが3なら、その左にあるカードは<b>必ず1と2</b>になるね。',
+        '1枚のカードから、ほかのカードの数字まで分かることがあるんだ！'
+      ],
+      point: '数字が分かったら、その左右のカードにも注目しよう！'
+    },
+    {
+      title: '場札にある数字を消していこう',
+      speaker: '1',
+      diagram: { type: 'eliminate', suit: 'heart', rule: '初心者ルール（1～8）', max: 8, field: [2, 3, 6, 8], hand: [1, 4, 5, 7],
+        fieldLabel: '相手の場札で見つけた数字', fieldNote: '（何回かのターンで見た数字をまとめた図だよ）', handLabel: '相手の手札' },
+      text: [
+        '相手の場札にある数字は、<b>相手の手札には絶対にない</b>よ。',
+        '例えば、初心者ルールで相手の場札が2・3・6・8だと分かったら、残りの<b>1・4・5・7</b>が相手の手札だ！',
+        'このように、ありえない数字を消して答えを見つける方法を<b>「消去法」</b>というんだ。'
+      ],
+      point: 'ペアがそろわなくても、めくった数字は大切な手がかりだよ！'
+    },
+    {
+      title: '2つの手がかりを組み合わせよう',
+      speaker: '2',
+      diagram: { type: 'combine', suit: 'heart', rule: '初心者ルール（1～8）', max: 8, hand: [null, 4, null, null], field: [1, 3], candidates: [1, 2, 3], answer: [2, 4, null, null], gold: [0],
+        handLabel: '相手の手札', fieldLabel: '相手の場札で見つけた数字', candidateLabel: 'いちばん左のカードの候補', caption: '答えは必ず「2」！' },
+      text: [
+        '2番目のカードが4なら、いちばん左のカードは<b>1・2・3のどれか</b>だね。',
+        'でも、相手の場札に1と3があったら、手札の数字ではないことが分かる。',
+        'つまり、いちばん左のカードは<b>必ず2</b>になるんだ！',
+        'いくつかの手がかりを組み合わせると、正解が分かることがあるよ。'
+      ],
+      point: 'なんとなく当てるのではなく、理由を考えて攻撃しよう！'
+    },
+    {
+      title: '相手のターンもよく見ておこう',
+      speaker: '2',
+      diagram: { type: 'list', items: [
+        { icon: '🃏', title: '相手がめくった場札', text: 'その列の人の手札にはない数字が分かる。' },
+        { icon: '🎯', title: '相手が攻撃に成功したカード', text: 'ほかのカードの数字を推理できる。' },
+        { icon: '💥', title: 'ペナルティで表になったカード', text: '相手の手札の数字が分かる。' },
+        { icon: '❌', title: '外れた攻撃の数字', text: 'その位置にはない数字が分かる。' }
+      ], caption: '自分の番ではなくても、ヒントは増えていく！' },
+      text: [
+        '自分の番ではないときも、<b>相手の動きをよく見ておこう</b>。',
+        '相手がめくった場札や、攻撃によって表になったカードは、すべて大切な手がかりになるよ。',
+        '<b>攻撃が外れた数字</b>も覚えておくと、次の推理に役立つんだ。'
+      ],
+      point: '相手のターンは、ヒントを集めるチャンス！'
+    },
+    {
+      title: 'ペアをそろえてガードを手に入れよう',
+      speaker: '3',
+      diagram: { type: 'guard', pair: [{ suit: 'spade', value: 6 }, { suit: 'heart', value: 6 }], items: [
+        { tone: 'good', icon: '🛡️', title: '最初の攻撃', text: '外しても守られる' },
+        { tone: 'bad', icon: '⚠️', title: '2回目以降の攻撃', text: '外すとペナルティ' }
+      ] },
+      text: [
+        'ペアがそろうと<b>ガード</b>が使えるようになるよ。',
+        '一度めくった場札は、<b>数字だけでなく場所も</b>覚えておこう。同じ数字がどこにあるか分かっていたら、積極的にペアをそろえよう！',
+        'また、自分が手札にえらばなかった数字は、<b>自分の場札にある</b>ことも覚えておこう。'
+      ],
+      point: 'ペアをそろえれば、安心して最初の攻撃に挑戦できる！',
+      note: 'ガードで守られるのは、そのターンの最初の攻撃だけ。連続攻撃をするときは注意しよう！'
+    },
+    {
+      title: '連続攻撃は、無理をしない',
+      speaker: '3',
+      diagram: { type: 'list', label: '攻撃に成功したあと、どうする？', items: [
+        { tone: 'good', icon: '⚔️', title: '正解が分かっている', text: 'どんどん連続攻撃しよう！' },
+        { tone: 'mid', icon: '🤔', title: '候補が2つくらいある', text: '残りの手札を見て考えよう。' },
+        { tone: 'bad', icon: '✋', title: 'ほとんど分からない', text: '無理をせず、ターンを終えよう。' }
+      ], danger: { title: '自分の残り手札が1枚なら要注意！', text: 'ガードなしで攻撃を外すと脱落してしまう。' } },
+      text: [
+        '<b>攻撃に成功したら</b>、連続攻撃をするか、ターンを終えるかをえらべるよ。',
+        '次の数字が分かっているなら、どんどん攻撃しよう。でも、あまり自信がないときは、<b>無理をせず次のチャンスを待つ</b>ことも大切だよ。',
+        '次の相手の番で負けそうなときは、思い切って攻撃を続ける作戦もあるね。'
+      ],
+      point: '攻める勇気と、やめる勇気。どちらも大切だ！'
+    },
+    {
+      title: '手札の数字を工夫しよう',
+      speaker: '4',
+      diagram: { type: 'hands', suit: 'spade', rule: '2人対戦・基本ルール（1～10）', max: 10, items: [
+        { label: '小さい数字を集める作戦', hand: [1, 2, 3, 4] },
+        { label: '大きい数字を集める作戦', hand: [7, 8, 9, 10] },
+        { label: '数字をバラバラにする作戦', hand: [1, 4, 6, 9] }
+      ] },
+      text: [
+        '作戦タイムから、すでに勝負は始まっているよ。',
+        '小さい数字を集めたり、大きい数字を集めたり、数字をバラバラにしたり、いろいろな作戦があるね。<b>どの作戦にも、よいところと弱点がある</b>んだ。',
+        '同じ相手と何度も対戦するときは、いつも同じえらび方をしないようにしよう。'
+      ],
+      point: '相手に作戦を読まれないように、手札のえらび方を工夫しよう！'
+    },
+    {
+      title: '表にするカードも考えよう',
+      speaker: '4',
+      diagram: { type: 'reveal', suit: 'spade', rule: '2人対戦・基本ルール（1～10）', max: 10, label: '自分の手札', hand: [1, 4, 9, 10], cases: [
+        { tone: 'bad', label: '3番目の9を表にすると…', known: [null, null, 9, 10], gold: [3], text: '4番目の数字が10だと分かってしまう！' },
+        { tone: 'good', label: '1番目の1を表にすると…', known: [1, null, null, null], gold: [], text: 'この情報だけでは、残り3枚の数字は分からない。' }
+      ] },
+      text: [
+        '攻撃を外してペナルティを受けたときは、自分の手札を1枚表にするよ。このとき、<b>どのカードを表にするか</b>も大切な作戦なんだ。',
+        '例えば、2人対戦の基本ルール（1～10）で3番目のカードが9だと分かると、4番目のカードが10だと分かってしまうね。',
+        '<b>ほかのカードのヒントになりにくいカード</b>をえらぼう。'
+      ],
+      point: '自分の秘密をできるだけ守れるカードをえらぼう！',
+      note: 'どのカードを表にするのがよいかは、相手がすでに知っている情報によって変わるよ。'
+    },
+    {
+      title: '3人対戦では、自分の秘密を守ろう',
+      speaker: '5',
+      diagram: { type: 'three', label: '3人対戦での場札のえらび方（れい）', rows: [
+        { who: '相手A', suit: 'heart', up: { 1: 4 }, text: '1枚めくる' },
+        { who: '相手B', suit: 'diamond', up: { 3: 7 }, text: '1枚めくる' },
+        { who: '自分', suit: 'spade', text: 'めくらない' }
+      ], caption: '相手の情報だけを集める作戦！' },
+      text: [
+        '3人対戦では、自分の場札をめくらずに、<b>相手2人の場札を1枚ずつ</b>めくることもできるよ。',
+        '自分の場札をめくると、相手にも自分の手札のヒントを与えてしまうんだ。自分の場札をめくらずに、<b>相手の情報だけを集める</b>ことも大切な作戦だよ。',
+        'また、<b>どちらの相手を攻撃するか</b>も考えよう！ 手札があと1枚の相手を倒すか、強い相手の手札を減らすか、よく考えてえらぼう。'
+      ],
+      point: '相手の秘密を見破りながら、自分の秘密を守ろう！',
+      note: '自分の場札を使えばペアがそろうときなどは、自分の場札をめくる作戦も有効だよ。'
+    },
+    {
+      title: 'タッグ戦では仲間と協力しよう',
+      speaker: 'MAX',
+      diagram: { type: 'team', talk: [
+        { suit: 'spade', text: '♥の列の左から2番目は、6だったよ！' },
+        { suit: 'club', text: 'じゃあ、覚えている♣の6とペアにできるね！' }
+      ], pair: [{ suit: 'club', value: 6 }, { suit: 'heart', value: 6 }] },
+      text: [
+        'タッグ戦では、1人で考えるだけでなく、<b>仲間と協力する</b>ことが大切だよ。おたがいに覚えている数字や場所を教え合おう。',
+        'どちらの相手を攻撃するか、連続攻撃をするかも<b>相談</b>できるね。',
+        '自分が脱落しても、仲間にアドバイスすることができるよ。<b>仲間が勝てば、チームの勝利だ！</b>'
+      ],
+      point: '最後まであきらめず、仲間と力を合わせよう！'
+    }
+  ];
+
+  /** 最後のページの次に出すメッセージ（ページ数には数えない） */
+  S4.DETECTIVE_TIPS_END = { title: '君も名探偵を目指そう！', text: '10のコツを使って、実際のバトルに挑戦してみよう！' };
+
+  function tipLabel(text, cls) {
+    return h('div', { class: 'tip-label' + (cls ? ' ' + cls : ''), ruby: text });
+  }
+  function tipCaption(text) {
+    return h('div', { class: 'tip-caption', ruby: text });
+  }
+  function tipArrow() {
+    return h('div', { class: 'tip-arrow', text: '▼', 'aria-hidden': 'true' });
+  }
+  /** 手札4枚など（必ず横1列）。分からないカードは裏面の「4」を「？」にする（数字の4とまちがえないため） */
+  function tipCards(suit, values, gold) {
+    return h('div', { class: 'tip-cards' }, values.map(function (v, i) {
+      const el = card(suit, v, { back: S4.getSuit(suit).color, cls: gold && gold.indexOf(i) >= 0 ? 'glow-gold' : '' });
+      if (v == null) el.querySelector('.back-emblem').textContent = '?';
+      return el;
+    }));
+  }
+  /** 数字の一覧。out＝ありえない数字（取り消し線）、ほかは金色で強調 */
+  function tipNumbers(numbers, out) {
+    return h('div', { class: 'tip-nums' }, numbers.map(function (n) {
+      return out.indexOf(n) >= 0 ? h('s', { class: 'tip-num is-out', text: String(n) }) : h('b', { class: 'tip-num is-left', text: String(n) });
+    }));
+  }
+  function tipGroup(children, cls) {
+    return h('div', { class: 'tip-group' + (cls ? ' ' + cls : '') }, children);
+  }
+  function tipItem(it) {
+    return h('div', { class: 'tip-item' + (it.tone ? ' is-' + it.tone : '') }, [
+      h('span', { class: 'tip-item-icon', text: it.icon, 'aria-hidden': 'true' }),
+      h('span', { class: 'tip-item-body' }, [h('b', { ruby: it.title }), h('span', { ruby: it.text })])
+    ]);
+  }
+  function tipPair(pair) {
+    return h('div', { class: 'tip-cards' }, pair.map(function (c) { return field(c.suit, c.value, 'glow-gold'); }));
+  }
+
+  const TIP_DIAGRAMS = {
+    order: function (d) {
+      return [
+        tipLabel(d.label),
+        h('div', { class: 'tip-flow' }, [tipCards(d.suit, d.before), tipArrow(), tipCards(d.suit, d.after, d.gold)]),
+        tipCaption(d.caption)
+      ];
+    },
+    eliminate: function (d) {
+      const all = [];
+      for (let n = 1; n <= d.max; n++) all.push(n);
+      return [
+        tipLabel(d.rule, 'is-rule'),
+        h('div', { class: 'tip-flow' }, [
+          tipGroup([tipLabel(d.fieldLabel), tipCards(d.suit, d.field), tipLabel(d.fieldNote, 'is-note')]),
+          tipArrow(),
+          tipGroup([tipNumbers(all, d.field), tipLabel(d.handLabel), tipCards(d.suit, d.hand, [0, 1, 2, 3])])
+        ])
+      ];
+    },
+    combine: function (d) {
+      return [
+        tipLabel(d.rule, 'is-rule'),
+        h('div', { class: 'tip-flow' }, [
+          h('div', { class: 'tip-clues' }, [
+            tipGroup([tipLabel(d.handLabel), tipCards(d.suit, d.hand)]),
+            tipGroup([tipLabel(d.fieldLabel), tipCards(d.suit, d.field)])
+          ]),
+          tipArrow(),
+          tipGroup([tipLabel(d.candidateLabel), tipNumbers(d.candidates, d.field), tipCards(d.suit, d.answer, d.gold)])
+        ]),
+        tipCaption(d.caption)
+      ];
+    },
+    list: function (d) {
+      return [
+        d.label ? tipLabel(d.label) : null,
+        h('div', { class: 'tip-items' }, d.items.map(tipItem)),
+        d.danger ? h('div', { class: 'tip-danger' }, [h('b', { ruby: d.danger.title }), h('span', { ruby: d.danger.text })]) : null,
+        d.caption ? tipCaption(d.caption) : null
+      ];
+    },
+    guard: function (d) {
+      return [
+        h('div', { class: 'tip-pair' }, [tipPair(d.pair), h('div', { class: 'illus-shield illus-shield-sm', html: S4.Effects.ICONS.shield })]),
+        tag('PAIR GET！ ＋ GUARD', 'gold big'),
+        h('div', { class: 'tip-items' }, d.items.map(tipItem))
+      ];
+    },
+    hands: function (d) {
+      return [
+        tipLabel(d.rule, 'is-rule'),
+        h('div', { class: 'tip-hands' }, d.items.map(function (it) { return tipGroup([tipLabel(it.label), tipCards(d.suit, it.hand)]); }))
+      ];
+    },
+    reveal: function (d) {
+      return [
+        tipLabel(d.rule, 'is-rule'),
+        tipGroup([tipLabel(d.label), tipCards(d.suit, d.hand)]),
+        h('div', { class: 'tip-hands' }, d.cases.map(function (c) {
+          return tipGroup([tipLabel(c.label), tipCards(d.suit, c.known, c.gold), h('div', { class: 'tip-result', ruby: c.text })], 'is-' + c.tone);
+        }))
+      ];
+    },
+    three: function (d) {
+      const n = perRow(3);
+      return [
+        tipLabel(d.label),
+        h('div', { class: 'illus-field tip-three' }, d.rows.map(function (r) {
+          return h('div', { class: 'tip-three-row' + (r.up ? '' : ' is-self') }, [
+            h('b', { text: r.who }),
+            fieldRow(r.suit, { count: n, up: r.up, state: r.up ? null : 'dim' }),
+            h('span', { text: r.text })
+          ]);
+        })),
+        tipCaption(d.caption)
+      ];
+    },
+    team: function (d) {
+      const sides = S4.TEAMS.map(function (t) {
+        const marks = t.members.map(function (m) { return suitMark(S4.suitFor(4, m).key); });
+        return h('div', { class: 'illus-team-chip team-' + t.id }, [h('b', { text: t.label }), h('span', {}, [marks[0], '＋', marks[1]])]);
+      });
+      return [
+        h('div', { class: 'illus-team-legend tip-vs' }, [sides[0], h('b', { text: 'VS' }), sides[1]]),
+        h('div', { class: 'tip-talk' }, d.talk.map(function (t, i) {
+          return h('div', { class: 'tip-say' + (i % 2 ? ' is-right' : '') }, [h('span', { class: 'tip-say-mark' }, [suitMark(t.suit)]), h('span', { class: 'tip-say-text', ruby: t.text })]);
+        })),
+        h('div', { class: 'tip-pair' }, [tipPair(d.pair), tag('PAIR GET！', 'gold big')])
+      ];
+    }
+  };
+
+  // 心得も、ほかのページと同じ並び（S4.HOWTO_SLIDES）に入れる。tip があるページは、解説役・POINT・注意書きも表示する（ui.js）
+  S4.DETECTIVE_TIPS.forEach(function (t) {
+    S4.HOWTO_SLIDES.push({
+      title: t.title,
+      illus: function () { return h('div', { class: 'illus tip-illus tip-' + t.diagram.type }, TIP_DIAGRAMS[t.diagram.type](t.diagram)); },
+      text: t.text,
+      tip: t
+    });
+  });
+
   /**
    * あそびかたの項目。タイトルの「あそびかた」で項目を選び、その項目のページだけを読む。
    * slides はページのタイトル（S4.HOWTO_SLIDES の title）。同じページを複数の項目に入れてよい。
@@ -628,7 +922,10 @@
     { id: 'cpu', icon: '🤖', title: 'CPU対戦', desc: 'CPU対戦・混合対戦・CPUの強さと設定・勝ち抜きバトル',
       slides: ['CPU対戦・混合対戦', 'CPUの強さ・設定', '勝ち抜きバトル'] },
     { id: 'mission', icon: '🕵️', title: '名探偵への道', desc: 'ステージ・3つのミッション・★と探偵ランク',
-      slides: ['名探偵への道', '3つのミッション', '★・事件ファイル・探偵ランク'] }
+      slides: ['名探偵への道', '3つのミッション', '★・事件ファイル・探偵ランク'] },
+    // 名探偵の心得（Ver.2.3.2）：tips＝ページ番号・ボタン・最後のメッセージを心得用にする
+    { id: 'tips', icon: '💡', title: '名探偵の心得', desc: '勝つための10のコツ', tips: true,
+      slides: S4.DETECTIVE_TIPS.map(function (t) { return t.title; }) }
   ];
 
   S4.HOWTO_CATEGORIES = CATEGORY_DEFS.map(function (c) {
@@ -637,6 +934,6 @@
       if (i < 0) throw new Error('howto: unknown slide ' + t);
       return i;
     });
-    return { id: c.id, icon: c.icon, title: c.title, desc: c.desc, pages: pages };
+    return { id: c.id, icon: c.icon, title: c.title, desc: c.desc, pages: pages, tips: !!c.tips };
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

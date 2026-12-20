@@ -319,10 +319,10 @@ async function run() {
     await page.locator('.title-btn[data-menu="howto"]').click();
     await page.waitForSelector('#screen-howto.is-active');
     const howtoTotal = await page.evaluate(() => S4.HOWTO_SLIDES.length);
-    check(howtoTotal === 29, 'howto has 29 slides (Ver.2.3.1：勝ち抜きバトルのページを含む)');
+    check(howtoTotal === 39, 'howto has 39 slides (Ver.2.3.2：名探偵の心得の10ページを含む)');
     // 項目の一覧（基本ルール・推理アタック・3人対戦・4人対戦・CPU対戦・名探偵への道）
     const cats = await page.evaluate(() => S4.HOWTO_CATEGORIES.map((c) => ({ id: c.id, n: c.pages.length })));
-    check(cats.map((c) => c.id).join() === 'basic,attack,three,tag,cpu,mission', 'howto categories ' + cats.map((c) => c.id).join());
+    check(cats.map((c) => c.id).join() === 'basic,attack,three,tag,cpu,mission,tips', 'howto categories ' + cats.map((c) => c.id).join());
     const covered = await page.evaluate(() => { const u = new Set(); S4.HOWTO_CATEGORIES.forEach((c) => c.pages.forEach((p) => u.add(p))); return u.size; });
     check(covered === howtoTotal, 'every howto slide belongs to a category ' + covered);
     check(await page.locator('#howto-menu').isVisible() && !(await page.locator('#howto-view').isVisible()), 'howto opens with category menu');
@@ -352,9 +352,11 @@ async function run() {
     // 最後の項目の最後のページ →「項目一覧へ」
     await page.locator('.howto-cat[data-cat="mission"]').click();
     for (let i = 1; i < cats[5].n; i++) await page.locator('#howto-next').click();
-    check((await page.locator('#howto-next').textContent()) === '項目一覧へ', 'last category last page → menu button');
+    check(/次の項目：名探偵の心得/.test(await page.locator('#howto-next').textContent()), 'mission last page shows tips category');
     await page.locator('#howto-next').click();
-    check(await page.locator('#howto-menu').isVisible(), 'howto menu after last category');
+    check((await page.locator('#howto-heading').textContent()) === '名探偵の心得' && (await page.locator('#howto-page').textContent()) === '01 / 10', 'tips category opened'); // 中身は e2e-tips.js
+    await page.locator('#howto-close2').click();
+    check(await page.locator('#howto-menu').isVisible(), 'howto menu after tips');
     await page.locator('#howto-close').click();
     await page.waitForSelector('#screen-title.is-active');
 

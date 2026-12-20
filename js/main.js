@@ -236,6 +236,7 @@
       UI.renderHowto(function () { self.goTitle(); }, {
         onTutorial: function () { self.startTutorial('howto'); },
         tutorialDone: function () { return S4.TutorialStorage.load().completed; },
+        onCpu: function () { self.goSetup('cpu'); }, // 名探偵の心得の最後（2.3.2）。自動では始めない
         openCat: openCat || null
       });
       this.show('howto');

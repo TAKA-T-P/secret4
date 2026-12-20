@@ -254,7 +254,7 @@ async function runViewport(browser, vp) {
       return !t.hidden && !!(t.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
     });
     check(order, label + 'tutorial button above the categories');
-    check(await page.locator('.howto-cat').count() === 6, label + '6 howto categories');
+    check(await page.locator('.howto-cat').count() === 7, label + '7 howto categories');
     await shot(page, '03-howto');
     // 導入画面の「もどる」→ あそびかたへ
     await page.locator('.howto-tut-btn').click();
