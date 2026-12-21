@@ -38,7 +38,8 @@
    *   enemyRowInference      相手の列に数字がある確率を手札候補から推定する
    *   flipProtectOwnRow      自分側の列（タッグ戦は自分のチームの2列）の未公開の場札をなるべくめくらない（手札の手がかりを相手に与えない）。
    *                          3人対戦は相手2人の列を優先、2人対戦・タッグ戦は一度めくった場札を優先する。
-   *                          ペアが確実に揃うときと、めくっても手札の情報が増えないときは例外
+   *                          ペアが確実に揃うときと、めくっても手札の情報が増えないときは例外。
+   *                          true = すべての対戦、'3players' = 3人対戦だけ（Lv.3・Lv.4）
    *   teamAware              タッグ戦で味方の生存状況に応じて連続攻撃の基準を調整する
    */
   S4.CPU_PROFILE_DEFAULTS = {
@@ -124,7 +125,8 @@
       handStrategy: 'random',
       penaltyStrategy: 'edges',
       flipRowLogic: true,
-      flipEnemyFirst: 0.5
+      flipEnemyFirst: 0.5,
+      flipProtectOwnRow: '3players'
     },
     4: { // 旧Lv.3
       name: '敏腕探偵',
@@ -139,6 +141,7 @@
       flipRowLogic: true,
       flipEnemyFirst: 0.8,
       flipTargetAware: true,
+      flipProtectOwnRow: '3players',
       teamAware: true
     },
     5: { // 旧Lv.4

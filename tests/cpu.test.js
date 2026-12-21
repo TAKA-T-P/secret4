@@ -768,10 +768,11 @@ test('2枚目の推理：自分の列の数字の構成（使用数字−手札�
   });
 });
 
-test('Lv.5・MAX の3人対戦：自分の列の未公開の場札は、ペアが確実・情報が増えない・ほかに選べないときだけめくる', function () {
+test('Lv.3～MAX の3人対戦：自分の列の未公開の場札は、ペアが確実・情報が増えない・ほかに選べないときだけめくる', function () {
   const n = { flips: 0, own: 0, seen: 0, pair: 0, exposed: 0, forced: 0 };
-  for (let seed = 1; seed <= 300; seed++) {
-    const m = makeGame({ players: 3, levels: [['MAX', 'MAX', 'MAX'], ['1', '3', 'MAX'], ['5', 'MAX', 'MAX']][seed % 3], seed: seed, rule: seed % 4 ? 'basic' : 'beginner', first: seed % 3 });
+  const byLevel = {};
+  for (let seed = 1; seed <= 500; seed++) {
+    const m = makeGame({ players: 3, levels: [['MAX', 'MAX', 'MAX'], ['1', '3', 'MAX'], ['5', 'MAX', 'MAX'], ['3', '3', '4'], ['4', '2', '4']][seed % 5], seed: seed, rule: seed % 4 ? 'basic' : 'beginner', first: seed % 3 });
     const d = startAll(m);
     let steps = 0;
     while (m.g.phase !== P.GAME_OVER && steps++ < 600) {
@@ -782,7 +783,10 @@ test('Lv.5・MAX の3人対戦：自分の列の未公開の場札は、ペア�
         const me = plan.actor;
         const cpu = m.cpus[me];
         const slot = g.center[plan.slot];
+        const lv = byLevel[cpu.profile.level] = byLevel[cpu.profile.level] || { flips: 0, own: 0 };
+        lv.flips++;
         if (slot.ownerId === me) {
+          lv.own++;
           n.own++;
           const first = g.center.find(function (s) { return s.faceUp && !s.matched; });
           const legal = g.getLegalMemorySlots();
@@ -799,7 +803,9 @@ test('Lv.5・MAX の3人対戦：自分の列の未公開の場札は、ペア�
     }
   }
   ok(n.flips > 1000 && n.seen > 0 && n.pair > 0, JSON.stringify(n));
-  ok(n.own < n.flips * 0.2, JSON.stringify(n));
+  eq(Object.keys(byLevel).sort(), ['3', '4', '5', 'MAX']);
+  Object.keys(byLevel).forEach(function (k) { ok(byLevel[k].own < byLevel[k].flips * 0.2, 'Lv.' + k + ' ' + JSON.stringify(byLevel[k])); });
+  if (process.env.SHOW) console.log(JSON.stringify(byLevel));
   if (process.env.SHOW) console.log(JSON.stringify(n));
 });
 
@@ -815,7 +821,7 @@ test('Lv.5・MAX の2人対戦・タッグ戦：自分側の未公開の場札�
       let steps = 0;
       while (g.phase !== P.GAME_OVER && steps++ < 800) {
         const plan = d.plan();
-        if (plan.kind === 'flip' && m.cpus[plan.actor].profile.flipProtectOwnRow) {
+        if (plan.kind === 'flip' && m.cpus[plan.actor].profile.flipProtectOwnRow === true) {
           const me = plan.actor;
           const mine = function (s) { return s.ownerId === me || g.isTeammate(me, s.ownerId); };
           const slot = g.center[plan.slot];
@@ -841,8 +847,8 @@ test('Lv.5・MAX の2人対戦・タッグ戦：自分側の未公開の場札�
   });
 });
 
-test('自分の列を守る設定は Lv.5 と Lv.MAX だけ', function () {
-  eq(S4.CPU_LEVELS.filter(function (lv) { return S4.cpuProfile(lv).flipProtectOwnRow; }), ['5', 'MAX']);
+test('自分の列を守る設定：Lv.5 と Lv.MAX はすべての対戦、Lv.3 と Lv.4 は3人対戦だけ', function () {
+  eq(S4.CPU_LEVELS.map(function (lv) { return S4.cpuProfile(lv).flipProtectOwnRow; }), [false, false, '3players', '3players', true, true]);
 });
 
 console.log('\n[CPU 設定]');

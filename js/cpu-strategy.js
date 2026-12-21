@@ -343,8 +343,9 @@
    *   与えない：相手の列の場札、すでに一度めくられた場札、持ち主の手札がもう公開情報だけで確定している列（脱落者を含む）
    */
   function ownRowLeak(cpu, ctx, all, step) {
-    if (!cpu.profile.flipProtectOwnRow) return null;
     const view = ctx.view;
+    const protect = cpu.profile.flipProtectOwnRow;
+    if (!protect || (protect === '3players' && view.players.length !== 3)) return null;
     const exposed = {};
     const leak = function (i) {
       if (!isOwnGroup(ctx, i) || cpu.memory.isKnownSlot(i)) return false;
