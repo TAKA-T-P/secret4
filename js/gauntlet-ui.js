@@ -169,7 +169,10 @@
       const ally = i === 1 ? run.opponents[0][0] : null;
       return h('li', { class: 'gcl-row' }, [
         h('span', { class: 'gcl-round', text: r.label }),
-        h('span', { class: 'gcl-foe', text: opp.map(who).join('・') + (ally ? '（味方 ' + who(ally) + '）' : '') }),
+        h('span', { class: 'gcl-foe' }, [
+          opp.map(who).join('・'),
+          ally ? h('span', { class: 'gcl-ally', text: '（味方 ' + who(ally) + '）' }) : null // 味方は相手の下の行に表示
+        ]),
         h('span', { class: 'gcl-win', text: 'WIN' })
       ]);
     }));

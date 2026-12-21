@@ -298,6 +298,8 @@ async function run(browser, vp, full) {
   await shot('07a-congratulation');
   await page.waitForTimeout(1500);
   check(await page.locator('.gt-congrats').getAttribute('aria-label') === 'CONGRATULATION!', L + 'CONGRATULATION!');
+  const rows = await page.evaluate(() => Array.from(document.querySelectorAll('.gcl-foe')).map((e) => { const r = document.createRange(); r.selectNodeContents(e.firstChild); const a = e.querySelector('.gcl-ally'); const b = a && a.getBoundingClientRect(); return a ? { below: b.top >= r.getBoundingClientRect().bottom - 3, inside: a.scrollWidth <= a.clientWidth + 1 && b.right <= innerWidth, text: a.textContent } : null; }));
+  check(rows.length === 4 && rows.every((x, i) => (i === 1 ? x && x.below && x.inside && /^（味方 .+）$/.test(x.text) : !x)), L + '2回戦の味方は、相手の下の行に表示 ' + JSON.stringify(rows));
   const foes = await page.evaluate(() => S4.App.gauntlet.opponents.flat().sort());
   check(JSON.stringify(foes) === JSON.stringify(['1', '2', '3', '4', '5', 'MAX']), L + '6人と1回ずつ ' + foes);
   const ids = await page.evaluate(() => JSON.parse(localStorage.getItem('secret4.records.v1')).achievements.unlockedIds);
