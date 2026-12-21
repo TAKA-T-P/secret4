@@ -1034,6 +1034,7 @@
         if (a.bubble) {
           d.appendChild(a.bubble);
           d.classList.add('has-bubble');
+          d.classList.toggle('bubble-over', !!a.bubbleOver);
         }
         if (ph === P.GAME_OVER) {
           d.classList.add('dock-over');
@@ -2083,6 +2084,7 @@
       a.bubblePri = pr;
       a.dock.appendChild(a.bubble);
       a.dock.classList.add('has-bubble');
+      this._fitBubble(a);
       const bubble = a.bubble;
       const self = this;
       this.sch.set(function () {
@@ -2093,10 +2095,38 @@
       return line;
     }
 
+    /**
+     * セリフ全体が案内欄に収まるように、文字の大きさを決める（2.3.2）。
+     * 低い案内欄（1行）で 10px より小さくなるときは、折り返して名前の行に重ねて表示する。
+     * offsetWidth などは座席の回転の影響を受けないので、どの席でも同じ計算でよい。
+     */
+    _fitBubble(a) {
+      const el = a.bubble;
+      const tx = el.querySelector('.sb-text');
+      const dock = a.dock;
+      const info = a.root.querySelector('.pa-info');
+      const shrink = function (min, maxH) {
+        const ok = function () { return tx.scrollWidth <= tx.clientWidth && el.offsetHeight <= maxH && el.scrollHeight <= el.clientHeight + 1; };
+        let f = parseFloat(getComputedStyle(el).fontSize);
+        while (!ok() && f > min) {
+          f = Math.max(min, f - 0.5);
+          el.style.fontSize = f + 'px';
+        }
+        return ok();
+      };
+      const oneLine = getComputedStyle(tx).whiteSpace === 'nowrap';
+      if (shrink(oneLine ? 10 : 9, dock.clientHeight) || !oneLine || !info || info.offsetTop >= dock.offsetTop) return;
+      a.bubbleOver = true;
+      dock.classList.add('bubble-over');
+      el.style.fontSize = '';
+      shrink(9, dock.offsetTop + dock.offsetHeight - info.offsetTop);
+    }
+
     _clearBubble(a) {
       if (a.bubble && a.bubble.parentNode) a.bubble.parentNode.removeChild(a.bubble);
-      if (a.dock) a.dock.classList.remove('has-bubble');
+      if (a.dock) a.dock.classList.remove('has-bubble', 'bubble-over');
       a.bubble = null;
+      a.bubbleOver = false;
       a.bubbleUntil = 0;
     }
 

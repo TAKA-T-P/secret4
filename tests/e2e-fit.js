@@ -1,10 +1,12 @@
 /* SECRET 4 - 低い画面での表示のブラウザテスト（Ver.2.3.1・Playwright）
- *   node tests/e2e-fit.js [webkit|chromium] [出力フォルダ] [1/3 のように書くと、画面サイズを分けて実行] [story|battle（どちらかだけ実行）]
+ *   node tests/e2e-fit.js [webkit|chromium] [出力フォルダ] [1/3 のように書くと、画面サイズを分けて実行] [story|battle|spectate（その部分だけ実行。battle は spectate を含む）]
  * 1. ストーリーの全ページ：特別な表示（アイテム獲得・4つの秘宝・認定）が本文の枠に隠れず、はみ出さない。
  *    「13 / 13」「事件ファイルに戻る」「スキップ」が1行で、画面の中にある（ふりがなON／OFF）
  * 2. ペナルティの操作ボックスが、そのプレイヤーの手札に重ならず、画面からはみ出さない（2～4人・全員の席・チュートリアル）
  * 3. 3～4人対戦のバナー（「ファントム②　連続攻撃！」など）の文字が枠で切れず、画面からはみ出さない（全員の向き）
  * 4. CPUの行動の案内（「めくるカードをえらんでいます」など）が、操作欄で切れない。縦並びのエリアでは1行（2.3.2）
+ * 5. CPUのセリフの吹き出しが、すべての席・すべてのセリフで切れず、「…」で省略されない（2.3.2）
+ * 6. 人間が全員脱落したときの画面（ELIMINATED...）が、スクロールなしで画面内に収まる（個人戦・タッグ戦・ふりがなON／OFF）（2.3.2）
  * 375×517 は、ブラウザの上下のバーが出ている iPhone（4.7インチ）の大きさ。
  */
 'use strict';
@@ -123,6 +125,7 @@ async function penalty(browser, size, mode, count, tutorial) {
     if (size[1] === 517) { await page.waitForTimeout(400); await page.screenshot({ path: path.join(outDir, `${engineName}-fit-banner-${mode}-${count}p.png`) }); }
   }
   await cpuGuide(page, size, mode, count, tutorial);
+  if (!tutorial) await cpuSpeech(page, size, mode, count);
   await winScreen(page, size, mode, count, tutorial);
   await page.close();
 }
@@ -165,6 +168,57 @@ async function cpuGuide(page, size, mode, count, tutorial) {
   }
 }
 
+/** CPUのセリフの吹き出し（2.3.2）：すべてのCPUの席で、全キャラクターのセリフが案内欄から切れず、省略されない */
+async function cpuSpeech(page, size, mode, count) {
+  for (let i = mode === 'cpu' ? 1 : 0; i < count; i++) {
+    const r = await page.evaluate((pi) => {
+      const B = S4.App.battle; const g = B.game; const p = g.players[pi]; const area = B.areas[pi]; const bad = []; let n = 0; let min = 99;
+      const old = [p.type, g.currentPlayerIndex, g.phase, B.locked, area.char, S4.Dialogue.pick, S4.FxPrefs.speech];
+      const lines = new Set();
+      Object.values(S4.CPU_DIALOGUE).forEach((c) => Object.values(c).forEach((a) => a.forEach((t) => lines.add(t))));
+      B._isCpu = () => true; area.root.classList.add('is-cpu');
+      p.type = 'cpu'; area.char = area.char || { id: 'fox' }; S4.FxPrefs.speech = true; B.locked = true;
+      const root = B.root.getBoundingClientRect(); const dock = area.dock;
+      const inside = (x, y) => x.left >= y.left - 0.6 && x.right <= y.right + 0.6 && x.top >= y.top - 0.6 && x.bottom <= y.bottom + 0.6;
+      // 自分のターン（行動の案内の上）と、相手のターン（順番待ちの上）
+      [[pi, 'attack_target'], [(pi + 1) % g.players.length, 'memory_first']].forEach(([cur, ph]) => {
+        g.currentPlayerIndex = cur; g.phase = ph; B._clearBubble(area); B.render();
+        lines.forEach((t) => {
+          S4.Dialogue.pick = () => t;
+          B._clearBubble(area); B._say(pi, 'win');
+          const el = area.bubble; el.style.animation = 'none'; const tx = el.querySelector('.sb-text');
+          const range = document.createRange(); range.selectNodeContents(tx);
+          const b = el.getBoundingClientRect(); const d = dock.getBoundingClientRect(); const f = parseFloat(getComputedStyle(el).fontSize);
+          n++; min = Math.min(min, f); const w = [];
+          if (!inside(range.getBoundingClientRect(), b) || tx.scrollWidth > tx.clientWidth) w.push('文字切れ');
+          if (!inside(b, dock.classList.contains('bubble-over') ? area.root.querySelector('.pa-inner').getBoundingClientRect() : d)) w.push('案内欄で切れる');
+          if (!inside(b, root)) w.push('画面の外');
+          if (Array.from(area.root.querySelectorAll('.hand-card, .field-card')).some((c) => { const k = c.getBoundingClientRect(); return Math.min(k.right, b.right) - Math.max(k.left, b.left) > 1 && Math.min(k.bottom, b.bottom) - Math.max(k.top, b.top) > 1; })) w.push('カードに重なる');
+          if (f < 8.5) w.push('小さすぎ');
+          if (w.length) bad.push(t + ' ' + w.join('・') + ' ' + [el.offsetWidth, el.offsetHeight, dock.offsetWidth, dock.offsetHeight, f]);
+        });
+      });
+      B._clearBubble(area);
+      [p.type, g.currentPlayerIndex, g.phase, B.locked, area.char, S4.Dialogue.pick, S4.FxPrefs.speech] = old;
+      delete B._isCpu; B.render();
+      return { n, min, badCount: bad.length, bad: bad.slice(0, 3), cls: area.root.className, dock: [dock.offsetWidth, dock.offsetHeight] };
+    }, i);
+    check(r.n > 300 && !r.badCount, `${size.join('×')} ${mode} ${count}人 ${i + 1}P CPUのセリフ ` + JSON.stringify(r));
+    if (process.env.FIT_LOG) console.log('speech', size.join('x'), mode, count, i + 1, JSON.stringify(r));
+    if (size[0] === 375 && mode === 'versus') {
+      await page.evaluate((pi) => {
+        const B = S4.App.battle; const a = B.areas[pi]; const g = B.game; g.currentPlayerIndex = pi; g.phase = 'attack_target'; B.render();
+        const old = [a.char, S4.Dialogue.pick, S4.FxPrefs.speech, g.players[pi].type];
+        a.char = { id: 'fox' }; S4.Dialogue.pick = () => '手がかりを組み合わせてみよう。'; S4.FxPrefs.speech = true; g.players[pi].type = 'cpu';
+        B._say(pi, 'win'); a.bubble.style.animation = 'none';
+        [a.char, S4.Dialogue.pick, S4.FxPrefs.speech, g.players[pi].type] = old;
+      }, i);
+      await page.screenshot({ path: path.join(outDir, `${engineName}-fit-speech-${size.join('x')}-${count}p-P${i + 1}.png`) });
+      await page.evaluate((pi) => { const B = S4.App.battle; B._clearBubble(B.areas[pi]); }, i);
+    }
+  }
+}
+
 /** 勝敗の画面（2.3.2）：一番長い名前・セリフ・バッジでも、どの席の向きでも、枠が画面内に収まり、タイトルが1行で、ボタンが押せる */
 async function winScreen(page, size, mode, count, tutorial) {
   const tag = count === 4;
@@ -199,14 +253,40 @@ async function winScreen(page, size, mode, count, tutorial) {
     if (rot === 0 && main === mains[0]) { await page.waitForTimeout(500); await page.screenshot({ path: path.join(outDir, `${engineName}-fit-win-${size.join('x')}-${mode}${tutorial ? '-tut' : ''}-${count}p.png`) }); }
   }
 }
+
+/** 人間が全員脱落したときの選択の画面（2.3.2）：文とボタンがすべて、スクロールなしで画面内に見える */
+async function spectate(browser, size, furigana) {
+  const page = await open(browser, size, furigana);
+  for (const [tag, noAgain] of [[true, false], [false, false], [true, true], [false, true]]) {
+    const r = await page.evaluate(([t, n]) => {
+      S4.UI.closeModal(); S4.UI.spectateDialog(0, { tag: t, noAgain: n });
+      const box = document.querySelector('.spectate-box'); box.style.animation = 'none'; document.getElementById('modal').style.animation = 'none';
+      const b = box.getBoundingClientRect(); const bad = [];
+      if (b.left < 0 || b.right > innerWidth || b.top < 0 || b.bottom > innerHeight) bad.push('枠が画面の外');
+      if (box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1) bad.push('スクロールになる');
+      const btns = Array.from(box.querySelectorAll('.menu-item'));
+      if (btns.length !== (n ? 2 : 3)) bad.push('ボタンの数');
+      btns.forEach((e) => {
+        const x = e.getBoundingClientRect();
+        if (!e.contains(document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2))) bad.push('押せない ' + e.textContent);
+        if (e.scrollWidth > e.clientWidth || x.height < 44) bad.push('ボタンの文字・高さ ' + e.textContent);
+      });
+      return { bad, box: [box.offsetWidth, box.offsetHeight, box.scrollHeight] };
+    }, [tag, noAgain]);
+    check(!r.bad.length, `${size.join('×')} ふりがな${furigana ? 'ON' : 'OFF'} 全員脱落の画面 ${tag ? 'タッグ戦' : '個人戦'}${noAgain ? '（勝ち抜き）' : ''} ` + JSON.stringify(r));
+    if (tag && !noAgain) await page.screenshot({ path: path.join(outDir, `${engineName}-fit-spectate-${size.join('x')}${furigana ? '' : '-off'}.png`) });
+  }
+  await page.close();
+}
 const scrolls = [];
 
 (async () => {
   const browser = await { chromium, webkit }[engineName].launch();
   const guard = async (name, fn) => { try { await fn(); } catch (e) { check(false, name + ' ' + e.message.split('\n').slice(0, 3).join(' / ')); } };
   for (const s of SIZES) {
-    if (process.argv[5] !== 'battle') for (const f of [true, false]) await guard(s.join('×') + ' story', () => story(browser, s, f));
-    if (process.argv[5] !== 'story') for (const [m, c, t] of [['versus', 3], ['versus', 4], ['cpu', 2], ['cpu', 2, true], ['cpu', 3], ['cpu', 4]]) await guard(s.join('×') + ' ' + m + c, () => penalty(browser, s, m, c, t));
+    if (!['battle', 'spectate'].includes(process.argv[5])) for (const f of [true, false]) await guard(s.join('×') + ' story', () => story(browser, s, f));
+    if (process.argv[5] !== 'story') for (const f of [true, false]) for (const z of s[0] === 667 ? [s, [667, 315], [568, 270]] : [s]) await guard(z.join('×') + ' spectate', () => spectate(browser, z, f));
+    if (!['story', 'spectate'].includes(process.argv[5])) for (const [m, c, t] of [['versus', 3], ['versus', 4], ['cpu', 2], ['cpu', 2, true], ['cpu', 3], ['cpu', 4]]) await guard(s.join('×') + ' ' + m + c, () => penalty(browser, s, m, c, t));
   }
   await browser.close();
   console.log('勝敗の画面でスクロールになる組み合わせ：' + (scrolls.join('、') || 'なし'));

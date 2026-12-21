@@ -140,12 +140,20 @@
 /* 吹き出しを表示している間は、案内欄の文字（待機中など）を隠して重ならないようにする */
 .pa-dock.has-bubble > :not(.speech-bubble) { visibility: hidden; }
 .speech-bubble.sb-out { animation: bubble-out 0.18s ease-in forwards; }
-@keyframes bubble-in { from { transform: translateY(-50%) scale(0.8); opacity: 0; } to { transform: translateY(-50%) scale(1); opacity: 1; } }
-@keyframes bubble-out { to { transform: translateY(-50%) scale(0.9); opacity: 0; } }
-/* 案内欄が低い（縦積みのエリア）ときは1行で表示（収まらない分は…） */
+@keyframes bubble-in { from { transform: translateY(var(--sb-y, -50%)) scale(0.8); opacity: 0; } to { transform: translateY(var(--sb-y, -50%)) scale(1); opacity: 1; } }
+@keyframes bubble-out { to { transform: translateY(var(--sb-y, -50%)) scale(0.9); opacity: 0; } }
+/* 横並びのエリア：案内欄の高さは中の案内の文だけなので、セリフの間はエリアの高さいっぱいに広げて、吹き出しの上下が切れないようにする（2.3.2） */
+.battle .pa.al-wide .pa-dock.has-bubble { align-self: stretch; }
+.al-wide .speech-bubble { padding: 4px 6px; }
+.speech-bubble .sb-text { text-wrap: balance; }
+/* 案内欄が低い（縦積みのエリア）ときは1行で表示（収まらない分は battle.js の _fitBubble が文字を小さくする） */
 .al-tall .speech-bubble, .lay-tall .speech-bubble, .mode-stack .speech-bubble { padding: 0 8px; font-size: 12px; line-height: 1.4; border-radius: 8px; }
 .al-tall .speech-bubble .sb-text, .lay-tall .speech-bubble .sb-text, .mode-stack .speech-bubble .sb-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .al-tall .speech-bubble::before, .lay-tall .speech-bubble::before, .mode-stack .speech-bubble::before { display: none; }
+/* 1行では文字が小さくなりすぎる狭いエリア：折り返して、上の名前の行に重ねて表示する（2.3.2） */
+.battle .pa .pa-dock.has-bubble.bubble-over { overflow: visible; }
+.pa-dock.bubble-over .speech-bubble { --sb-y: 0%; top: auto; bottom: 0; transform: none; padding: 1px 4px; line-height: 1.25; }
+.pa-dock.bubble-over .speech-bubble .sb-text { white-space: normal; }
 /* side（案内・セリフを手札の右に置くエリア）：手札の右の欄に収まるよう折り返し、しっぽは左（手札側）に向ける */
 .al-side .speech-bubble { left: 6px; right: 0; padding: 3px 7px; font-size: 12px; line-height: 1.35; border-radius: 10px; max-height: 100%; overflow: hidden; }
 .al-side .speech-bubble::before { left: -5px; top: 50%; margin-top: -4.5px; border-top: 0; border-bottom: 1px solid var(--pc, var(--gold)); }

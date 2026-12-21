@@ -1060,6 +1060,38 @@ button {
   color: transparent;
 }
 .spec-q { font-weight: 800; color: var(--gold-3); }
+/* 低い画面（ブラウザのバーが出ているスマートフォンなど）でも、文とボタンがすべて画面内に収まるようにつめる（2.3.2） */
+.modal-box.spectate-box { max-height: 100%; overflow-y: auto; }
+@media (max-height: 640px) {
+  .modal:has(.spectate-box) { padding: 8px 12px; }
+  .modal-box.spectate-box { padding: 10px 14px 12px; }
+  .spec-elim { font-size: 26px; line-height: 1.2; margin-bottom: 2px; }
+  .spectate-box .modal-text { font-size: 15px; line-height: 1.5; margin-bottom: 6px; }
+  body:not(.furigana-off) .spectate-box .modal-text.has-furigana,
+  body:not(.furigana-off) .spectate-box .spec-cheer { line-height: 1.75; }
+  .spectate-box .menu-list { gap: 8px; }
+  .spectate-box .menu-item { min-height: 46px; padding-top: 6px; padding-bottom: 6px; }
+}
+/* とても低い画面：Safari はふりがなの分だけ行が高くなるので、文字と余白をさらにつめる */
+@media (max-height: 500px) {
+  .modal:has(.spectate-box) { padding: 4px 8px; }
+  .modal-box.spectate-box { padding: 6px 12px 8px; }
+  .spec-elim { font-size: 22px; margin-bottom: 0; }
+  .spectate-box .modal-text { font-size: 14px; line-height: 1.4; margin-bottom: 4px; }
+  body:not(.furigana-off) .spectate-box .modal-text.has-furigana,
+  body:not(.furigana-off) .spectate-box .spec-cheer { line-height: 1.4; }
+  .spectate-box .menu-list { gap: 6px; }
+  .spectate-box .menu-item { min-height: 44px; font-size: 15px; }
+}
+/* 横向き：横長にして、ボタンを横に並べる */
+@media (max-height: 480px) and (min-width: 520px) {
+  .modal-box.spectate-box { width: min(640px, 100%); }
+  .spectate-box .menu-list { flex-direction: row; }
+  .spectate-box .menu-item { flex: 1 1 0; width: auto; min-width: 0; padding-left: 6px; padding-right: 6px; font-size: 15px; white-space: nowrap; }
+}
+@media (max-height: 300px) {
+  .modal-box.spectate-box { padding-top: 3px; padding-bottom: 5px; }
+}
 
 /* あそびかた：CPU */
 .illus-cpu-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
