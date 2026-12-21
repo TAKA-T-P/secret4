@@ -687,8 +687,6 @@
 .battle.field-in-areas .pa.al-tall .pa-guard { padding: 1px 6px 1px 3px; font-size: 10px; }
 .battle.field-in-areas .pa.al-tall .pa-guard .shield { width: 14px; height: 14px; }
 .battle.field-in-areas .pa.al-tall .pa-dock { flex-direction: row; overflow: hidden; }
-.battle.field-in-areas .pa.al-tall .pa-dock .note,
-
 .battle.multi .pa-name { min-width: 0; max-width: 100%; }
 .battle.multi .pa-dock { overflow: hidden; }
 .battle.multi .pa-dock .guide { font-size: clamp(12px, calc(var(--cw) * 0.2), 18px); line-height: 1.2; }
@@ -900,7 +898,6 @@
 .battle.solo .pa.al-tall .pa-guard { padding: 1px 6px 1px 3px; font-size: 10px; }
 .battle.solo .pa.al-tall .pa-guard .shield { width: 14px; height: 14px; }
 .battle.solo .pa.al-tall .pa-dock { flex-direction: row; overflow: hidden; }
-.battle.solo .pa.al-tall .pa-dock .note,
 
 /* side（Ver.2.0.2）：案内・セリフを手札の右に置き、名前などの情報を下の段に置く（エリアを低くして場札の場所を広げる） */
 .battle.solo .pa.al-side .pa-inner {
@@ -957,7 +954,20 @@
 .cpu-thinking .dots i { font-style: normal; animation: cpu-dot 1.2s infinite; opacity: 0.2; }
 .cpu-thinking .dots i:nth-child(2) { animation-delay: 0.2s; }
 .cpu-thinking .dots i:nth-child(3) { animation-delay: 0.4s; }
-.pa-dock .cpu-note { color: var(--text-dim); }
+/* CPUの行動の案内（「めくるカードをえらんでいます」など）：操作欄の横幅いっぱいに表示する（Ver.2.3.2） */
+.pa-dock .cpu-act { width: 100%; letter-spacing: 0; container-type: inline-size; }
+.pa-dock .cpu-act span { display: block; line-height: 1.5; text-wrap: balance; }
+.pa-dock .cpu-act .cpu-act-short { display: none; }
+/* 縦に低い操作欄では1行にし、一番長い15文字が入る大きさまで小さくする */
+.al-tall .pa-dock .cpu-act span,
+.mode-stack .pa-dock .cpu-act span { white-space: nowrap; line-height: 1.4; font-size: 10px; font-size: min(1em, 6.5cqw, 13px); }
+@container (max-width: 135px) {
+  .al-tall .pa-dock .cpu-act span { display: none; }
+  .al-tall .pa-dock .cpu-act .cpu-act-short { display: block; font-size: min(1em, 12cqw, 13px); }
+}
+.battle.solo .pa.al-side .pa-dock .cpu-act span { font-size: 13px; line-height: 1.4; }
+/* 横並び：メニューボタンのないエリアでは、ボタンをよけるための上の余白をなくす */
+.battle .pa.is-cpu.al-wide .pa-info:not(:has(.menu-btn)) ~ .pa-dock.dock-cpu { padding-top: 0; }
 
 /* CPUがめくるカード・攻撃するカードの強調 */
 .slot.cpu-pick .card-face { box-shadow: 0 0 0 3px #7fe3ff, 0 0 20px rgba(127, 227, 255, 0.85); }

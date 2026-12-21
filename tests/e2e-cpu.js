@@ -559,11 +559,13 @@ async function playGame(page, cfg, label, vp, opts) {
         return {
           humanActed,
           coBox: !document.querySelector('.co-box') || document.querySelector('.co-box').hidden,
+          act: (document.querySelector('.pa.is-active .pa-dock .cpu-act span') || {}).textContent,
           thinking: !!document.querySelector('.pa.is-active .cpu-thinking'),
           selectable: document.querySelectorAll('.slot.is-selectable, .hand-card.is-targetable').length
         };
       });
       check(!r.humanActed, label + 'human input ignored during CPU turn');
+      check(!!r.act && !r.thinking, label + 'CPU action guide without THINKING: ' + r.act);
       check(r.coBox, label + 'no operation box during CPU turn');
       check(r.selectable === 0, label + 'nothing selectable during CPU turn');
       if (vp.shots) await page.screenshot({ path: path.join(outDir, `${engineName}-${vp.name}-${cfg.key}-cpu-turn.png`) });

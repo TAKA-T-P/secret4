@@ -1,9 +1,10 @@
 /* SECRET 4 - 低い画面での表示のブラウザテスト（Ver.2.3.1・Playwright）
- *   node tests/e2e-fit.js [webkit|chromium] [出力フォルダ]
+ *   node tests/e2e-fit.js [webkit|chromium] [出力フォルダ] [1/3 のように書くと、画面サイズを分けて実行] [story|battle（どちらかだけ実行）]
  * 1. ストーリーの全ページ：特別な表示（アイテム獲得・4つの秘宝・認定）が本文の枠に隠れず、はみ出さない。
  *    「13 / 13」「事件ファイルに戻る」「スキップ」が1行で、画面の中にある（ふりがなON／OFF）
  * 2. ペナルティの操作ボックスが、そのプレイヤーの手札に重ならず、画面からはみ出さない（2～4人・全員の席・チュートリアル）
  * 3. 3～4人対戦のバナー（「ファントム②　連続攻撃！」など）の文字が枠で切れず、画面からはみ出さない（全員の向き）
+ * 4. CPUの行動の案内（「めくるカードをえらんでいます」など）が、操作欄で切れない。縦並びのエリアでは1行（2.3.2）
  * 375×517 は、ブラウザの上下のバーが出ている iPhone（4.7インチ）の大きさ。
  */
 'use strict';
@@ -14,7 +15,8 @@ const engineName = process.argv[2] || 'webkit';
 const outDir = process.argv[3] || path.join(__dirname, 'screenshots');
 fs.mkdirSync(outDir, { recursive: true });
 const URL = 'file:///' + path.resolve(__dirname, '..', 'index.html').replace(/\\/g, '/');
-const SIZES = [[375, 517], [320, 454], [360, 560], [375, 667], [390, 844], [667, 331], [844, 390], [768, 954], [820, 1180], [1180, 820], [1440, 900]];
+const SIZES = [[375, 517], [320, 454], [360, 560], [375, 667], [390, 844], [667, 331], [844, 390], [768, 954], [820, 1180], [1180, 820], [1440, 900]]
+  .filter((_, i) => { const [k, n] = (process.argv[4] || '1/1').split('/').map(Number); return i % n === k - 1; });
 let checks = 0; let failures = 0;
 function check(ok, msg) { checks++; if (!ok) { failures++; console.log('    FAIL: ' + msg); } }
 
@@ -120,8 +122,47 @@ async function penalty(browser, size, mode, count, tutorial) {
     check(r.n > 0 && !r.bad.length, `${size.join('×')} ${mode} ${count}人 バナー ` + r.bad.join('・'));
     if (size[1] === 517) { await page.waitForTimeout(400); await page.screenshot({ path: path.join(outDir, `${engineName}-fit-banner-${mode}-${count}p.png`) }); }
   }
+  await cpuGuide(page, size, mode, count, tutorial);
   await winScreen(page, size, mode, count, tutorial);
   await page.close();
+}
+
+/** CPUの行動の案内（2.3.2）：すべてのCPUの席・場面で、文字が操作欄から切れず、THINKING と重ねて出さない */
+async function cpuGuide(page, size, mode, count, tutorial) {
+  for (let i = mode === 'cpu' ? 1 : 0; i < count; i++) {
+    const r = await page.evaluate((pi) => {
+      const B = S4.App.battle; const g = B.game; const p = g.players[pi]; const bad = []; const fonts = []; let n = 0;
+      const old = [p.type, g.currentPlayerIndex, g.phase, B.locked, g.turn.firstSlot];
+      // 人間の席で調べるときは、CPUのエリアと同じ形にする（メニューボタンなし）
+      B._isCpu = () => true; B.areas[pi].root.classList.add('is-cpu');
+      if (p.type !== 'cpu') B.areas[pi].root.querySelector('.menu-btn').remove();
+      p.type = 'cpu'; g.currentPlayerIndex = pi; B.locked = true; g.turn.firstSlot = 0;
+      ['memory_first', 'memory_second', 'attack_target', 'attack_number', 'combo_choice', 'penalty_select'].forEach((ph) => {
+        g.phase = ph; B.render();
+        const dock = B.areas[pi].dock; const vis = Array.from(dock.querySelectorAll('.cpu-act span')).filter((e) => e.offsetHeight); const el = vis[0];
+        if (vis.length !== 1 || dock.querySelector('.cpu-thinking')) { bad.push(ph + ' 案内の表示'); return; }
+        n++;
+        const range = document.createRange(); range.selectNodeContents(el);
+        const t = range.getBoundingClientRect(); const d = dock.getBoundingClientRect(); const f = parseFloat(getComputedStyle(el).fontSize);
+        fonts.push(Math.round(f * 10) / 10);
+        if (t.left < d.left - 0.5 || t.right > d.right + 0.5 || t.top < d.top - 0.5 || t.bottom > d.bottom + 0.5) bad.push(ph + ' 切れ ' + [t.width, t.height, d.width, d.height].map(Math.round));
+        const a = B.root.getBoundingClientRect();
+        if (d.left < a.left || d.right > a.right || d.top < a.top || d.bottom > a.bottom) bad.push(ph + ' 操作欄が画面の外');
+        if (dock.closest('.al-tall, .mode-stack') && el.offsetHeight > f * 1.9) bad.push(ph + ' 1行でない');
+        if (f < 8.5) bad.push(ph + ' 小さすぎ ' + f);
+      });
+      [p.type, g.currentPlayerIndex, g.phase, B.locked, g.turn.firstSlot] = old;
+      delete B._isCpu; B.render();
+      return { bad, n, fonts, cls: B.areas[pi].root.className };
+    }, i);
+    check(r.n === 6 && !r.bad.length, `${size.join('×')} ${mode}${tutorial ? '（チュートリアルの高さ）' : ''} ${count}人 ${i + 1}P CPUの案内 ` + JSON.stringify(r));
+    if (process.env.FIT_LOG) console.log(size.join('x'), mode, count, i + 1, r.cls, r.fonts.join());
+    if (size[1] === 517 && mode === 'cpu' && i === 1) {
+      await page.evaluate(() => { const B = S4.App.battle; const g = B.game; g.currentPlayerIndex = 1; g.phase = 'memory_first'; B.locked = true; B.render(); });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: path.join(outDir, `${engineName}-fit-cpu-guide${tutorial ? '-tut' : ''}-${count}p.png`) });
+    }
+  }
 }
 
 /** 勝敗の画面（2.3.2）：一番長い名前・セリフ・バッジでも、どの席の向きでも、枠が画面内に収まり、タイトルが1行で、ボタンが押せる */
@@ -164,8 +205,8 @@ const scrolls = [];
   const browser = await { chromium, webkit }[engineName].launch();
   const guard = async (name, fn) => { try { await fn(); } catch (e) { check(false, name + ' ' + e.message.split('\n').slice(0, 3).join(' / ')); } };
   for (const s of SIZES) {
-    for (const f of [true, false]) await guard(s.join('×') + ' story', () => story(browser, s, f));
-    for (const [m, c, t] of [['versus', 3], ['versus', 4], ['cpu', 2], ['cpu', 2, true], ['cpu', 3], ['cpu', 4]]) await guard(s.join('×') + ' ' + m + c, () => penalty(browser, s, m, c, t));
+    if (process.argv[5] !== 'battle') for (const f of [true, false]) await guard(s.join('×') + ' story', () => story(browser, s, f));
+    if (process.argv[5] !== 'story') for (const [m, c, t] of [['versus', 3], ['versus', 4], ['cpu', 2], ['cpu', 2, true], ['cpu', 3], ['cpu', 4]]) await guard(s.join('×') + ' ' + m + c, () => penalty(browser, s, m, c, t));
   }
   await browser.close();
   console.log('勝敗の画面でスクロールになる組み合わせ：' + (scrolls.join('、') || 'なし'));

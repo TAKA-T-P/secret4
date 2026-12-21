@@ -46,6 +46,14 @@
   CPU_GUIDE[P.ATTACK_NUMBER] = '数字を考え中';
   CPU_GUIDE[P.COMBO_CHOICE] = '連続攻撃するか考え中';
   CPU_GUIDE[P.PENALTY_SELECT] = '表にするカードをえらんでいます';
+  /** 操作欄がとても狭い席（小さいスマートフォンの左右の席など）で使う短い案内（8文字まで。切り替えは CSS） */
+  const CPU_GUIDE_SHORT = {};
+  CPU_GUIDE_SHORT[P.MEMORY_FIRST] = '場札をえらび中';
+  CPU_GUIDE_SHORT[P.MEMORY_SECOND] = '2枚目をえらび中';
+  CPU_GUIDE_SHORT[P.ATTACK_TARGET] = 'カードを考え中';
+  CPU_GUIDE_SHORT[P.ATTACK_NUMBER] = '数字を考え中';
+  CPU_GUIDE_SHORT[P.COMBO_CHOICE] = '連続攻撃を考え中';
+  CPU_GUIDE_SHORT[P.PENALTY_SELECT] = 'カードをえらび中';
 
   /** 合法な2枚の組み合わせがなく、1枚だけめくるターンの案内（Ver.2.2.0） */
   const SINGLE_GUIDE = '残っている場札から1枚だけめくろう！';
@@ -1046,9 +1054,10 @@
         } else if (key.indexOf('cpu|') === 0) {
           // CPUのターン：考えている様子だけを表示（候補数や確率などの内部情報は表示しない）
           d.classList.add('dock-cpu');
-          d.appendChild(h('div', { class: 'guide cpu-thinking' }, ['THINKING', h('span', { class: 'dots', 'aria-hidden': 'true' }, [h('i', { text: '.' }), h('i', { text: '.' }), h('i', { text: '.' })])]));
+          // 行動の案内があるときは、案内だけを横幅いっぱいに表示する（THINKING... は案内がないときだけ。Ver.2.3.2）
           const sub = CPU_GUIDE[ph];
-          if (sub) d.appendChild(h('div', { class: 'note cpu-note', text: sub }));
+          if (sub) d.appendChild(h('div', { class: 'guide cpu-act' }, [h('span', { text: sub }), h('span', { class: 'cpu-act-short', text: CPU_GUIDE_SHORT[ph] })]));
+          else d.appendChild(h('div', { class: 'guide cpu-thinking' }, ['THINKING', h('span', { class: 'dots', 'aria-hidden': 'true' }, [h('i', { text: '.' }), h('i', { text: '.' }), h('i', { text: '.' })])]));
         } else {
           let guide = this._guideFor(ph);
           if (ph === P.COMBO_CHOICE) guide = S4.Special.comboInfo(g.turn.combo).title + ' 次はどの秘密を見破る？';
