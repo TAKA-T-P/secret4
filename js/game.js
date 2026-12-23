@@ -20,6 +20,9 @@
  *    場札が1枚も残っていないときだけ、めくるフェーズを省略する（裏向きの数字は判定に使わない）。
  *  - 攻撃相手の固定はない。連続攻撃のたびに合法的な相手の誰でも選べる（相手を脱落させても未決着なら続行可）。
  *  - 4人はタッグ戦（BLACK：1P・3P／RED：2P・4P）。チームが交互に行動し、敵チーム全員の脱落で勝利。
+ *  - キングルール（2.3.2・オプション）：各列の場札に K が1枚加わる（手札には入らない）。K のペアを揃えると
+ *    ガードに加えて、そのターンの最初の攻撃で1枚のカードに数字を3つまで宣言できる（どれか1つが一致すれば成功、
+ *    すべて外れたらガード）。
  * ========================================================= */
 (function (root) {
   'use strict';
@@ -38,13 +41,14 @@
     /**
      * @param {object} options
      *   playerCount, difficulty, firstPlayer('random'|index), names[], types[]（'human'|'cpu'）, levels[]（CPUのレベル）,
+     *   kingRule（キングルール。2.3.2）,
      *   rng(): 0..1 の乱数関数（テスト用）, now(): 現在時刻ms（テスト用）
      */
     constructor(options) {
       const o = Object.assign({}, S4.DEFAULT_SETTINGS, options || {});
       this.rng = o.rng || Math.random;
       this.now = o.now || function () { return Date.now(); };
-      this.rule = S4.getRule(o.playerCount, o.difficulty);
+      this.rule = S4.getRule(o.playerCount, o.difficulty, { kingRule: !!o.kingRule });
 
       const seats = S4.SEATS[o.playerCount];
       if (!seats) throw new Error('No seat layout for ' + o.playerCount + ' players');
@@ -79,7 +83,8 @@
       this.settings = {
         playerCount: o.playerCount,
         difficulty: o.difficulty,
-        firstPlayer: o.firstPlayer
+        firstPlayer: o.firstPlayer,
+        kingRule: !!o.kingRule
       };
       this.center = [];
       this.phase = PHASE.HAND_SELECTION;
@@ -107,6 +112,7 @@
         knockoutPlayerIds: [], // このターンに攻撃で脱落させたプレイヤーID（重複なし。DOUBLE KNOCKOUT の判定用。stats.knockouts は対戦全体）
         target: null, // { playerIndex, cardIndex }（選択中の攻撃対象。ターン全体の固定には使わない）
         selectedNumber: null,
+        selectedNumbers: [], // キングルール：K の攻撃で宣言する数字（最大 S4.KING_RULE.guesses 個。選んだ順）
         lastAttack: null,
         afterAttack: null, // 'combo' | 'penalty' | 'turn_end'
         penaltyCard: null
@@ -344,7 +350,7 @@
       const pair = a.value === b.value;
       this.turn.memoryPair = pair;
       this.phase = PHASE.MEMORY_RESULT;
-      return { ok: true, step: 2, pair: pair, cards: [cloneCard(a), cloneCard(b)] };
+      return { ok: true, step: 2, pair: pair, king: pair && S4.isKing(a.value), cards: [cloneCard(a), cloneCard(b)] };
     }
 
     /** めくった2枚（1枚だけのターンは1枚）の結果を確定する（表示時間の後に呼ぶ）。 */
@@ -360,18 +366,26 @@
         p.capturedPairs.push(cards);
         p.stats.pairs++;
         p.guardActive = true;
+        // キングルール：K のペアは、ガードに加えて最初の攻撃で数字を3つまで宣言できる
+        if (S4.isKing(s1.card.value)) p.kingActive = true;
         // Ver.2.0.2：ペアの2枚は場札から取り除かず、表向きのまま対戦終了まで同じ位置に残す（以後めくれない）
         s1.matched = true;
         s2.matched = true;
         s1.matchedBy = p.id;
         s2.matchedBy = p.id;
-        this._log({ type: 'pair', player: p.id, slots: [s1.index, s2.index], cards: cards.map(cloneCard) });
+        this._log({ type: 'pair', player: p.id, slots: [s1.index, s2.index], cards: cards.map(cloneCard), king: S4.isKing(s1.card.value) });
       } else {
         s1.faceUp = false;
         if (s2) s2.faceUp = false;
       }
       this.phase = PHASE.ATTACK_TARGET;
-      return { ok: true, pair: pair, cards: cards, slots: s2 ? [s1.index, s2.index] : [s1.index] };
+      return { ok: true, pair: pair, king: !!pair && S4.isKing(s1.card.value), cards: cards, slots: s2 ? [s1.index, s2.index] : [s1.index] };
+    }
+
+    /** キングルール：今の攻撃で数字を複数宣言できるか（K のペアを揃えたターンの最初の攻撃） */
+    isKingAttack() {
+      const cur = this.currentPlayer;
+      return !!cur && !!cur.kingActive && this.turn.attackCount === 0;
     }
 
     /* ---------- フェーズ2：当てる ---------- */
@@ -391,6 +405,7 @@
       if (!this.canTarget(playerIndex, cardIndex, actorId)) return fail('cannot_target');
       this.turn.target = { playerIndex: playerIndex, cardIndex: cardIndex };
       this.turn.selectedNumber = null;
+      this.turn.selectedNumbers = [];
       this.phase = PHASE.ATTACK_NUMBER;
       return { ok: true };
     }
@@ -399,8 +414,43 @@
       if (this.phase !== PHASE.ATTACK_NUMBER) return fail('phase');
       if (!this._actorOk(actorId)) return fail('actor');
       if (this.rule.numbers.indexOf(n) < 0) return fail('range');
+      if (this.isKingAttack()) {
+        // K の攻撃：押すたびに選ぶ／外す。上限を超えたら、いちばん前に選んだ数字を外す
+        const list = this.turn.selectedNumbers;
+        const at = list.indexOf(n);
+        if (at >= 0) list.splice(at, 1);
+        else {
+          list.push(n);
+          if (list.length > S4.KING_RULE.guesses) list.shift();
+        }
+        this.turn.selectedNumber = list.length ? list[list.length - 1] : null;
+        return { ok: true, numbers: list.slice() };
+      }
       this.turn.selectedNumber = n;
       return { ok: true };
+    }
+
+    /** K の攻撃で宣言する数字をまとめて決める（CPU用。重複・範囲外・上限を超える指定は不可） */
+    setKingNumbers(nums, actorId) {
+      if (this.phase !== PHASE.ATTACK_NUMBER) return fail('phase');
+      if (!this._actorOk(actorId)) return fail('actor');
+      if (!this.isKingAttack()) return fail('not_king');
+      const rule = this.rule;
+      if (!Array.isArray(nums) || !nums.length || nums.length > S4.KING_RULE.guesses) return fail('count');
+      const seen = {};
+      for (let i = 0; i < nums.length; i++) {
+        if (rule.numbers.indexOf(nums[i]) < 0 || seen[nums[i]]) return fail('range');
+        seen[nums[i]] = true;
+      }
+      this.turn.selectedNumbers = nums.slice();
+      this.turn.selectedNumber = nums[nums.length - 1];
+      return { ok: true, numbers: nums.slice() };
+    }
+
+    /** 宣言する数字（K の攻撃は選んだ数字すべて、それ以外は1つ） */
+    declaredNumbers() {
+      if (this.isKingAttack()) return this.turn.selectedNumbers.slice();
+      return this.turn.selectedNumber == null ? [] : [this.turn.selectedNumber];
     }
 
     cancelAttack(actorId) {
@@ -408,6 +458,7 @@
       if (!this._actorOk(actorId)) return fail('actor');
       this.turn.target = null;
       this.turn.selectedNumber = null;
+      this.turn.selectedNumbers = [];
       this.phase = PHASE.ATTACK_TARGET;
       return { ok: true };
     }
@@ -416,8 +467,9 @@
       if (this.phase !== PHASE.ATTACK_NUMBER) return fail('phase');
       if (!this._actorOk(actorId)) return fail('actor');
       const t = this.turn.target;
-      const n = this.turn.selectedNumber;
-      if (!t || n == null) return fail('incomplete');
+      const king = this.isKingAttack();
+      const nums = this.declaredNumbers();
+      if (!t || !nums.length) return fail('incomplete');
       if (!this.canTarget(t.playerIndex, t.cardIndex)) return fail('cannot_target');
 
       const attacker = this.currentPlayer;
@@ -429,8 +481,11 @@
       const isFirst = this.turn.attackCount === 1;
       const guardApplies = isFirst && attacker.guardActive;
       attacker.guardActive = false; // ガードは最初の攻撃で必ず消滅
+      attacker.kingActive = false; // K の効果も最初の攻撃だけ
 
-      const hit = card.value === n;
+      const hit = nums.indexOf(card.value) >= 0;
+      // 結果の数字：当たったらその数字、外れたら最初に宣言した数字（K の攻撃で宣言した数字はすべて numbers）
+      const n = hit ? card.value : nums[0];
       const result = {
         ok: true,
         hit: hit,
@@ -438,6 +493,8 @@
         defender: defender.id,
         cardIndex: t.cardIndex,
         number: n,
+        numbers: nums.slice(),
+        king: king,
         guardUsed: false,
         combo: 0,
         complete: false,
@@ -449,10 +506,13 @@
         winnerId: null,
         winnerTeamId: null
       };
-      this._log({ type: 'attack', attacker: attacker.id, defender: defender.id, cardIndex: t.cardIndex, number: n, hit: hit });
+      const entry = { type: 'attack', attacker: attacker.id, defender: defender.id, cardIndex: t.cardIndex, number: n, hit: hit };
+      if (king) { entry.king = true; entry.numbers = nums.slice(); }
+      this._log(entry);
 
       this.turn.target = null;
       this.turn.selectedNumber = null;
+      this.turn.selectedNumbers = [];
 
       if (hit) {
         card.revealed = true;
@@ -566,6 +626,7 @@
       if (this.phase !== PHASE.TURN_END) return fail('phase');
       const cur = this.currentPlayer;
       cur.guardActive = false; // 次ターンへの持ち越しなし
+      cur.kingActive = false;
       if (cur.teamId) this.teamLastActor[cur.teamId] = cur.id;
       this.turn = this._freshTurn();
       const next = this.nextPlayerIndex(this.currentPlayerIndex);
@@ -750,6 +811,8 @@
         alivePlayerIds: this.alivePlayers().map(function (p) { return p.id; }),
         eliminationOrder: this.eliminationOrder.map(function (e) { return Object.assign({}, e); }),
         turnCombo: this.turn.combo,
+        turnAttackCount: this.turn.attackCount,
+        kingRule: !!this.rule.kingRule,
         winnerId: this.winnerId,
         winnerTeamId: this.winnerTeamId || null,
         teams: this.rule.teams ? this.rule.teams.map(function (t) {
@@ -774,6 +837,7 @@
             hand: p.hand.map(function (h) { return h.revealed ? { revealed: true, value: h.value } : { revealed: false }; }),
             capturedPairs: p.capturedPairs.map(function (pair) { return pair.map(cloneCard); }),
             guardActive: p.guardActive,
+            kingActive: !!p.kingActive,
             eliminated: p.eliminated,
             eliminatedTurn: p.eliminatedTurn,
             seat: p.seat,

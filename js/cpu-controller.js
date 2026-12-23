@@ -70,6 +70,7 @@
       } else if (ph === P.ATTACK_TARGET || ph === P.ATTACK_NUMBER) {
         const a = cpu.decideAttack(ctx);
         plan = a && { kind: 'attack', actor: actor, target: a.targetPlayerId, cardIndex: a.handIndex, number: a.guess, probability: a.probability };
+        if (plan && a.guesses) plan.numbers = a.guesses.slice(); // キングルール：K の攻撃で宣言する数字
       } else if (ph === P.COMBO_CHOICE) {
         plan = { kind: 'combo', actor: actor, cont: cpu.decideCombo(ctx) };
       } else if (ph === P.PENALTY_SELECT) {
@@ -102,7 +103,7 @@
             const r1 = g.selectTarget(plan.target, plan.cardIndex, a);
             if (!r1.ok) return r1;
           }
-          const r2 = g.selectNumber(plan.number, a);
+          const r2 = plan.numbers ? g.setKingNumbers(plan.numbers, a) : g.selectNumber(plan.number, a);
           if (!r2.ok) return r2;
           return g.confirmAttack(a);
         }

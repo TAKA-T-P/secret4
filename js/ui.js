@@ -262,6 +262,57 @@
       });
     }
 
+    /**
+     * キングルール（2.3.2）：「初心者ルール」「基本ルール」の下に1行で、ON/OFF のスイッチと説明の「？」。
+     * CPU対戦・みんなで対戦の設定画面だけにある（名探偵への道・勝ち抜きバトルでは使えない）。
+     */
+    function drawKing() {
+      const box = $('setup-king');
+      if (!box) return;
+      box.innerHTML = '';
+      const on = !!settings.kingRule;
+      const sw = h('button', {
+        class: 'king-switch' + (on ? ' is-on' : ''),
+        type: 'button',
+        role: 'switch',
+        'aria-checked': on ? 'true' : 'false',
+        'aria-label': 'キングルール'
+      }, [h('span', { class: 'ks-track', 'aria-hidden': 'true' }, h('span', { class: 'ks-knob' })), h('span', { class: 'ks-text', text: on ? 'ON' : 'OFF' })]);
+      sw.addEventListener('click', tap(function () {
+        settings.kingRule = !settings.kingRule;
+        drawKing();
+        const again = box.querySelector('.king-switch');
+        if (again) again.focus();
+      }));
+      const help = h('button', { class: 'king-help-btn', type: 'button', text: '？', 'aria-label': 'キングルールの説明' });
+      help.addEventListener('click', tap(function () { openKingHelp(help); }));
+      box.classList.toggle('is-on', on);
+      box.appendChild(h('span', { class: 'king-label' }, [h('span', { class: 'king-mark', 'aria-hidden': 'true', text: 'K' }), h('span', { text: 'キングルール' })]));
+      box.appendChild(sw);
+      box.appendChild(help);
+    }
+
+    /** キングルールの説明（ポップアップ）。閉じたら「？」に戻る */
+    function openKingHelp(from) {
+      const H = S4.KING_RULE_HELP;
+      const close = h('button', { class: 'btn btn-gold menu-item', type: 'button', text: 'とじる' });
+      close.addEventListener('click', tap(function () {
+        closeModal();
+        if (from) from.focus();
+      }));
+      const box = openModal([
+        h('h3', { class: 'modal-title' }, [h('span', { class: 'king-mark', 'aria-hidden': 'true', text: 'K' }), ' キングルール']),
+        h('p', { class: 'king-help-lead', ruby: H.lead }),
+        h('ul', { class: 'king-help-list' }, H.items.map(function (t) { return h('li', { ruby: t }); })),
+        h('p', { class: 'king-help-note', ruby: H.note }),
+        close
+      ]);
+      box.classList.add('king-help-box');
+      // 低い画面では中身をスクロールして読む。開いたときは見出しから読めるように、フォーカスでスクロールさせない
+      close.focus({ preventScroll: true });
+      box.scrollTop = 0;
+    }
+
     function drawFirst() {
       firstBox.innerHTML = '';
       const lu = lineup();
@@ -470,6 +521,7 @@
     function drawAll() {
       drawCount();
       drawDifficulty();
+      drawKing();
       drawNames();
       drawFirst();
       drawNotice();

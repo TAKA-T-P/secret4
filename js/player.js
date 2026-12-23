@@ -30,6 +30,7 @@
       handLocked: false,
       capturedPairs: [], // [[card, card], ...]
       guardActive: false,
+      kingActive: false, // キングルール（2.3.2）：K のペアを揃えたターンの最初の攻撃まで true
       eliminated: false,
       eliminatedTurn: null, // 脱落したターン番号
       stats: createStats()

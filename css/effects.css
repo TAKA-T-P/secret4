@@ -173,6 +173,16 @@
 }
 .battle.fx-combo5::after { background: radial-gradient(ellipse at center, rgba(255, 143, 208, 0.28), rgba(242, 201, 76, 0.12) 45%, transparent 70%); }
 .battle.fx-combo8::after { background: radial-gradient(ellipse at center, rgba(242, 201, 76, 0.34), rgba(127, 240, 255, 0.14) 45%, transparent 70%); }
+/* キングルール（2.3.2）：K のペア。盤面全体に金色の光（4 COMBO と同じ明るさ・強い点滅はしない） */
+.battle.fx-king::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(255, 225, 122, 0.36), rgba(242, 184, 48, 0.14) 45%, transparent 70%);
+  animation: combo4-glow 1.2s ease-out forwards;
+}
 
 /* 連続攻撃の選択ボタン（暖色系／青系） */
 .btn-continue {
@@ -449,7 +459,8 @@ html.fx-simple .tb-light,
 html.fx-simple .win-rays,
 html.fx-simple .battle.fx-combo4::after,
 html.fx-simple .battle.fx-combo5::after,
-html.fx-simple .battle.fx-combo8::after { display: none; }
+html.fx-simple .battle.fx-combo8::after,
+html.fx-simple .battle.fx-king::after { display: none; }
 html.fx-simple .fx-beam-orb { box-shadow: 0 0 8px var(--pc, var(--gold)); }
 html.fx-simple .fx-beam-line { box-shadow: none; }
 html.fx-simple .title-bg .ts { animation: none; }

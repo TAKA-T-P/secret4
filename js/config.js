@@ -171,8 +171,10 @@
    *   fieldCardCount       場札の総枚数（centerCount は旧名の別名）
    *   memoryRule           神経衰弱の2枚目の条件：differentRow（異なる列）／differentTeam（異なるチーム）
    *   maxCombo             理論上の最大コンボ数（相手の裏向きカードの合計）
+   *   kingRule             キングルール（2.3.2）。各列の場札に「K」が1枚加わる（fieldCardsPerPlayer が1増える）
+   * @param {{kingRule?:boolean}} [options]
    */
-  S4.getRule = function getRule(playerCount, difficulty) {
+  S4.getRule = function getRule(playerCount, difficulty, options) {
     const byCount = S4.RULES_BY_PLAYER_COUNT[playerCount];
     if (!byCount) throw new Error('Unsupported player count: ' + playerCount);
     const base = byCount[difficulty];
@@ -181,7 +183,8 @@
     const numbers = [];
     for (let n = 1; n <= maxNumber; n++) numbers.push(n);
     const handSize = S4.HAND_SIZE;
-    const perPlayer = maxNumber - handSize;
+    const king = !!(options && options.kingRule);
+    const perPlayer = maxNumber - handSize + (king ? 1 : 0);
     const battleType = byCount.battleType;
     const tag = battleType === 'tag';
     const teams = tag ? S4.TEAMS.map(function (t) { return { id: t.id, members: t.members.slice() }; }) : null;
@@ -199,8 +202,30 @@
       suits: byCount.suits.slice(),
       teams: teams,
       memoryRule: tag ? 'differentTeam' : 'differentRow',
-      maxCombo: opponents * handSize
+      maxCombo: opponents * handSize,
+      kingRule: king
     };
+  };
+
+  /**
+   * キングルール（2.3.2・CPU対戦／みんなで対戦のオプション）。
+   *   value    K のカードの値（数字ではない。手札には入らない）
+   *   guesses  K のペアを揃えたターンの最初の攻撃で、1枚のカードに宣言できる数字の数
+   * 名探偵への道・勝ち抜きバトル・チュートリアルでは使わない。
+   */
+  S4.KING_RULE = { value: 'K', guesses: 3 };
+  S4.isKing = function isKing(v) { return v === S4.KING_RULE.value; };
+
+  /** キングルールの説明（対戦設定の「？」のポップアップ。ふりがなを付けて表示する） */
+  S4.KING_RULE_HELP = {
+    lead: '場札に「K（キング）」が加わる、いつもと少しちがう遊び方です。',
+    items: [
+      '場札の各列に、Kのカードが1枚ずつ加わります。Kは手札にはなりません。',
+      '神経衰弱でKのペアをそろえると「KING GET！」。そのターンの最初の攻撃だけ、1枚のカードに数字を3つまで言えます。',
+      '3つのうち、どれか1つが当たれば攻撃成功！　全部はずれても、ガードでノーダメージです。',
+      'Kをめくっても、相手の手札の手がかりにはなりません。場札が1列に1枚ずつ増えるので、おぼえることも少し増えます。'
+    ],
+    note: 'CPU対戦とみんなで対戦で使えます（名探偵への道・勝ち抜きバトルでは使えません）。'
   };
 
   /** プレイヤー番号 → チームID（タッグ戦以外は null） */

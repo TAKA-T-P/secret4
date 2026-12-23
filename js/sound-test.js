@@ -34,7 +34,7 @@
 
   /** 効果音（S4.Audio.ids() の音。ここにない音は「そのほか」に入る） */
   const SE_GROUPS = [
-    { name: 'カード', items: [['tap', 'タップ'], ['cardSelect', 'カードを選ぶ'], ['flip', 'カードをめくる'], ['pair', 'PAIR GET！'], ['mismatch', 'ペアにならない'], ['guardGet', 'ガード']] },
+    { name: 'カード', items: [['tap', 'タップ'], ['cardSelect', 'カードを選ぶ'], ['flip', 'カードをめくる'], ['pair', 'PAIR GET！'], ['kingGet', 'KING GET！'], ['mismatch', 'ペアにならない'], ['guardGet', 'ガード']] },
     { name: '推理アタック', items: [['attack', 'アタック'], ['hit', 'HIT'], ['miss', 'MISS'], ['guardBlock', 'GUARD！ BLOCK！'], ['penalty', 'ペナルティ'], ['eliminated', '脱落'],
       ['combo2', '2 COMBO'], ['combo3', '3 COMBO'], ['combo4', '4 COMBO'], ['combo5', '5 COMBO'], ['combo6', '6 COMBO'], ['combo7', '7 COMBO'], ['combo8', '8 COMBO']] },
     { name: '対戦', items: [['start', 'スタート'], ['turn', 'ターン'], ['climax', 'FINAL PHASE'], ['win', 'WIN'], ['perfectWin', 'PERFECT WIN'], ['lose', 'LOSE']] },

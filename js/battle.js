@@ -32,6 +32,7 @@
   GUIDE[P.MEMORY_RESULT] = 'カードをよくおぼえよう！';
   GUIDE[P.ATTACK_TARGET] = '相手のカードをえらぼう！';
   GUIDE[P.ATTACK_NUMBER] = '数字を予想しよう！';
+  const KING_GUIDE = '数字を3つまで予想しよう！'; // キングルール（2.3.2）：K のペアを揃えたターンの最初の攻撃
   GUIDE[P.ATTACK_RESULT] = '';
   GUIDE[P.COMBO_CHOICE] = '連続攻撃する？';
   GUIDE[P.PENALTY_SELECT] = '表にする自分のカードをえらぼう！';
@@ -217,9 +218,11 @@
         area.cards.push(c);
       });
 
+      area.king = h('span', { class: 'pa-king', text: 'K', title: 'KING：最初の攻撃は数字を3つまで言える', hidden: true });
       area.guard = h('div', { class: 'pa-guard', hidden: true }, [
         h('span', { class: 'shield', html: FX.ICONS.shield }),
-        h('span', { text: 'GUARD' })
+        h('span', { text: 'GUARD' }),
+        area.king
       ]);
 
       const cpu = p.type === 'cpu';
@@ -277,9 +280,10 @@
       const panel = {};
       panel.targetName = h('span', { class: 'ap-target-name' });
       panel.mini = h('span', { class: 'ap-mini' });
+      panel.guardText = h('span', { text: 'ガード発動中！ミスしてもノーダメージ' });
       panel.guard = h('div', { class: 'ap-guard', hidden: true }, [
         h('span', { class: 'shield', html: FX.ICONS.shield }),
-        h('span', { text: 'ガード発動中！ミスしてもノーダメージ' })
+        panel.guardText
       ]);
       panel.numbers = h('div', { class: 'ap-numbers ' + g.rule.difficulty });
       panel.numBtns = g.rule.numbers.map(function (n) {
@@ -462,7 +466,8 @@
         (W - infoW - dockW - boardPad - areaPad - 5 * gap) / 4
       );
       const mode = wRow > wStack * 1.08 ? 'row' : 'stack';
-      const w = Math.max(30, Math.min(132, Math.floor(mode === 'row' ? wRow : wStack)));
+      // カードの最小の大きさは 30px。キングルール（2.3.2）で1列が7枚になるときだけ、小さい画面に収めるため 24px まで小さくする
+      const w = Math.max(cols > 6 ? 24 : 30, Math.min(132, Math.floor(mode === 'row' ? wRow : wStack)));
 
       const s = this.root.style;
       s.setProperty('--cw', w + 'px');
@@ -502,6 +507,9 @@
       const per = g.rule.fieldCardsPerPlayer;
       const rowPad = FIELD_ROW_PAD;
       const lblW = FIELD_LABEL_W;
+      // 場札の正方形カードの最小の大きさ。キングルール（2.3.2）で1列が6枚になるときだけ、小さい画面に収めるため 18px まで小さくする
+      // （1列5枚以下＝通常のルールは従来どおり 22px）
+      const sqMin = per > 5 ? 18 : 22;
 
       /** エリアの厚み（本人から見た高さ）と、必要な長さ（本人から見た幅） */
       function areaThick(mode, cw, sq) {
@@ -520,7 +528,7 @@
 
       function attempt(m1, m2, cw, ratio, sideFull) {
         const ch = Math.round(cw * 1.4);
-        const sq = Math.max(22, Math.round(cw * ratio));
+        const sq = Math.max(sqMin, Math.round(cw * ratio));
         const sides = hasL || hasR;
         const A1 = areaThick(m1, cw, sq); // 上下の座席
         const A2 = sides ? areaThick(m2, cw, sq) : 0; // 左右の座席
@@ -563,9 +571,18 @@
       if (!best) {
         // 非常に小さい画面：最小サイズで配置
         const cw = 24;
-        const sq = 22;
-        const A = areaThick('tall', cw, sq);
-        const midH = Math.max(100, H - boardPad - 2 * A - 2 * gap);
+        let sq = 22;
+        let A = areaThick('tall', cw, sq);
+        let midH = Math.max(100, H - boardPad - 2 * A - 2 * gap);
+        if (per > 5) {
+          // キングルール（1列6枚）：上下の席の列が画面の幅に、左右の席の列が左右のエリアの長さに収まる大きさまで小さくする（14px まで）
+          const rowLen = function (q) { return lblW + rowPad + per * (q + gap); };
+          for (sq = 22; sq > 14; sq--) {
+            A = areaThick('tall', cw, sq);
+            midH = Math.max(100, H - boardPad - 2 * A - 2 * gap);
+            if (rowLen(sq) <= W - boardPad - areaPad && (!(hasL || hasR) || rowLen(sq) <= midH)) break;
+          }
+        }
         best = { m1: 'tall', m2: 'tall', cw: cw, ch: Math.round(cw * 1.4), sq: sq, A1: A, A2: A, midH: midH, regW: W - boardPad, sideLen: midH, sideFull: false, sideCol: 96 };
       }
       this.lay = best;
@@ -942,6 +959,7 @@
 
         // ガード（盾アイコン・青いバリア。エンジンの guardActive に基づいて表示）
         a.guard.hidden = !p.guardActive;
+        a.king.hidden = !p.kingActive; // キングルール：K のペアの効果が残っている間は GUARD の横に K
         a.root.classList.toggle('has-guard', p.guardActive && !over);
 
         self._renderDock(a, p, isCur);
@@ -1013,6 +1031,7 @@
     _guideFor(ph) {
       if (ph === P.MEMORY_FIRST && this.game.turn.memorySingle) return SINGLE_GUIDE;
       if (ph === P.MEMORY_SECOND) return SECOND_GUIDE[this.game.rule.battleType] || GUIDE[ph];
+      if (ph === P.ATTACK_NUMBER && this.game.isKingAttack()) return KING_GUIDE;
       return GUIDE[ph] || '';
     }
 
@@ -1024,7 +1043,7 @@
       else if (this.multi && p.eliminated) key = this._isSupport(p) ? 'support' : 'out';
       else if (!isCur) key = 'wait';
       else if (this._isCpu(p.id)) key = 'cpu|' + ph;
-      else key = [ph, p.guardActive, g.turn.memorySkipped, this.locked, g.turn.combo].join('|');
+      else key = [ph, p.guardActive, p.kingActive, g.turn.memorySkipped, this.locked, g.turn.combo].join('|');
 
       if (key !== a.dockKey) {
         a.dockKey = key;
@@ -1098,6 +1117,10 @@
       panel.targetName.textContent = def.symbol + ' ' + def.name;
       panel.targetName.className = 'ap-target-name color-' + def.color;
       panel.guard.hidden = !(p.guardActive && g.turn.attackCount === 0);
+      // キングルール：K の攻撃は数字を3つまで選べる（どれか1つが当たれば成功）
+      const king = g.isKingAttack();
+      panel.guard.classList.toggle('is-king', king);
+      panel.guardText.textContent = king ? 'KING！数字3つまで・ノーダメージ' : 'ガード発動中！ミスしてもノーダメージ';
 
       // 2人戦：攻撃者から見た相手の手札の並び（向かい合わせなら左右反転して見える）
       // 多人数戦：相手本人から見た昇順で表示（座席の角度差を左右反転では表せないため）
@@ -1117,11 +1140,12 @@
         ? '相手の手札（小さい順）の' + (t.cardIndex + 1) + '番目のカード'
         : 'あなたから見て左から' + (order.indexOf(t.cardIndex) + 1) + '番目のカード');
 
-      const n = g.turn.selectedNumber;
+      const nums = g.declaredNumbers();
       panel.numBtns.forEach(function (b) {
-        b.classList.toggle('is-selected', Number(b.dataset.n) === n);
+        b.classList.toggle('is-selected', nums.indexOf(Number(b.dataset.n)) >= 0);
       });
-      panel.attackBtn.disabled = n == null;
+      panel.numbers.classList.toggle('is-king', king);
+      panel.attackBtn.disabled = !nums.length;
     }
 
 
@@ -1255,7 +1279,8 @@
           h('span', { class: 'dt-arrow', text: '▶' }),
           h('span', { class: 'dt-suit color-' + def.color, text: def.symbol })
         ]),
-        h('div', { class: 'dt-num', text: String(r.number) }),
+        // キングルール：K の攻撃は宣言した数字をすべて表示する（「3・5・7」）
+        h('div', { class: 'dt-num' + (r.king && r.numbers.length > 1 ? ' dt-multi' : ''), text: (r.king ? r.numbers : [r.number]).join('・') }),
         h('div', { class: 'dt-result' })
       ]));
       const size = Math.round(Math.min(this.centerArea.clientWidth, this.centerArea.clientHeight, 260) * 0.8);
@@ -1673,13 +1698,18 @@
         const els = slots.map(function (i) { return this.centerEls[i]; }, this);
         const cur = g.currentPlayerIndex;
         els.forEach(function (el) { el.classList.add('is-pair'); });
-        S4.Audio.play('pair');
+        // キングルール：K のペアは「KING GET！」と、少し派手な効果音
+        const king = !!r.king;
+        S4.Audio.play(king ? 'kingGet' : 'pair');
+        if (king) FX.pulse(this.root, 'fx-king', 1200);
         // 2枚を光のラインでつなぐ（描画専用。カードの位置・スロットは変更しない）
         const a = S4.BattleFX.centerOf(this.fx, els[0]);
         const b = S4.BattleFX.centerOf(this.fx, els[1]);
         S4.BattleFX.link(this.fx, a, b, { ms: T.PAIR_SHOW_MS + 200, scheduler: this.sch });
         this._say(cur, 'pair');
-        await this._banner({ title: 'PAIR GET！', sub: 'ペアがそろった！', kind: 'pair', ms: T.PAIR_SHOW_MS });
+        await this._banner(king
+          ? { title: 'KING GET！', sub: 'Kのペアがそろった！', kind: 'pair king', ms: T.PAIR_SHOW_MS + 300 }
+          : { title: 'PAIR GET！', sub: 'ペアがそろった！', kind: 'pair', ms: T.PAIR_SHOW_MS });
         // ペアの2枚は取り除かず、表向きのまま場札に残る（Ver.2.0.2）
         g.resolveMemory();
         els.forEach(function (el) { el.classList.remove('is-pair'); });
@@ -1689,8 +1719,9 @@
         FX.pulse(this.areas[cur].root, 'barrier-in', 900);
         await this._banner({
           title: 'GUARD GET！',
-          sub: '最初の攻撃はミスしてもノーダメージ！',
-          kind: 'guard',
+          sub: king ? '最初の攻撃は数字を3つ言える！' : '最初の攻撃はミスしてもノーダメージ！',
+          sub2: king ? 'ミスしてもノーダメージ！' : '',
+          kind: 'guard' + (king ? ' king' : ''),
           icon: FX.ICONS.shield,
           ms: T.GUARD_BANNER_MS
         });
@@ -2250,12 +2281,15 @@
           ms: Math.round(D.TARGET_MS * this.speed)
         });
         if (!await this._cpuWait(0, tok)) return;
-        const r2 = g.selectNumber(plan.number, actor);
+        // キングルール：K の攻撃は数字を3つまでまとめて宣言する
+        const r2 = plan.numbers ? g.setKingNumbers(plan.numbers, actor) : g.selectNumber(plan.number, actor);
         if (!r2.ok) return this._cpuFail(plan, r2);
         this.render();
         // 宣言した数字は大切な情報なので、速度設定で短くしない（セリフとは別に必ず表示する）
         this._say(actor, 'attack');
-        await this._banner({ title: 'このカードは ' + plan.number + ' だ！', kind: 'cpu-declare', ms: D.DECLARE_MS });
+        await this._banner(plan.numbers && plan.numbers.length > 1
+          ? { title: 'このカードは ' + plan.numbers.join('・') + ' のどれかだ！', kind: 'cpu-declare king', ms: D.DECLARE_MS + 300 }
+          : { title: 'このカードは ' + plan.number + ' だ！', kind: 'cpu-declare', ms: D.DECLARE_MS });
         if (!await this._cpuWait(0, tok)) return;
         const r = g.confirmAttack(actor);
         if (!r.ok) return this._cpuFail(plan, r);

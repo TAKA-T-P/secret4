@@ -133,6 +133,16 @@
       T(b)(520, 0, 0.08, { type: 'triangle', vol: 0.2, slideTo: 760 });
     },
     pair: function (b) { arp(T(b), [523, 659, 784, 1047], 0.07, 0.22, { type: 'triangle', vol: 0.45 }); },
+    /* キングルール（2.3.2）：K のペア。PAIR GET より1段高い上昇音に、低音・和音・きらめきを重ねる（約0.8秒） */
+    kingGet: function (b) {
+      const t = T(b);
+      t(262, 0, 0.5, { type: 'triangle', vol: 0.22 });
+      arp(t, [523, 659, 784, 1047, 1319], 0.06, 0.2, { type: 'square', vol: 0.14 });
+      t(1568, 0.3, 0.5, { type: 'triangle', vol: 0.34 });
+      t(1319, 0.3, 0.5, { type: 'sine', vol: 0.22 });
+      t(1047, 0.3, 0.5, { type: 'sine', vol: 0.18 });
+      noise(0.3, 0.3, 0.16, 8000, b, 'highpass');
+    },
     mismatch: function (b) {
       const t = T(b);
       t(392, 0, 0.14, { type: 'sine', vol: 0.3 });

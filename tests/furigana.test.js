@@ -36,6 +36,7 @@ Object.values(S4.STORY_DATA).forEach((s) => { add(s.title); add(s.chapterLabel);
 S4.TUTORIAL_STEPS.forEach((s) => add(s.text));
 S4.TUTORIAL_INTRO.forEach(add);
 S4.TUTORIAL_CONFIG.learned.forEach(add);
+add(S4.KING_RULE_HELP.lead); S4.KING_RULE_HELP.items.forEach(add); add(S4.KING_RULE_HELP.note); // キングルールの説明（2.3.2）
 S4.MISSION_CHAPTERS.forEach((c) => add(c.title));
 S4.MISSION_STAGES.forEach((s) => { add(s.name); add('「' + s.message + '」'); S4.Mission.missionList(s).forEach((m) => { add(m.kind); add(m.text); }); });
 S4.MISSION_ITEMS.forEach((i) => { add(i.name); add('「' + i.text + '」'); });

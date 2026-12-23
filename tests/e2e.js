@@ -587,12 +587,12 @@ async function run() {
     check(await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('secret4.settings.v1'));
       // 設定のみ（手札・中央カード・CPUの記憶は保存しない）
-      const allowed = 'bgmEnabled,bgmVolume,cpuSpeechEnabled,cpuSpeed,effectMode,furiganaEnabled,lastCpuDifficulty,lastCpuFirstPlayer,lastCpuLevel,lastCpuLevels,lastCpuPlayerCount,' +
-        'lastDifficulty,lastFirstPlayer,lastPlayerCount,lastVersusLevels,lastVersusTypes,seEnabled,seVolume';
+      const allowed = 'bgmEnabled,bgmVolume,cpuSpeechEnabled,cpuSpeed,effectMode,furiganaEnabled,lastCpuDifficulty,lastCpuFirstPlayer,lastCpuKingRule,lastCpuLevel,lastCpuLevels,lastCpuPlayerCount,' +
+        'lastDifficulty,lastFirstPlayer,lastKingRule,lastPlayerCount,lastVersusLevels,lastVersusTypes,seEnabled,seVolume';
       return s.lastDifficulty === 'beginner' && s.lastFirstPlayer === 1 && s.lastPlayerCount === 2 &&
         s.lastVersusTypes.join() === 'human,human,human,human' &&
         Object.keys(s).sort().join() === allowed;
-    }), 'storage has only prefs (difficulty/first/types/levels/speed)');
+    }), 'storage has only prefs (difficulty/first/types/levels/speed/king)');
 
     check(errors.length === 0, 'no console errors: ' + errors.join(' / '));
     await ctx.close();

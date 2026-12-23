@@ -64,6 +64,8 @@
       const inHand = {};
       p.hand.forEach(function (h) { inHand[h.value] = true; });
       const rest = rule.numbers.filter(function (n) { return !inHand[n]; }).map(function (n) { return createCard(p.suit, n); });
+      // キングルール（2.3.2）：各列に K を1枚加えてからシャッフルする
+      if (rule.kingRule) rest.push(createCard(p.suit, S4.KING_RULE.value));
       shuffle(rest, rng).forEach(function (card, col) {
         slots.push({
           index: slots.length,

@@ -608,8 +608,18 @@ test('設定: 対戦記録・手札・中央カード・CPUの記憶は保存し
   freshStorage();
   S4.Storage.save({ bgmVolume: 0.3 });
   const keys = Object.keys(JSON.parse(ctx.localStorage.getItem(S4.Storage.KEY))).sort().join();
-  eq(keys, 'bgmEnabled,bgmVolume,cpuSpeechEnabled,cpuSpeed,effectMode,furiganaEnabled,lastCpuDifficulty,lastCpuFirstPlayer,lastCpuLevel,lastCpuLevels,lastCpuPlayerCount,' +
-    'lastDifficulty,lastFirstPlayer,lastPlayerCount,lastVersusLevels,lastVersusTypes,seEnabled,seVolume');
+  // キングルールの ON/OFF（lastKingRule・lastCpuKingRule。2.3.2）も設定として保存する
+  eq(keys, 'bgmEnabled,bgmVolume,cpuSpeechEnabled,cpuSpeed,effectMode,furiganaEnabled,lastCpuDifficulty,lastCpuFirstPlayer,lastCpuKingRule,lastCpuLevel,lastCpuLevels,lastCpuPlayerCount,' +
+    'lastDifficulty,lastFirstPlayer,lastKingRule,lastPlayerCount,lastVersusLevels,lastVersusTypes,seEnabled,seVolume');
+});
+
+test('設定: キングルールの ON/OFF は CPU対戦・みんなで対戦で別々に保存し、真偽値以外は OFF（2.3.2）', function () {
+  freshStorage();
+  eq([S4.Storage.load().lastKingRule, S4.Storage.load().lastCpuKingRule], [false, false], '既定は OFF');
+  S4.Storage.save({ lastCpuKingRule: true });
+  eq([S4.Storage.load().lastKingRule, S4.Storage.load().lastCpuKingRule], [false, true]);
+  freshStorage({ lastKingRule: 'yes', lastCpuKingRule: 1, lastDifficulty: 'basic' });
+  eq([S4.Storage.load().lastKingRule, S4.Storage.load().lastCpuKingRule], [false, false], '真偽値以外');
 });
 
 (async function run() {

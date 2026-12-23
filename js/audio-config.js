@@ -83,6 +83,7 @@
       cardSelect: { volume: 0.8 },
       flip: { volume: 1.0 },
       pair: { volume: 0.9 },
+      kingGet: { volume: 0.85 }, // キングルール（2.3.2）
       mismatch: { volume: 0.8 },
       guardGet: { volume: 0.85 },
       attack: { volume: 0.8 },

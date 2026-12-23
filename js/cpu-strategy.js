@@ -144,11 +144,40 @@
 
   /* ---------------- 攻撃 ---------------- */
 
+  /**
+   * キングルール（2.3.2）：K のペアを揃えたターンの最初の攻撃。1枚のカードについて、推定確率の高い数字を
+   * 上から S4.KING_RULE.guesses 個まで宣言する。確率の合計（＝成功の見込み）が最も高いカードを選ぶ（全レベル共通）。
+   * 下位のレベルは記憶が少ないので、推定確率そのものが粗くなる。
+   */
+  function chooseKingAttack(cpu, ctx, all) {
+    const rng = cpu.rng;
+    const byCard = {};
+    shuffled(all, rng).forEach(function (o) {
+      const key = o.targetPlayerId + ':' + o.handIndex;
+      (byCard[key] = byCard[key] || []).push(o);
+    });
+    let best = null;
+    let bestP = -1;
+    Object.keys(byCard).forEach(function (key) {
+      const top = byCard[key].slice().sort(function (a, b) { return b.probability - a.probability; }).slice(0, S4.KING_RULE.guesses);
+      let p = 0;
+      top.forEach(function (o) { p += o.probability; });
+      if (p > bestP + 1e-9) {
+        bestP = p;
+        best = { targetPlayerId: top[0].targetPlayerId, handIndex: top[0].handIndex, guess: top[0].guess,
+          guesses: top.map(function (o) { return o.guess; }), probability: Math.min(1, p) };
+      }
+    });
+    return best;
+  }
+
   function chooseAttack(cpu, ctx) {
     const prof = cpu.profile;
     const rng = cpu.rng;
     const all = attackOptions(cpu, ctx).options;
     if (!all.length) return null;
+    const me = ctx.view.players[ctx.self];
+    if (ctx.view.kingRule && me && me.kingActive && !ctx.view.turnAttackCount) return chooseKingAttack(cpu, ctx, all);
     const opts = shuffled(all, rng);
     const certain = opts.filter(function (o) { return o.probability >= 0.9999; });
 
@@ -257,7 +286,9 @@
       if (sh) hand = sh.values;
     }
     if (!hand) return null;
-    return rule.numbers.filter(function (n) { return hand.indexOf(n) < 0; });
+    const set = rule.numbers.filter(function (n) { return hand.indexOf(n) < 0; });
+    if (rule.kingRule) set.push(S4.KING_RULE.value); // キングルール：どの列にも K が1枚ある
+    return set;
   }
 
   /**
@@ -291,14 +322,16 @@
     if (set) return set.indexOf(v) >= 0 ? 1 / unknown.length : 0;
     if (vp.hand.some(function (h) { return h.revealed && h.value === v; })) return 0;
     let pin;
-    if (cpu.profile.enemyRowInference) {
+    if (S4.isKing(v)) {
+      pin = 1; // キングルール：K はどの列にも必ず1枚ある（手札には入らない）
+    } else if (cpu.profile.enemyRowInference) {
       const key = 'k' + owner;
       const k = cache[key] || (cache[key] = knowledgeOf(cpu, ctx, owner));
       let withV = 0;
       k.cands.forEach(function (h) { if (h.indexOf(v) >= 0) withV++; });
       pin = k.cands.length ? 1 - withV / k.cands.length : 0;
     } else {
-      pin = view.rule.fieldCardsPerPlayer / view.rule.maxNumber;
+      pin = (view.rule.fieldCardsPerPlayer - (view.rule.kingRule ? 1 : 0)) / view.rule.maxNumber;
     }
     return pin / unknown.length;
   }

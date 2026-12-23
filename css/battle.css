@@ -317,6 +317,32 @@
   font-size: 12px;
   font-weight: 800;
 }
+/* キングルール（2.3.2）：K の攻撃は数字を3つまで選べる */
+.ap-guard.is-king { background: linear-gradient(90deg, rgba(242, 201, 76, 0.32), rgba(242, 201, 76, 0.12)); box-shadow: 0 0 10px rgba(242, 201, 76, 0.55); color: #fff3c4; }
+.pa-king {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 2px;
+  min-width: 1.35em;
+  height: 1.35em;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fffaf0, #f3e6c4);
+  color: #8a5a00;
+  font-size: 1em;
+  line-height: 1;
+}
+.pa-king[hidden] { display: none; }
+.dt-num.dt-multi { font-size: calc(var(--dt) * 0.2); letter-spacing: 0; white-space: nowrap; }
+.card-front.face-king { box-shadow: inset 0 0 0 3px var(--gold), 0 0 10px rgba(242, 201, 76, 0.7); }
+.card-front.face-king.front-simple .s-num,
+.card-front.face-king .big,
+.card-front.face-king .corner b { color: #b07800; }
+.fx-pair.king { border-color: #fff3c4; background: linear-gradient(170deg, rgba(110, 76, 10, 0.96), rgba(40, 22, 4, 0.96)); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6), 0 0 60px rgba(242, 201, 76, 0.7); }
+.fx-pair.king .fx-title { background: linear-gradient(180deg, #ffffff, #ffe17a 45%, #f2b830 70%, #c98a00); -webkit-background-clip: text; background-clip: text; letter-spacing: 0.08em; }
+/* K のガード：2行目（ミスしてもノーダメージ！）は、ガードの色の帯にする（COMPLETE の金色の帯と区別） */
+.fx-guard.king .fx-sub2 { background: linear-gradient(90deg, #7fb8f0, #bfe3ff, #ffffff); color: #0a1f3d; }
+.fx-cpu-declare.king .fx-title { font-size: clamp(18px, 4vmin, 34px); }
 .ap-main { flex: 1; display: flex; gap: 10px; align-items: stretch; }
 .ap-numbers {
   flex: 1;

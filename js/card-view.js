@@ -32,13 +32,15 @@
     const suit = S4.getSuit(suitKey);
     front.innerHTML = '';
     const v = displayValue(value);
+    // キングルール（2.3.2）：K のカードは金色の縁取り（face-king）
+    const king = S4.isKing && S4.isKing(value) ? ' face-king' : '';
     if (simple) {
-      front.className = 'card-face card-front suit-' + suit.key + ' color-' + suit.color + ' front-simple';
+      front.className = 'card-face card-front suit-' + suit.key + ' color-' + suit.color + ' front-simple' + king;
       front.appendChild(h('span', { class: 's-mark', text: suit.symbol }));
       front.appendChild(h('span', { class: 's-num', text: v }));
       return;
     }
-    front.className = 'card-face card-front suit-' + suit.key + ' color-' + suit.color + (square ? ' front-square' : '');
+    front.className = 'card-face card-front suit-' + suit.key + ' color-' + suit.color + (square ? ' front-square' : '') + king;
     if (square) {
       // 4方向から読める数字＋マーク。中央に大きなマーク。
       [0, 90, 180, 270].forEach(function (deg) {

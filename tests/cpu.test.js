@@ -51,6 +51,7 @@ function makeGame(o) {
     firstPlayer: o.first != null ? o.first : 0,
     types: types,
     levels: levels,
+    kingRule: !!o.king,
     rng: rng(o.seed || 1)
   });
   const cpus = S4.CPU.setupCpus(g, levels, (o.seed || 1) * 31);
@@ -885,6 +886,97 @@ test('Player / Game が type・level を保持し、公開情報にも含む', f
   eq(m.g.players.map(function (p) { return p.type; }), ['human', 'cpu', 'cpu']);
   eq(m.g.players.map(function (p) { return p.level; }), [null, '2', 'MAX']);
   eq(m.g.getPublicView(0).players.map(function (p) { return p.level; }), [null, '2', 'MAX']);
+});
+
+console.log('\n[CPU キングルール（2.3.2）]');
+
+/** 1P（CPU）が K のペアを揃えた直後の状態を作る（2人・人間の2P） */
+function kingReady(level) {
+  const m = makeGame({ types: ['cpu', 'human'], levels: [level || 'MAX', null], king: true, seed: 5 });
+  const d = startAll(m, { 1: [1, 3, 5, 8] });
+  const g = m.g;
+  g.beginTurn();
+  const k0 = g.center.find(function (x) { return x.ownerId === 0 && x.card.value === 'K'; });
+  const k1 = g.center.find(function (x) { return x.ownerId === 1 && x.card.value === 'K'; });
+  g.flipCenter(k0.index, 0);
+  g.flipCenter(k1.index, 0);
+  g.resolveMemory();
+  return { m: m, d: d, g: g };
+}
+
+test('K のペアがあるとき、CPU（全レベル）は1枚のカードに異なる数字を3つまで宣言し、エンジンが受け付ける', function () {
+  S4.CPU_LEVELS.forEach(function (lv) {
+    const t = kingReady(lv);
+    ok(t.g.isKingAttack(), 'king attack ' + lv);
+    const plan = t.d.plan();
+    eq(plan.kind, 'attack');
+    ok(Array.isArray(plan.numbers) && plan.numbers.length >= 1 && plan.numbers.length <= 3, 'numbers ' + lv + ' ' + JSON.stringify(plan.numbers));
+    eq(new Set(plan.numbers).size, plan.numbers.length, '重複なし');
+    eq(plan.number, plan.numbers[0]);
+    const r = t.d.apply(plan);
+    ok(r.ok && r.king, 'applied ' + lv);
+    eq(r.numbers, plan.numbers);
+    eq(r.hit, plan.numbers.indexOf(t.g.players[1].hand[plan.cardIndex].value) >= 0);
+  });
+});
+
+test('K の攻撃：宣言する3つは、そのカードで推定確率の高い順（Lv.MAX）', function () {
+  const t = kingReady('MAX');
+  const ctx2 = S4.CPU.makeContext(t.g, 0);
+  const a = STR.chooseAttack(t.m.cpus[0], ctx2);
+  const k = STR.knowledgeOf(t.m.cpus[0], ctx2, a.targetPlayerId);
+  const probs = Object.keys(k.analysis.counts[a.handIndex]).map(function (v) { return k.analysis.counts[a.handIndex][v]; }).sort(function (x, y) { return y - x; });
+  const mine = a.guesses.map(function (v) { return k.analysis.counts[a.handIndex][v]; });
+  eq(mine, probs.slice(0, mine.length), '上位の数字');
+  ok(a.probability <= 1);
+});
+
+test('K の攻撃で外れた数字は、見ていたCPUがすべて記憶する', function () {
+  const m = makeGame({ players: 3, types: ['human', 'cpu', 'cpu'], levels: [null, 'MAX', 'MAX'], king: true, seed: 9 });
+  startAll(m, { 0: [2, 4, 6, 8] });
+  const g = m.g;
+  g.beginTurn();
+  const ks = [0, 1].map(function (o) { return g.center.find(function (x) { return x.ownerId === o && x.card.value === 'K'; }); });
+  g.flipCenter(ks[0].index);
+  g.flipCenter(ks[1].index);
+  g.resolveMemory();
+  const v = g.players[1].hand[0].value;
+  const wrong = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(function (n) { return n !== v; }).slice(0, 3);
+  g.selectTarget(1, 0);
+  wrong.forEach(function (n) { g.selectNumber(n); });
+  const r = g.confirmAttack();
+  eq([r.hit, r.guardUsed], [false, true]);
+  const cpu = m.cpus[2];
+  cpu.observe(S4.CPU.makeContext(g, 2));
+  eq(cpu.memory.failedGuesses(1).map(function (f) { return f.value; }).sort(), wrong.slice().sort(), '3つとも外れとして記憶');
+});
+
+test('キングルール：分かっている列（自分の列）には K が1枚ある、として2枚目を探す', function () {
+  const m = makeGame({ types: ['cpu', 'cpu'], levels: ['MAX', 'MAX'], king: true, seed: 3 });
+  startAll(m);
+  const g = m.g;
+  g.beginTurn();
+  const kEnemy = g.center.find(function (x) { return x.ownerId === 1 && x.card.value === 'K'; });
+  g.flipCenter(kEnemy.index, 0);
+  const ctx2 = S4.CPU.makeContext(g, 0);
+  const own = g.center.filter(function (x) { return x.ownerId === 0; });
+  const p = STR.slotValueProb(m.cpus[0], ctx2, own[0].index, 'K', {});
+  ok(Math.abs(p - 1 / own.length) < 1e-9, '自分の列の K の確率 ' + p);
+});
+
+test('キングルール：CPU同士の対戦が全レベル・全人数で決着する（結果までスキップと同じ進め方）', function () {
+  [2, 3, 4].forEach(function (n) {
+    ['beginner', 'basic'].forEach(function (d) {
+      S4.CPU_LEVELS.forEach(function (lv, li) {
+        for (let k = 0; k < 4; k++) {
+          const m = makeGame({ players: n, rule: d, levels: new Array(n).fill(lv), king: true, seed: 100 + li * 10 + k, first: k % n });
+          const drv = startAll(m);
+          const res = drv.runToEnd({});
+          ok(res.finished, n + d + lv + ' finished');
+        }
+      });
+    });
+  });
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
