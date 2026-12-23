@@ -6,6 +6,7 @@
  *    （CPU対戦 2～4人・みんなで対戦 2～4人（人間だけ）・8種類の画面）。K の表面（金色の縁）。3～4人対戦の K の攻撃の宣言（「3・5・7」）とバナーが切れない。
  * 3. K のペアを揃える操作：「KING GET！」→ ガードの案内 → 数字を3つまで選べる（4つ目で最初の数字が外れる）→ 攻撃。
  * 4. 名探偵への道・勝ち抜きバトルでは、CPU対戦の設定がONでもキングルールを使わない。
+ * 5. あそびかたの「CPU対戦」：キングルールのページ（はみ出さない・ふりがなON／OFF）。勝ち抜きバトルのページは STAGE EX が出てから。
  */
 'use strict';
 const path = require('path');
@@ -22,15 +23,16 @@ const KING = process.env.KING !== 'off';
 let checks = 0; let failures = 0;
 function check(ok, msg) { checks++; if (!ok) { failures++; console.log('    FAIL: ' + msg); } }
 
-async function open(browser, [w, h], furigana, extra) {
+async function open(browser, [w, h], furigana, extra, mission) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   page.on('pageerror', (e) => check(false, 'エラー ' + e.message));
-  await page.addInitScript(([f, x]) => {
+  await page.addInitScript(([f, x, m]) => {
     if (sessionStorage.getItem('e2e-init')) return; // 再読み込みでは保存した設定を残す
     sessionStorage.setItem('e2e-init', '1');
     localStorage.setItem('secret4.tutorial.v1', JSON.stringify({ schemaVersion: 1, completed: false, introSeen: true }));
     localStorage.setItem('secret4.settings.v1', JSON.stringify(Object.assign({ effectMode: 'simple', cpuSpeechEnabled: false, furiganaEnabled: f }, x || {})));
-  }, [furigana, extra || null]);
+    if (m) localStorage.setItem('secret4.mission.v2', JSON.stringify(m));
+  }, [furigana, extra || null, mission || null]);
   await page.goto(URL);
   return page;
 }
@@ -71,6 +73,8 @@ async function setup(browser, size, furigana) {
     check(await page.evaluate((md) => S4.App.modeSettings[md].kingRule === true, mode), L + mode + ' 設定に反映');
     // 説明のポップアップ
     await page.click('#setup-king .king-help-btn');
+    // 画面写真は開いたときのまま（下の確認で「とじる」までスクロールする前）
+    if (size[0] === 375 && size[1] === 517 && furigana && mode === 'cpu') { await page.waitForTimeout(400); await page.screenshot({ path: path.join(outDir, `${engineName}-king-help.png`) }); }
     const pop = await page.evaluate(() => {
       const box = document.querySelector('#modal:not([hidden]) .king-help-box'); if (!box) return { shown: false };
       const R = (e) => e.getBoundingClientRect(); const b = R(box); const bad = [];
@@ -83,9 +87,8 @@ async function setup(browser, size, furigana) {
       const text = box.textContent.replace(/\s+/g, '');
       return { shown: true, bad, items: box.querySelectorAll('li').length, scroll: box.scrollHeight > box.clientHeight + 1, three: /3つ/.test(text), title: box.querySelector('h3').textContent.trim(), ruby: box.querySelectorAll('rt').length };
     });
-    check(pop.shown && !pop.bad.length && pop.items === 4 && pop.three && /キングルール/.test(pop.title), L + mode + ' 説明のポップアップ ' + JSON.stringify(pop));
+    check(pop.shown && !pop.bad.length && pop.items === 3 && pop.three && /キングルール/.test(pop.title), L + mode + ' 説明のポップアップ ' + JSON.stringify(pop));
     check(furigana ? pop.ruby > 0 : true, L + mode + ' 説明にふりがな ' + pop.ruby);
-    if (size[0] === 375 && size[1] === 517 && furigana && mode === 'cpu') { await page.waitForTimeout(400); await page.screenshot({ path: path.join(outDir, `${engineName}-king-help.png`) }); }
     if (pop.scroll) console.log('    （参考）' + L + mode + ' 説明はスクロールして読む');
     await page.click('#modal .king-help-box .btn');
     check(await page.evaluate(() => document.getElementById('modal').hidden && document.activeElement && document.activeElement.classList.contains('king-help-btn')), L + mode + ' 閉じて「？」に戻る');
@@ -291,6 +294,62 @@ async function otherModes(browser) {
   await page.close();
 }
 
+/* ---------------- 5. あそびかた ---------------- */
+/** 名探偵への道の記録：upTo のステージまでクリア（18＝STAGE EX が出る・'EX'＝EX もクリア） */
+function missionData(upTo) {
+  const stages = {};
+  const ids = [];
+  for (let i = 1; i <= Math.min(+upTo || 18, 18); i++) ids.push(i);
+  if (upTo === 'EX') ids.push('EX');
+  ids.forEach((id) => { stages[id] = { attempts: 1, completedBattles: 1, wins: 1, losses: 0, missions: { win: true, defense: false, special: false } }; });
+  return { schemaVersion: 2, ruleVersion: '2.0.0', missionRevision: '2.0.1', prologueSeen: true, legacyNoticeSeen: true, stages, endingSeen: true,
+    seenCelebrationIds: ['rank-2', 'rank-3', 'rank-4', 'rank-5', 'rank-6', 'rank-7', 'ex-unlock'] };
+}
+async function howto(browser, size, furigana, state) {
+  const L = '[あそびかた ' + size.join('×') + ' ' + (furigana ? 'ふりがなON' : 'OFF') + ' ' + state + '] ';
+  const mission = state === 'はじめて' ? null : missionData(state === 'STAGE 17まで' ? 17 : state === 'EXが出た' ? 18 : 'EX');
+  const page = await open(browser, size, furigana, null, mission);
+  if (mission) await page.addLocatorHandler(page.locator('[data-action="ach-ok"]'), (ok) => ok.click()); // 記録から付く実績の獲得演出を閉じる
+  const shown = state === 'EXが出た' || state === 'EXクリア';
+  await page.click('[data-menu=howto]');
+  await page.waitForSelector('#screen-howto.is-active');
+  const menu = await page.evaluate(() => {
+    const b = document.querySelector('.howto-cat[data-cat=cpu]');
+    const txt = (e) => { const c = e.cloneNode(true); c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent; };
+    return { desc: txt(b.querySelector('.howto-cat-desc')), count: b.querySelector('.howto-cat-count').textContent };
+  });
+  check(menu.count === (shown ? '4ページ' : '3ページ'), L + '項目一覧のページ数 ' + menu.count);
+  check(/キングルール/.test(menu.desc) && /勝ち抜きバトル/.test(menu.desc) === shown, L + '項目一覧の説明 ' + menu.desc);
+  await page.click('.howto-cat[data-cat=cpu]');
+  const titles = [];
+  for (;;) {
+    const r = await page.evaluate(() => {
+      const t = document.querySelector('.howto-title'); const c = t.cloneNode(true); c.querySelectorAll('rt').forEach((x) => x.remove());
+      const bad = [];
+      document.querySelectorAll('#screen-howto .howto-slide *').forEach((e) => {
+        const b = e.getBoundingClientRect();
+        if (b.width && (b.left < -0.5 || b.right > innerWidth + 0.5)) bad.push((e.className || e.tagName) + ' ' + Math.round(b.left) + '～' + Math.round(b.right));
+      });
+      document.querySelectorAll('#screen-howto .illus .tag, #screen-howto .illus span').forEach((e) => { if (e.scrollWidth > e.clientWidth + 1) bad.push('文字が切れる ' + e.textContent); });
+      return { title: c.textContent, page: document.getElementById('howto-page').textContent, bad: bad.slice(0, 4) };
+    });
+    titles.push(r.title);
+    check(!r.bad.length, L + r.title + ' はみ出し ' + JSON.stringify(r.bad));
+    if (r.title === 'キングルール') {
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: path.join(outDir, engineName + '-howto-king-' + size.join('x') + (furigana ? '' : '-off') + '.png'), fullPage: false });
+    }
+    const pg = r.page.split('/').map(Number);
+    if (pg[0] === pg[1]) break;
+    await page.click('#howto-next');
+  }
+  const want = ['CPU対戦・混合対戦', 'CPUの強さ・設定', 'キングルール'].concat(shown ? ['勝ち抜きバトル'] : []);
+  check(JSON.stringify(titles) === JSON.stringify(want), L + 'ページ ' + JSON.stringify(titles));
+  // 最後のページから「次の項目」で名探偵への道へ進める
+  check((await page.textContent('#howto-next')) === '次の項目 ▶', L + '最後のページは「次の項目」');
+  await page.close();
+}
+
 (async function run() {
   const browser = await (engineName === 'webkit' ? webkit : chromium).launch();
   const t0 = Date.now();
@@ -314,6 +373,11 @@ async function otherModes(browser) {
   }
   console.log('[4] ほかのモード');
   await otherModes(browser);
+  console.log('[5] あそびかた');
+  for (const size of [[320, 454], [375, 517], [390, 844], [844, 390], [1180, 820]]) {
+    for (const f of [true, false]) await howto(browser, size, f, 'はじめて');
+  }
+  for (const st of ['STAGE 17まで', 'EXが出た', 'EXクリア']) await howto(browser, [390, 844], true, st);
   await browser.close();
   console.log(`\n${engineName}: ${checks - failures}/${checks} 成功（${Math.round((Date.now() - t0) / 1000)}秒）`);
   process.exit(failures ? 1 : 0);

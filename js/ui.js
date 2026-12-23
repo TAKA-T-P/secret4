@@ -549,7 +549,7 @@
     const cats = S4.HOWTO_CATEGORIES;
     const stage = $('howto-stage');
 
-    function pages() { return howto.cat ? howto.cat.pages : []; }
+    function pages() { return howto.cat ? S4.howtoPages(howto.cat) : []; } // STAGE EX の前は勝ち抜きバトルのページを出さない（2.3.2）
 
     function showMenu() {
       howto.cat = null;
@@ -590,9 +590,9 @@
           h('span', { class: 'howto-cat-icon', text: c.icon, 'aria-hidden': 'true' }),
           h('span', { class: 'howto-cat-body' }, [
             h('span', { class: 'howto-cat-title', ruby: c.title }),
-            h('span', { class: 'howto-cat-desc', ruby: c.desc })
+            h('span', { class: 'howto-cat-desc', ruby: S4.howtoDesc(c) })
           ]),
-          h('span', { class: 'howto-cat-count', text: c.pages.length + 'ページ' })
+          h('span', { class: 'howto-cat-count', text: S4.howtoPages(c).length + 'ページ' })
         ]);
         b.addEventListener('click', tap(function () { openCat(c); }));
         list.appendChild(b);

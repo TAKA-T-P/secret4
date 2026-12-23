@@ -37,13 +37,41 @@ test('10ページ・タイトルの順番・解説役（指示書 §6・§7）',
   eq(T.map((t) => S4.cpuCharacter(t.speaker).name), ['ピコ', 'ピコ', 'ミミ', 'ミミ', 'フォックス', 'フォックス', 'ウルフ', 'ウルフ', 'アウル', 'ファントム']);
   T.forEach((t) => ok(t.text.length >= 3 && t.point && t.diagram, t.title));
 });
-test('あそびかたは7項目・41ページ。心得は最後の項目で、それまでの31ページは同じ', () => {
+test('あそびかたは7項目・42ページ（2.3.2 でキングルールの1ページを追加）。心得は最後の項目', () => {
   const c = S4.HOWTO_CATEGORIES;
   eq(c.map((x) => x.id), ['basic', 'attack', 'three', 'tag', 'cpu', 'mission', 'tips']);
-  eq(c.map((x) => x.pages.length), [9, 6, 3, 7, 3, 3, 10]);
+  eq(c.map((x) => x.pages.length), [9, 6, 3, 7, 4, 3, 10]);
+  eq(c[4].pages.map((p) => S4.HOWTO_SLIDES[p].title), ['CPU対戦・混合対戦', 'CPUの強さ・設定', 'キングルール', '勝ち抜きバトル']);
   eq(c.filter((x) => x.tips).map((x) => x.id), ['tips']);
   eq(c[6].pages.map((p) => S4.HOWTO_SLIDES[p].tip), T);
   ok(c.slice(0, 6).every((x) => x.pages.every((p) => !S4.HOWTO_SLIDES[p].tip)));
+});
+test('勝ち抜きバトルのページは STAGE EX が出てから（2.3.2）。ほかの項目は変わらない', () => {
+  const c = S4.HOWTO_CATEGORIES;
+  const cpu = c.find((x) => x.id === 'cpu');
+  const titles = () => S4.howtoPages(cpu).map((p) => S4.HOWTO_SLIDES[p].title);
+  const saved = S4.MissionStore;
+  try {
+    delete S4.MissionStore; // 名探偵への道の記録が読めないとき
+    eq(titles(), ['CPU対戦・混合対戦', 'CPUの強さ・設定', 'キングルール']);
+    S4.MissionStore = { progress: () => ({ exUnlocked: false }) };
+    eq(titles(), ['CPU対戦・混合対戦', 'CPUの強さ・設定', 'キングルール']);
+    ok(S4.howtoDesc(cpu).indexOf('勝ち抜き') < 0, S4.howtoDesc(cpu));
+    S4.MissionStore = { progress: () => { throw new Error('broken'); } };
+    eq(titles().length, 3);
+    S4.MissionStore = { progress: () => ({ exUnlocked: true }) };
+    eq(titles(), ['CPU対戦・混合対戦', 'CPUの強さ・設定', 'キングルール', '勝ち抜きバトル']);
+    ok(S4.howtoDesc(cpu).indexOf('勝ち抜きバトル') >= 0);
+    c.filter((x) => x !== cpu).forEach((x) => { eq(S4.howtoPages(x), x.pages, x.id); eq(S4.howtoDesc(x), x.desc, x.id); });
+  } finally {
+    if (saved) S4.MissionStore = saved; else delete S4.MissionStore;
+  }
+});
+test('キングルールのページ：設定の説明（S4.KING_RULE_HELP）と同じ効果を書いている', () => {
+  const s = S4.HOWTO_SLIDES.find((x) => x.title === 'キングルール');
+  const t = s.text.join('').replace(/<[^>]+>/g, '');
+  ['各列', 'K（キング）', '手札にはなりません', 'KING GET！', '最初の攻撃だけ', '数字を3つまで', 'ガードでノーダメージ', '名探偵への道・勝ち抜きバトルでは使えません'].forEach((w) => ok(t.indexOf(w) >= 0, w));
+  eq(S4.KING_RULE_HELP.items.length, 3);
 });
 test('手札はすべて4枚・小さい順・使う数字の範囲内', () => {
   const list = [[8, d(1).after], [8, d(2).hand], [8, d(3).hand], [8, d(3).answer], [10, d(8).hand]]

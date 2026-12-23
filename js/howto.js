@@ -159,6 +159,14 @@
   function tagStageList() {
     return (S4.MISSION_STAGES || []).filter(function (s) { return s.battleType === 'tag'; }).map(function (s) { return s.id; }).join('・');
   }
+  /** STAGE EX が出ているか（名探偵への道で全ステージをクリア済み。2.3.2：勝ち抜きバトルのページを出す条件） */
+  function exAppeared() {
+    try {
+      return !!(S4.MissionStore && S4.MissionStore.progress().exUnlocked);
+    } catch (e) {
+      return false;
+    }
+  }
   /** 防御ミッションに必要な残り枚数（ミッションの定義から） */
   function defenseTarget(kind) {
     return S4.MISSION_DEFENSE_TARGETS ? S4.MISSION_DEFENSE_TARGETS[kind] : '';
@@ -552,9 +560,25 @@
         'CPUの速さやセリフは<b>「設定」</b>で変えられます。まずはLv.1やLv.2から挑戦してみよう！'
       ]
     },
-    /* ---------- 勝ち抜きバトル（Ver.2.3.1） ---------- */
+    /* ---------- キングルール（Ver.2.3.2。CPU対戦・みんなで対戦のオプションルール） ---------- */
+    {
+      title: 'キングルール',
+      illus: function () {
+        return h('div', { class: 'illus' }, [
+          tag('K キングルール', 'gold big'),
+          h('div', { class: 'illus-choice illus-choice-row' }, [tag('KING GET！', 'gold'), tag('数字を3つまで', 'gold'), tag('はずれてもガード', '')])
+        ]);
+      },
+      text: [
+        '<b>「CPU対戦」「みんなで対戦」</b>の対戦設定で<b>キングルール</b>をONにすると、場札の各列に<b>K（キング）</b>が1枚ずつ加わります。Kは手札にはなりません。',
+        'Kのペアをそろえると<b>「KING GET！」</b>。そのターンの<b>最初の攻撃だけ</b>、1枚のカードに<b>数字を3つまで</b>言えます。どれか1つが当たれば攻撃成功！',
+        '全部はずれても、<b>ガードでノーダメージ</b>。場札が1列に1枚ずつ増えるので、おぼえることも少し増えます。名探偵への道・勝ち抜きバトルでは使えません。'
+      ]
+    },
+    /* ---------- 勝ち抜きバトル（Ver.2.3.1）：STAGE EX が出るまでは表示しない（2.3.2） ---------- */
     {
       title: '勝ち抜きバトル',
+      when: exAppeared,
       illus: function () {
         return h('div', { class: 'illus' }, [
           tag('⚔ 勝ち抜きバトル', 'gold big'),
@@ -919,8 +943,10 @@
       slides: ['3人対戦：場札のえらび方', '攻撃する相手を変える', '個人戦の脱落・勝利'] },
     { id: 'tag', icon: '🤝', title: '4人対戦（タッグ戦）', desc: 'チーム構成・チームの作戦タイム・ターン順・参謀・チームの勝利',
       slides: ['タッグ戦のチーム構成', 'チームでの作戦タイム', 'タッグ戦：場札のえらび方', 'タッグ戦のターン順', '攻撃する相手を変える', '脱落後の参謀', 'タッグ戦の勝利'] },
-    { id: 'cpu', icon: '🤖', title: 'CPU対戦', desc: 'CPU対戦・混合対戦・CPUの強さと設定・勝ち抜きバトル',
-      slides: ['CPU対戦・混合対戦', 'CPUの強さ・設定', '勝ち抜きバトル'] },
+    // 勝ち抜きバトルは STAGE EX が出てから（descBefore は、それまでの説明）
+    { id: 'cpu', icon: '🤖', title: 'CPU対戦', desc: 'CPU対戦・混合対戦・CPUの強さと設定・キングルール・勝ち抜きバトル',
+      descBefore: 'CPU対戦・混合対戦・CPUの強さと設定・キングルール', when: exAppeared,
+      slides: ['CPU対戦・混合対戦', 'CPUの強さ・設定', 'キングルール', '勝ち抜きバトル'] },
     { id: 'mission', icon: '🕵️', title: '名探偵への道', desc: 'ステージ・3つのミッション・★と探偵ランク',
       slides: ['名探偵への道', '3つのミッション', '★・事件ファイル・探偵ランク'] },
     // 名探偵の心得（Ver.2.3.2）：tips＝ページ番号・ボタン・最後のメッセージを心得用にする
@@ -934,6 +960,15 @@
       if (i < 0) throw new Error('howto: unknown slide ' + t);
       return i;
     });
-    return { id: c.id, icon: c.icon, title: c.title, desc: c.desc, pages: pages, tips: !!c.tips };
+    return { id: c.id, icon: c.icon, title: c.title, desc: c.desc, descBefore: c.descBefore, when: c.when, pages: pages, tips: !!c.tips };
   });
+
+  /** いま読めるページ（when のあるページは、条件を満たすときだけ。2.3.2） */
+  S4.howtoPages = function howtoPages(cat) {
+    return cat.pages.filter(function (i) { const w = S4.HOWTO_SLIDES[i].when; return !w || w(); });
+  };
+  /** 項目一覧の説明（条件を満たす前は descBefore） */
+  S4.howtoDesc = function howtoDesc(cat) {
+    return cat.when && cat.descBefore && !cat.when() ? cat.descBefore : cat.desc;
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

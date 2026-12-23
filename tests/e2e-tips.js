@@ -112,7 +112,7 @@ async function run(browser, [w, h], furigana) {
   await page.click('#howto-close');
   check(await page.locator('#howto-menu').isVisible(), L + 'あそびかたに戻る（項目一覧）');
   // ヘッダー（すべての項目・全ページ）：2段に収まり、読み進めても画面の上に残る
-  const cats = await page.evaluate(() => S4.HOWTO_CATEGORIES.map((c) => [c.id, c.pages.length]));
+  const cats = await page.evaluate(() => S4.HOWTO_CATEGORIES.map((c) => [c.id, S4.howtoPages(c).length]));
   for (const [id, n] of cats) {
     await page.click('[data-cat=' + id + ']');
     for (let i = 1; i <= n; i++) {
