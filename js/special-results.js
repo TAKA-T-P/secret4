@@ -47,7 +47,11 @@
     return alive.some(function (p) { return faceDown(p) === 1; });
   }
 
-  /** コンボ演出（連続成功数はゲームエンジンの値をそのまま使う。最大 8） */
+  /**
+   * コンボ演出（連続成功数はゲームエンジンの値をそのまま使う）。
+   * 演出の段階（tier・効果音・光）は 8 が最大。Secret5 の3人対戦・タッグ戦の 9・10 COMBO（2.4.0）は
+   * 8 COMBO と同じ演出で、数字だけ正しく「9 COMBO！」「10 COMBO！」と表示する。
+   */
   const MAX_COMBO_FX = 8;
   const COMBO_INFO = {
     1: { title: 'HIT！', sub: '推理成功！', tier: 1 },
@@ -60,8 +64,11 @@
     8: { title: '8 COMBO！', sub: '究極の完全解読！', tier: 8 }
   };
   function comboInfo(combo) {
-    const n = Math.max(1, Math.min(MAX_COMBO_FX, combo || 1));
-    return COMBO_INFO[n];
+    const real = Math.max(1, Math.floor(combo || 1));
+    const n = Math.min(MAX_COMBO_FX, real);
+    if (real === n) return COMBO_INFO[n];
+    const top = COMBO_INFO[MAX_COMBO_FX];
+    return { title: real + ' COMBO！', sub: top.sub, tier: top.tier };
   }
 
   /* ---------- 特別勝利の条件（勝敗確定時のスナップショットから判定） ---------- */
@@ -80,7 +87,7 @@
     return players.some(function (p) { return p.type === 'cpu' && String(p.level) === 'MAX'; });
   }
 
-  /** PERFECT WIN（個人戦）：自分の手札4枚をすべて裏向きのまま勝利 */
+  /** PERFECT WIN（個人戦）：自分の手札（4枚。Secret5 は5枚）をすべて裏向きのまま勝利 */
   function isPerfect(result) {
     return !!(result && !isTagResult(result) && result.perfect && winnerOf(result));
   }
@@ -105,7 +112,7 @@
     if (!w || w.type !== 'human') return false;
     return hasMaxCpu(result.players);
   }
-  /** TEAM PERFECT WIN：勝利チームの2人が合計8枚をすべて裏向きのまま勝利 */
+  /** TEAM PERFECT WIN：勝利チームの2人の手札（合計8枚。Secret5 は10枚）をすべて裏向きのまま勝利 */
   function isTeamPerfect(result) {
     const t = winnerTeamOf(result);
     return !!t && !!result.teamPerfectWin;
@@ -133,7 +140,7 @@
     perfect: { title: 'PERFECT WIN！', sub: 'すべての秘密を守り抜いた！' },
     miracle: { title: 'MIRACLE WIN！', sub: '最後の1枚から逆転勝利！' },
     giant: { title: 'GIANT KILLING！', sub: '最強の探偵を打ち破った！' },
-    teamPerfect: { title: 'TEAM PERFECT WIN！', sub: 'チーム8枚の秘密をすべて守り抜いた！' },
+    teamPerfect: { title: 'TEAM PERFECT WIN！', sub: 'チームの秘密をすべて守り抜いた！' },
     teamMiracle: { title: 'TEAM MIRACLE WIN！', sub: '最後の1枚から逆転勝利！' },
     teamComeback: { title: 'TEAM COMEBACK！', sub: '仲間の思いをつないで勝利！' },
     teamWin: { title: 'TEAM WIN！', sub: '' },
@@ -150,14 +157,14 @@
     teamComeback: 'TEAM COMEBACK',
     complete: 'COMPLETE'
   };
-  /** バッジの表示名（comboN は最大コンボ数から作る：combo4～combo8） */
+  /** バッジの表示名（comboN は最大コンボ数から作る：combo4～combo10。Secret5 の 9・10 COMBO もそのままの数字） */
   function badgeLabel(key) {
     const m = /^combo(\d+)$/.exec(key);
     if (m) return m[1] + ' COMBO';
     return BADGE_LABEL[key] || key;
   }
   function comboBadge(maxCombo) {
-    return maxCombo >= 4 ? 'combo' + Math.min(MAX_COMBO_FX, maxCombo) : null;
+    return maxCombo >= 4 ? 'combo' + Math.floor(maxCombo) : null;
   }
 
   /**

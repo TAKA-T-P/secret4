@@ -239,75 +239,71 @@
       notice.textContent = '3～4人で遊ぶときは、画面が広いタブレットがおすすめです。';
     }
 
+    /**
+     * ルール（2.4.0）：初心者ルール・基本ルール・Secret5 の3つを1行に並べる。
+     * カードは「ルール名・手札の枚数（カードの形）・使う数字」。その下に、えらんだルールのひとこと説明と「Secret5とは？」。
+     */
     function drawDifficulty() {
       diffBox.innerHTML = '';
-      ['beginner', 'basic'].forEach(function (d) {
+      diffBox.classList.add('rule-cards');
+      if (S4.DIFFICULTIES.indexOf(settings.difficulty) < 0) settings.difficulty = 'basic';
+      S4.DIFFICULTIES.forEach(function (d) {
         const rule = S4.getRule(settings.playerCount, d);
         const info = S4.DIFFICULTY_INFO[d];
+        const pips = [];
+        for (let i = 0; i < rule.handSize; i++) pips.push(h('span', { class: 'cc-pip' }));
         const b = h('button', {
-          class: 'choice-card' + (settings.difficulty === d ? ' is-selected' : ''),
+          class: 'choice-card' + (d === 'secret5' ? ' is-secret5' : '') + (settings.difficulty === d ? ' is-selected' : ''),
           type: 'button',
           'aria-pressed': settings.difficulty === d ? 'true' : 'false',
+          'aria-label': info.label + '（手札' + rule.handSize + '枚・1～' + rule.maxNumber + (rule.kingRule ? '・Kのカードあり' : '') + '）',
           dataset: { difficulty: d }
         }, [
-          h('span', { class: 'cc-title', text: '【' + info.label + '】' }),
-          h('span', { class: 'cc-line', text: '使う数字：1～' + rule.maxNumber }),
-          h('span', { class: 'cc-comment', ruby: info.comment })
+          h('span', { class: 'cc-title', text: info.label }),
+          h('span', { class: 'cc-hand' }, [h('span', { class: 'cc-hand-n', text: '手札' + rule.handSize + '枚' }), h('span', { class: 'cc-pips', 'aria-hidden': 'true' }, pips)]),
+          h('span', { class: 'cc-line', text: '1～' + rule.maxNumber }),
+          rule.kingRule ? h('span', { class: 'cc-king' }, [h('span', { class: 'king-mark', 'aria-hidden': 'true', text: 'K' }), h('span', { text: 'Kカードあり' })]) : null
         ]);
         b.addEventListener('click', tap(function () {
           settings.difficulty = d;
           drawDifficulty();
+          drawRuleNote();
         }));
         diffBox.appendChild(b);
       });
     }
 
-    /**
-     * キングルール（2.3.2）：「初心者ルール」「基本ルール」の下に1行で、ON/OFF のスイッチと説明の「？」。
-     * CPU対戦・みんなで対戦の設定画面だけにある（名探偵への道・勝ち抜きバトルでは使えない）。
-     */
-    function drawKing() {
-      const box = $('setup-king');
+    /** えらんだルールのひとこと説明と、Secret5 の説明（「？」）。1行に収める（2.4.0。2.3.2 のキングルールのスイッチの場所） */
+    function drawRuleNote() {
+      const box = $('setup-rule-note');
       if (!box) return;
       box.innerHTML = '';
-      const on = !!settings.kingRule;
-      const sw = h('button', {
-        class: 'king-switch' + (on ? ' is-on' : ''),
-        type: 'button',
-        role: 'switch',
-        'aria-checked': on ? 'true' : 'false',
-        'aria-label': 'キングルール'
-      }, [h('span', { class: 'ks-track', 'aria-hidden': 'true' }, h('span', { class: 'ks-knob' })), h('span', { class: 'ks-text', text: on ? 'ON' : 'OFF' })]);
-      sw.addEventListener('click', tap(function () {
-        settings.kingRule = !settings.kingRule;
-        drawKing();
-        const again = box.querySelector('.king-switch');
-        if (again) again.focus();
-      }));
-      const help = h('button', { class: 'king-help-btn', type: 'button', text: '？', 'aria-label': 'キングルールの説明' });
-      help.addEventListener('click', tap(function () { openKingHelp(help); }));
-      box.classList.toggle('is-on', on);
-      box.appendChild(h('span', { class: 'king-label' }, [h('span', { class: 'king-mark', 'aria-hidden': 'true', text: 'K' }), h('span', { text: 'キングルール' })]));
-      box.appendChild(sw);
+      const d = settings.difficulty;
+      box.classList.toggle('is-secret5', d === 'secret5');
+      const help = h('button', { class: 'rule-help-btn', type: 'button', 'aria-label': 'Secret5の説明' }, [
+        h('span', { class: 'rule-help-text', text: 'Secret5とは' }), h('span', { class: 'rule-help-q', text: '？', 'aria-hidden': 'true' })
+      ]);
+      help.addEventListener('click', tap(function () { openSecret5Help(help); }));
+      box.appendChild(h('span', { class: 'rule-note-text' }, [h('b', { text: S4.DIFFICULTY_INFO[d].label + '：' }), h('span', { ruby: S4.DIFFICULTY_INFO[d].comment })]));
       box.appendChild(help);
     }
 
-    /** キングルールの説明（ポップアップ）。閉じたら「？」に戻る */
-    function openKingHelp(from) {
-      const H = S4.KING_RULE_HELP;
+    /** Secret5 の説明（ポップアップ）。閉じたら「？」に戻る */
+    function openSecret5Help(from) {
+      const H = S4.SECRET5_HELP;
       const close = h('button', { class: 'btn btn-gold menu-item', type: 'button', text: 'とじる' });
       close.addEventListener('click', tap(function () {
         closeModal();
         if (from) from.focus();
       }));
       const box = openModal([
-        h('h3', { class: 'modal-title' }, [h('span', { class: 'king-mark', 'aria-hidden': 'true', text: 'K' }), ' キングルール']),
+        h('h3', { class: 'modal-title' }, [h('span', { class: 'king-mark', 'aria-hidden': 'true', text: 'K' }), ' Secret5']),
         h('p', { class: 'king-help-lead', ruby: H.lead }),
         h('ul', { class: 'king-help-list' }, H.items.map(function (t) { return h('li', { ruby: t }); })),
         h('p', { class: 'king-help-note', ruby: H.note }),
         close
       ]);
-      box.classList.add('king-help-box');
+      box.classList.add('king-help-box', 'secret5-help-box');
       // 低い画面では中身をスクロールして読む。開いたときは見出しから読めるように、フォーカスでスクロールさせない
       close.focus({ preventScroll: true });
       box.scrollTop = 0;
@@ -521,7 +517,7 @@
     function drawAll() {
       drawCount();
       drawDifficulty();
-      drawKing();
+      drawRuleNote();
       drawNames();
       drawFirst();
       drawNotice();
@@ -929,7 +925,7 @@
       h('div', { class: 'pass-suit', text: o.player.symbol }),
       h('h2', { class: 'pass-title' }, [h('span', { class: 'pass-name', text: o.player.name }), 'の番です。']),
       warn,
-      h('p', { class: 'pass-desc', text: t ? '味方と相談して、秘密の数字を4つえらびます。' : '秘密の数字を4つえらびます。' }),
+      h('p', { class: 'pass-desc', text: (t ? '味方と相談して、' : '') + '秘密の数字を' + (o.handSize || S4.HAND_SIZE) + 'つえらびます。' }),
       ready,
       quit
     ]));
@@ -987,7 +983,7 @@
         }
         if (selected.has(n)) selected.delete(n);
         else if (selected.size < rule.handSize) selected.add(n);
-        else return; // 5枚目は選べない
+        else return; // 手札の枚数より多くは選べない
         S4.Audio.play('tap');
         update();
       });
@@ -995,8 +991,10 @@
       grid.appendChild(c);
     });
 
-    const confirm = h('button', { class: 'btn btn-gold btn-lg hs-confirm', type: 'button', text: 'この4枚で決定！' });
-    const random = h('button', { class: 'btn btn-ghost', type: 'button', text: 'ランダム', 'aria-label': 'ランダムで4枚えらぶ' });
+    const confirm = h('button', { class: 'btn btn-gold btn-lg hs-confirm', type: 'button', text: 'この' + rule.handSize + '枚で決定！' });
+    const random = h('button', { class: 'btn btn-ghost', type: 'button', text: 'ランダム', 'aria-label': 'ランダムで' + rule.handSize + '枚えらぶ' });
+    // えらんだ枚数（「0 / 5」～「5 / 5」。2.4.0）
+    const count = h('span', { class: 'hs-count', 'aria-live': 'polite' });
     const reset = h('button', { class: 'btn btn-text', type: 'button', text: 'リセット' });
 
     random.addEventListener('click', tap(function () {
@@ -1033,6 +1031,8 @@
         cardEls[n].classList.toggle('is-dim', !on && selected.size >= rule.handSize);
       });
       confirm.disabled = selected.size !== rule.handSize;
+      count.textContent = selected.size + ' / ' + rule.handSize;
+      count.classList.toggle('is-full', selected.size === rule.handSize);
       if (tut) {
         const t = tut.target();
         rule.numbers.forEach(function (n) { cardEls[n].classList.toggle('tut-target', t === n); });
@@ -1058,7 +1058,8 @@
         o.total > 1 ? h('span', { class: 'hs-progress', text: 'PLAYER ' + (o.index + 1) + ' / ' + o.total }) : null,
         o.team ? h('span', { class: 'hs-team team-' + o.team.id, text: o.team.label }) : null,
         h('span', { class: 'hs-badge' }, [h('b', { text: player.symbol }), ' ' + player.name]),
-        h('h2', { text: '秘密の数字を4つえらぼう' }),
+        count,
+        h('h2', { text: '秘密の数字を' + rule.handSize + 'つえらぼう' }),
         h('p', { class: 'hs-hint', text: '対戦が始まると、自分のカードも見られません。えらんだ数字をしっかりおぼえよう！' })
       ]),
       allyBox,
@@ -1149,7 +1150,7 @@
           ]);
         })),
         h('div', { class: 'rt-stats' }, [
-          h('span', { text: 'チーム残り手札：' + t.remainingCards + ' / ' + t.memberIds.length * 4 }),
+          h('span', { text: 'チーム残り手札：' + t.remainingCards + ' / ' + t.memberIds.length * (res.handSize || S4.HAND_SIZE) }),
           h('span', { text: 'チーム攻撃成功数：' + t.stats.hits }),
           h('span', { text: 'チーム最大コンボ：' + t.stats.maxCombo })
         ])

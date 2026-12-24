@@ -145,12 +145,13 @@
   /* ---------------- 攻撃 ---------------- */
 
   /**
-   * キングルール（2.3.2）：K のペアを揃えたターンの最初の攻撃。1枚のカードについて、推定確率の高い数字を
-   * 上から S4.KING_RULE.guesses 個まで宣言する。確率の合計（＝成功の見込み）が最も高いカードを選ぶ（全レベル共通）。
+   * Secret5（2.4.0）：K のペアを揃えたターンの最初の攻撃。1枚のカードについて、推定確率の高い数字を
+   * 上から rule.kingGuessLimit（2）個まで宣言する。確率の合計（＝成功の見込み）が最も高いカードを選ぶ（全レベル共通）。
    * 下位のレベルは記憶が少ないので、推定確率そのものが粗くなる。
    */
   function chooseKingAttack(cpu, ctx, all) {
     const rng = cpu.rng;
+    const limit = (ctx.view.rule && ctx.view.rule.kingGuessLimit) || 1;
     const byCard = {};
     shuffled(all, rng).forEach(function (o) {
       const key = o.targetPlayerId + ':' + o.handIndex;
@@ -159,7 +160,7 @@
     let best = null;
     let bestP = -1;
     Object.keys(byCard).forEach(function (key) {
-      const top = byCard[key].slice().sort(function (a, b) { return b.probability - a.probability; }).slice(0, S4.KING_RULE.guesses);
+      const top = byCard[key].slice().sort(function (a, b) { return b.probability - a.probability; }).slice(0, limit);
       let p = 0;
       top.forEach(function (o) { p += o.probability; });
       if (p > bestP + 1e-9) {
@@ -216,6 +217,10 @@
     let best = 0;
     opts.forEach(function (o) { if (o.probability > best) best = o.probability; });
     if (best >= 0.9999 && prof.alwaysComboIfCertain) return true;
+    // Secret5（2.4.0）：Lv.MAX は成功の見込みが50％以上なら連続攻撃する（2人・3人・タッグ戦のすべて。タッグ戦の補正・ゆらぎは使わない）
+    if (prof.secret5ComboThreshold != null && ctx.view.rule && ctx.view.rule.difficulty === 'secret5') {
+      return best >= prof.secret5ComboThreshold - 1e-9;
+    }
 
     let threshold = prof.comboThreshold;
     if (prof.comboStrategy === 'adaptive') {
@@ -287,7 +292,7 @@
     }
     if (!hand) return null;
     const set = rule.numbers.filter(function (n) { return hand.indexOf(n) < 0; });
-    if (rule.kingRule) set.push(S4.KING_RULE.value); // キングルール：どの列にも K が1枚ある
+    if (rule.kingRule) set.push(S4.KING_RULE.value); // Secret5：どの列にも K が1枚ある
     return set;
   }
 
@@ -323,7 +328,7 @@
     if (vp.hand.some(function (h) { return h.revealed && h.value === v; })) return 0;
     let pin;
     if (S4.isKing(v)) {
-      pin = 1; // キングルール：K はどの列にも必ず1枚ある（手札には入らない）
+      pin = 1; // Secret5：K はどの列にも必ず1枚ある（手札には入らない）
     } else if (cpu.profile.enemyRowInference) {
       const key = 'k' + owner;
       const k = cache[key] || (cache[key] = knowledgeOf(cpu, ctx, owner));
@@ -572,11 +577,13 @@
 
   /* ---------------- 初期手札 ---------------- */
 
-  function handStyles(max, rng) {
-    const C = INF().combinations(max, 4);
+  /** 手札の型（k＝手札の枚数。初心者・基本ルールは4、Secret5 は5。2.4.0） */
+  function handStyles(max, rng, k) {
+    k = k || 4;
+    const C = INF().combinations(max, k);
     const mid = (max + 1) / 2;
-    const span = function (h) { return h[3] - h[0]; };
-    const runs = function (h) { let r = 0; for (let i = 1; i < 4; i++) if (h[i] === h[i - 1] + 1) r++; return r; };
+    const span = function (h) { return h[k - 1] - h[0]; };
+    const runs = function (h) { let r = 0; for (let i = 1; i < k; i++) if (h[i] === h[i - 1] + 1) r++; return r; };
     const styles = {
       random: C,
       center: C.filter(function (h) { return h.every(function (v) { return Math.abs(v - mid) <= max / 3; }); }),
@@ -590,9 +597,10 @@
 
   /** 1枚公開されたときに残る候補数の最小値（大きいほど崩れにくい） */
   function resilience(h, max) {
-    const C = INF().combinations(max, 4);
+    const k = h.length;
+    const C = INF().combinations(max, k);
     let worst = Infinity;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < k; i++) {
       let n = 0;
       for (let c = 0; c < C.length; c++) if (C[c][i] === h[i]) n++;
       if (n < worst) worst = n;
@@ -609,12 +617,13 @@
         return (h.indexOf(1) >= 0 ? 0.6 : 1) * (h.indexOf(max) >= 0 ? 0.6 : 1);
       }), rng).slice();
     }
-    if (s === 'styles') return pick(handStyles(max, rng), rng).slice();
+    if (s === 'styles') return pick(handStyles(max, rng, rule.handSize), rng).slice();
     if (s === 'strategic') {
       if (rng() < 0.2) return pick(C, rng).slice();
       const scored = C.map(function (h) {
-        const runs = (h[1] === h[0] + 1) + (h[2] === h[1] + 1) + (h[3] === h[2] + 1);
-        const edge = (h[0] === 1 ? 1 : 0) + (h[3] === max ? 1 : 0);
+        let runs = 0;
+        for (let i = 1; i < h.length; i++) runs += h[i] === h[i - 1] + 1;
+        const edge = (h[0] === 1 ? 1 : 0) + (h[h.length - 1] === max ? 1 : 0);
         return { h: h, s: resilience(h, max) - runs * 1.5 - edge * 2 };
       }).sort(function (a, b) { return b.s - a.s; });
       const top = scored.slice(0, Math.max(5, Math.ceil(scored.length * 0.3)));

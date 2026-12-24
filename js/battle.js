@@ -32,7 +32,7 @@
   GUIDE[P.MEMORY_RESULT] = 'カードをよくおぼえよう！';
   GUIDE[P.ATTACK_TARGET] = '相手のカードをえらぼう！';
   GUIDE[P.ATTACK_NUMBER] = '数字を予想しよう！';
-  const KING_GUIDE = '数字を3つまで予想しよう！'; // キングルール（2.3.2）：K のペアを揃えたターンの最初の攻撃
+  const KING_GUIDE = '数字を2つまで予想しよう！'; // Secret5（2.4.0）：K のペアを揃えたターンの最初の攻撃
   GUIDE[P.ATTACK_RESULT] = '';
   GUIDE[P.COMBO_CHOICE] = '連続攻撃する？';
   GUIDE[P.PENALTY_SELECT] = '表にする自分のカードをえらぼう！';
@@ -218,7 +218,7 @@
         area.cards.push(c);
       });
 
-      area.king = h('span', { class: 'pa-king', text: 'K', title: 'KING：最初の攻撃は数字を3つまで言える', hidden: true });
+      area.king = h('span', { class: 'pa-king', text: 'K', title: 'KING：最初の攻撃は数字を2つまで言える', hidden: true });
       area.guard = h('div', { class: 'pa-guard', hidden: true }, [
         h('span', { class: 'shield', html: FX.ICONS.shield }),
         h('span', { text: 'GUARD' }),
@@ -433,6 +433,7 @@
       if (!W || !H) return;
       // 場札：プレイヤーごとに1列（上が2P、下が1P）。列の枚数＝1人分の場札の枚数
       const cols = this.game.rule.fieldCardsPerPlayer;
+      const hand = this.game.rule.handSize; // 手札の枚数（Secret5 は5枚。2.4.0）
       const rows = 2;
       const gap = Math.max(4, Math.min(10, Math.round(Math.min(W, H) * 0.012)));
       // battle.css の値と対応：盤面の余白6px×2、エリアの余白6px×2＋枠線2px×2、中央の余白6px×2
@@ -455,7 +456,7 @@
       const wStack = Math.min(
         vertical(infoH + dockH + 2 * gap),
         centerWMax,
-        (W - boardPad - areaPad - 3 * gap) / 4
+        (W - boardPad - areaPad - (hand - 1) * gap) / hand
       );
       // 横並び（情報｜手札｜操作欄）
       const infoW = Math.max(120, Math.min(200, W * 0.17));
@@ -463,11 +464,11 @@
       const wRow = Math.min(
         vertical(0),
         centerWMax,
-        (W - infoW - dockW - boardPad - areaPad - 5 * gap) / 4
+        (W - infoW - dockW - boardPad - areaPad - (hand + 1) * gap) / hand
       );
       const mode = wRow > wStack * 1.08 ? 'row' : 'stack';
-      // カードの最小の大きさは 30px。キングルール（2.3.2）で1列が7枚になるときだけ、小さい画面に収めるため 24px まで小さくする
-      const w = Math.max(cols > 6 ? 24 : 30, Math.min(132, Math.floor(mode === 'row' ? wRow : wStack)));
+      // カードの最小の大きさは 30px
+      const w = Math.max(30, Math.min(132, Math.floor(mode === 'row' ? wRow : wStack)));
 
       const s = this.root.style;
       s.setProperty('--cw', w + 'px');
@@ -505,11 +506,11 @@
       const boardPad = 12;
       const areaPad = 12; // エリアの余白4px×2＋枠線2px×2
       const per = g.rule.fieldCardsPerPlayer;
+      const hand = g.rule.handSize; // 手札の枚数（Secret5 は5枚。2.4.0）
       const rowPad = FIELD_ROW_PAD;
       const lblW = FIELD_LABEL_W;
-      // 場札の正方形カードの最小の大きさ。キングルール（2.3.2）で1列が6枚になるときだけ、小さい画面に収めるため 18px まで小さくする
-      // （1列5枚以下＝通常のルールは従来どおり 22px）
-      const sqMin = per > 5 ? 18 : 22;
+      // 場札の正方形カードの最小の大きさ（3～4人対戦の1列は、Secret5 でも5枚）
+      const sqMin = 22;
 
       /** エリアの厚み（本人から見た高さ）と、必要な長さ（本人から見た幅） */
       function areaThick(mode, cw, sq) {
@@ -519,7 +520,7 @@
           : sq + rowPad + ch + 26 + 20 + 3 * gap + areaPad + 12;
       }
       function areaLen(mode, cw, sq) {
-        const handW = 4 * cw + 3 * gap;
+        const handW = hand * cw + (hand - 1) * gap;
         const fieldW = lblW + rowPad + per * sq + per * gap;
         const core = Math.max(handW, fieldW);
         const sideCol = Math.max(96, Math.round(cw * 1.25));
@@ -571,18 +572,9 @@
       if (!best) {
         // 非常に小さい画面：最小サイズで配置
         const cw = 24;
-        let sq = 22;
-        let A = areaThick('tall', cw, sq);
-        let midH = Math.max(100, H - boardPad - 2 * A - 2 * gap);
-        if (per > 5) {
-          // キングルール（1列6枚）：上下の席の列が画面の幅に、左右の席の列が左右のエリアの長さに収まる大きさまで小さくする（14px まで）
-          const rowLen = function (q) { return lblW + rowPad + per * (q + gap); };
-          for (sq = 22; sq > 14; sq--) {
-            A = areaThick('tall', cw, sq);
-            midH = Math.max(100, H - boardPad - 2 * A - 2 * gap);
-            if (rowLen(sq) <= W - boardPad - areaPad && (!(hasL || hasR) || rowLen(sq) <= midH)) break;
-          }
-        }
+        const sq = 22;
+        const A = areaThick('tall', cw, sq);
+        const midH = Math.max(100, H - boardPad - 2 * A - 2 * gap);
         best = { m1: 'tall', m2: 'tall', cw: cw, ch: Math.round(cw * 1.4), sq: sq, A1: A, A2: A, midH: midH, regW: W - boardPad, sideLen: midH, sideFull: false, sideCol: 96 };
       }
       this.lay = best;
@@ -674,6 +666,7 @@
       const n = others.length;
       const nRows = g.players.length;
       const per = g.rule.fieldCardsPerPlayer;
+      const hand = g.rule.handSize; // 手札の枚数（Secret5 は5枚。2.4.0）
       const gap = Math.max(4, Math.min(8, Math.round(Math.min(W, H) * 0.01)));
       const boardPad = 12;
       const areaPad = 12;
@@ -710,7 +703,7 @@
       }
       /** エリアに必要な幅（CPUのエリアはMENUがないので少し狭くてよい） */
       function needW(mode, cw, cpu) {
-        const handW = 4 * cw + 3 * gap;
+        const handW = hand * cw + (hand - 1) * gap;
         if (mode === 'side') return handW + 2 * gap + (cpu ? SIDE_DOCK_CPU : SIDE_DOCK_ME) + areaPad;
         return mode === 'wide' ? handW + 2 * sideColOf(cw) + 2 * gap + areaPad : Math.max(handW + areaPad, cpu ? 168 : 190);
       }
@@ -771,7 +764,9 @@
         const Ac = areaH(pm.top, cc);
         const Aa = pm.ally ? areaH(pm.ally, cc) : Ac;
         // relaxed：場札が小さくなりやすいので、手札より場札の大きさを優先する
-        const score = relaxed ? 0.5 * cw + 2 * c.sw + 0.3 * cc : cw + 0.9 * c.sw + 0.5 * cc;
+        // 手札5枚（Secret5）は、CPUの手札（裏向き）より場札の大きさを優先する（CPUの手札の重みを半分に）
+        const ccW = hand > S4.HAND_SIZE ? 0.5 : 1;
+        const score = relaxed ? 0.5 * cw + 2 * c.sw + 0.3 * ccW * cc : cw + 0.9 * c.sw + 0.5 * ccW * cc;
         return { arr: arr, mode: mode, pm: pm, cw: cw, cc: cc, Ah: Ah, Ac: Ac, Aa: Aa, S: S, midH: midH, field: c, score: score };
       }
 
@@ -783,10 +778,13 @@
         if (n >= 2) arrs.push({ type: 'ring' });
       }
       let best = null;
+      // CPUの手札の大きさ（人間の手札に対する比）。手札5枚（Secret5）は、CPUを横に並べられるように小さめ（0.55）も試す
+      // （初心者ルール・基本ルールは従来どおり）
+      const scales = hand > S4.HAND_SIZE ? [1, 0.85, 0.7, 0.55] : [1, 0.85, 0.7];
       const search = function (relaxed) {
         arrs.forEach(function (arr) {
           ['wide', 'tall'].forEach(function (mode) {
-            [1, 0.85, 0.7].forEach(function (scale) {
+            scales.forEach(function (scale) {
               for (let cw = 124; cw >= 28; cw -= 2) {
                 const r = attempt(arr, mode, cw, scale, relaxed);
                 if (r) {
@@ -959,7 +957,7 @@
 
         // ガード（盾アイコン・青いバリア。エンジンの guardActive に基づいて表示）
         a.guard.hidden = !p.guardActive;
-        a.king.hidden = !p.kingActive; // キングルール：K のペアの効果が残っている間は GUARD の横に K
+        a.king.hidden = !p.kingActive; // Secret5：K のペアの効果が残っている間は GUARD の横に K
         a.root.classList.toggle('has-guard', p.guardActive && !over);
 
         self._renderDock(a, p, isCur);
@@ -1117,10 +1115,10 @@
       panel.targetName.textContent = def.symbol + ' ' + def.name;
       panel.targetName.className = 'ap-target-name color-' + def.color;
       panel.guard.hidden = !(p.guardActive && g.turn.attackCount === 0);
-      // キングルール：K の攻撃は数字を3つまで選べる（どれか1つが当たれば成功）
+      // Secret5：K の攻撃は数字を2つまで選べる（どちらかが当たれば成功）
       const king = g.isKingAttack();
       panel.guard.classList.toggle('is-king', king);
-      panel.guardText.textContent = king ? 'KING！数字3つまで・ノーダメージ' : 'ガード発動中！ミスしてもノーダメージ';
+      panel.guardText.textContent = king ? 'KING！数字2つまで・ノーダメージ' : 'ガード発動中！ミスしてもノーダメージ';
 
       // 2人戦：攻撃者から見た相手の手札の並び（向かい合わせなら左右反転して見える）
       // 多人数戦：相手本人から見た昇順で表示（座席の角度差を左右反転では表せないため）
@@ -1279,7 +1277,7 @@
           h('span', { class: 'dt-arrow', text: '▶' }),
           h('span', { class: 'dt-suit color-' + def.color, text: def.symbol })
         ]),
-        // キングルール：K の攻撃は宣言した数字をすべて表示する（「3・5・7」）
+        // Secret5：K の攻撃は宣言した数字をすべて表示する（「3・5」）
         h('div', { class: 'dt-num' + (r.king && r.numbers.length > 1 ? ' dt-multi' : ''), text: (r.king ? r.numbers : [r.number]).join('・') }),
         h('div', { class: 'dt-result' })
       ]));
@@ -1698,7 +1696,7 @@
         const els = slots.map(function (i) { return this.centerEls[i]; }, this);
         const cur = g.currentPlayerIndex;
         els.forEach(function (el) { el.classList.add('is-pair'); });
-        // キングルール：K のペアは「KING GET！」と、少し派手な効果音
+        // Secret5：K のペアは「KING GET！」と、少し派手な効果音
         const king = !!r.king;
         S4.Audio.play(king ? 'kingGet' : 'pair');
         if (king) FX.pulse(this.root, 'fx-king', 1200);
@@ -1719,7 +1717,7 @@
         FX.pulse(this.areas[cur].root, 'barrier-in', 900);
         await this._banner({
           title: 'GUARD GET！',
-          sub: king ? '最初の攻撃は数字を3つ言える！' : '最初の攻撃はミスしてもノーダメージ！',
+          sub: king ? '最初の攻撃は数字を2つ言える！' : '最初の攻撃はミスしてもノーダメージ！',
           sub2: king ? 'ミスしてもノーダメージ！' : '',
           kind: 'guard' + (king ? ' king' : ''),
           icon: FX.ICONS.shield,
@@ -1768,7 +1766,7 @@
         await this.sch.wait(T.ATTACK_FX_MS);
       }
       if (r.hit) {
-        // コンボ数はエンジンの値（r.combo）を使う。1回目：HIT／2～8連続：N COMBO
+        // コンボ数はエンジンの値（r.combo）を使う。1回目：HIT／2～10連続：N COMBO（9・10 は 8 と同じ演出。2.4.0）
         // （4 COMBO は「1人の手札4枚をすべて当てた」ことを意味しない。相手の脱落は COMPLETE で別に表示）
         const ci = S4.Special.comboInfo(r.combo);
         S4.Audio.play(S4.Audio.comboSound(r.combo));
@@ -1856,7 +1854,7 @@
         FX.pulse(self.areas[pi].root, 'elim-flash', 1000);
         return self._banner({
           title: 'ELIMINATED！',
-          sub: 'シークレット4がすべて表になった！',
+          sub: g.rule.handSize === S4.HAND_SIZE ? 'シークレット4がすべて表になった！' : g.rule.handSize + '枚の秘密がすべて表になった！',
           kind: 'elim',
           rotation: self._rot(p),
           at: self._areaPoint(pi),
@@ -2281,7 +2279,7 @@
           ms: Math.round(D.TARGET_MS * this.speed)
         });
         if (!await this._cpuWait(0, tok)) return;
-        // キングルール：K の攻撃は数字を3つまでまとめて宣言する
+        // Secret5：K の攻撃は数字を2つまでまとめて宣言する
         const r2 = plan.numbers ? g.setKingNumbers(plan.numbers, actor) : g.selectNumber(plan.number, actor);
         if (!r2.ok) return this._cpuFail(plan, r2);
         this.render();

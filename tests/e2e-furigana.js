@@ -82,7 +82,7 @@ async function run(browser, [w, h]) {
     return out;
   };
   const on = await readHowto();
-  check(on.length === 41, L + 'あそびかたの全41ページ（2.3.2 で「名探偵の心得」10ページとキングルールの1ページを追加。STAGE EX の前は勝ち抜きバトルのページを出さない） ' + on.length);
+  check(on.length === 42, L + 'あそびかたの全42ページ（2.3.2 で「名探偵の心得」10ページを追加・2.4.0 でキングルールの1ページを Secret5 の2ページに。STAGE EX の前は勝ち抜きバトルのページを出さない） ' + on.length);
   check(on.every((s) => !s.shown || (s.min >= 0.49 && s.max <= 0.72)), L + 'ふりがなの大きさ ' + Math.min(...on.map((s) => s.min)) + '～' + Math.max(...on.filter((s) => s.shown).map((s) => s.max)));
   check(on.every((s) => !s.bad.length), L + 'あそびかたのはみ出し（ON） ' + JSON.stringify(on.map((s) => s.bad).filter((b) => b.length)));
   await toggleTo(false);

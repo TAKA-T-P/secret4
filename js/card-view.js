@@ -32,7 +32,7 @@
     const suit = S4.getSuit(suitKey);
     front.innerHTML = '';
     const v = displayValue(value);
-    // キングルール（2.3.2）：K のカードは金色の縁取り（face-king）
+    // K のカード（2.3.2。2.4.0 から Secret5）は金色の縁取り（face-king）
     const king = S4.isKing && S4.isKing(value) ? ' face-king' : '';
     if (simple) {
       front.className = 'card-face card-front suit-' + suit.key + ' color-' + suit.color + ' front-simple' + king;

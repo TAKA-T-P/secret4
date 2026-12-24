@@ -47,11 +47,10 @@ function makeGame(o) {
   const levels = o.levels || types.map(function (t) { return t === 'cpu' ? '3' : null; });
   const g = new S4.Game({
     playerCount: n,
-    difficulty: o.rule || 'basic',
+    difficulty: o.king ? 'secret5' : (o.rule || 'basic'),
     firstPlayer: o.first != null ? o.first : 0,
     types: types,
     levels: levels,
-    kingRule: !!o.king,
     rng: rng(o.seed || 1)
   });
   const cpus = S4.CPU.setupCpus(g, levels, (o.seed || 1) * 31);
@@ -59,14 +58,14 @@ function makeGame(o) {
 }
 function startAll(m, humanHands) {
   m.g.players.forEach(function (p, i) {
-    if (!p.handLocked) m.g.setHand(i, (humanHands && humanHands[i]) || [1, 2, 3, 4]);
+    if (!p.handLocked) m.g.setHand(i, (humanHands && humanHands[i]) || m.g.rule.numbers.slice(0, m.g.rule.handSize));
   });
   m.g.startBattle();
   return new S4.CpuDriver(m.g, m.cpus);
 }
-function isAscendingDistinct(h, max) {
-  if (h.length !== 4) return false;
-  for (let i = 0; i < 4; i++) {
+function isAscendingDistinct(h, max, size) {
+  if (h.length !== (size || 4)) return false;
+  for (let i = 0; i < h.length; i++) {
     if (h[i] < 1 || h[i] > max) return false;
     if (i && h[i] <= h[i - 1]) return false;
   }
@@ -75,16 +74,16 @@ function isAscendingDistinct(h, max) {
 
 console.log('\n[CPU 手札]');
 
-test('全レベル・全ルールでCPUの手札は異なる4枚・昇順・範囲内', function () {
+test('全レベル・全ルールでCPUの手札は異なる4枚（Secret5 は5枚）・昇順・範囲内', function () {
   S4.CPU_LEVELS.forEach(function (lv) {
     [2, 3, 4].forEach(function (n) {
-      ['beginner', 'basic'].forEach(function (d) {
+      ['beginner', 'basic', 'secret5'].forEach(function (d) {
         const rule = S4.getRule(n, d);
         const prof = S4.cpuProfile(lv);
         const r = rng(n * 100 + lv.length);
         for (let k = 0; k < 200; k++) {
           const h = STR.chooseHand(rule, prof, r);
-          ok(isAscendingDistinct(h, rule.maxNumber), 'Lv' + lv + ' ' + n + 'p ' + d + ' ' + h);
+          ok(isAscendingDistinct(h, rule.maxNumber, rule.handSize), 'Lv' + lv + ' ' + n + 'p ' + d + ' ' + h);
         }
       });
     });
@@ -888,12 +887,12 @@ test('Player / Game が type・level を保持し、公開情報にも含む', f
   eq(m.g.getPublicView(0).players.map(function (p) { return p.level; }), [null, '2', 'MAX']);
 });
 
-console.log('\n[CPU キングルール（2.3.2）]');
+console.log('\n[CPU Secret5（2.4.0）]');
 
 /** 1P（CPU）が K のペアを揃えた直後の状態を作る（2人・人間の2P） */
 function kingReady(level) {
   const m = makeGame({ types: ['cpu', 'human'], levels: [level || 'MAX', null], king: true, seed: 5 });
-  const d = startAll(m, { 1: [1, 3, 5, 8] });
+  const d = startAll(m, { 1: [1, 3, 5, 8, 9] });
   const g = m.g;
   g.beginTurn();
   const k0 = g.center.find(function (x) { return x.ownerId === 0 && x.card.value === 'K'; });
@@ -904,14 +903,15 @@ function kingReady(level) {
   return { m: m, d: d, g: g };
 }
 
-test('K のペアがあるとき、CPU（全レベル）は1枚のカードに異なる数字を3つまで宣言し、エンジンが受け付ける', function () {
+test('K のペアがあるとき、CPU（全レベル）は1枚のカードに異なる数字を2つ宣言し、エンジンが受け付ける', function () {
   S4.CPU_LEVELS.forEach(function (lv) {
     const t = kingReady(lv);
     ok(t.g.isKingAttack(), 'king attack ' + lv);
     const plan = t.d.plan();
     eq(plan.kind, 'attack');
-    ok(Array.isArray(plan.numbers) && plan.numbers.length >= 1 && plan.numbers.length <= 3, 'numbers ' + lv + ' ' + JSON.stringify(plan.numbers));
+    ok(Array.isArray(plan.numbers) && plan.numbers.length === 2, 'numbers ' + lv + ' ' + JSON.stringify(plan.numbers));
     eq(new Set(plan.numbers).size, plan.numbers.length, '重複なし');
+    ok(plan.numbers.every(function (v) { return v !== 'K' && v >= 1 && v <= 10; }), 'K・範囲外なし');
     eq(plan.number, plan.numbers[0]);
     const r = t.d.apply(plan);
     ok(r.ok && r.king, 'applied ' + lv);
@@ -920,20 +920,36 @@ test('K のペアがあるとき、CPU（全レベル）は1枚のカードに�
   });
 });
 
-test('K の攻撃：宣言する3つは、そのカードで推定確率の高い順（Lv.MAX）', function () {
+test('K の攻撃：宣言する2つは、そのカードで推定確率の高い上位2つ（Lv.MAX）', function () {
   const t = kingReady('MAX');
   const ctx2 = S4.CPU.makeContext(t.g, 0);
   const a = STR.chooseAttack(t.m.cpus[0], ctx2);
+  eq(a.guesses.length, 2);
   const k = STR.knowledgeOf(t.m.cpus[0], ctx2, a.targetPlayerId);
   const probs = Object.keys(k.analysis.counts[a.handIndex]).map(function (v) { return k.analysis.counts[a.handIndex][v]; }).sort(function (x, y) { return y - x; });
   const mine = a.guesses.map(function (v) { return k.analysis.counts[a.handIndex][v]; });
-  eq(mine, probs.slice(0, mine.length), '上位の数字');
+  eq(mine, probs.slice(0, 2), '上位の数字');
   ok(a.probability <= 1);
+});
+
+test('Secret5 の推理：手札5枚の組み合わせで推定し、K は候補にしない', function () {
+  const m = makeGame({ types: ['cpu', 'cpu'], levels: ['MAX', 'MAX'], king: true, seed: 11 });
+  startAll(m);
+  const g = m.g;
+  const ctx = S4.CPU.makeContext(g, 0);
+  const k = STR.knowledgeOf(m.cpus[0], ctx, 1);
+  eq(k.analysis.counts.length, 5, '5枚分');
+  k.analysis.counts.forEach(function (c) { ok(!('K' in c), 'K は候補にしない'); });
+  eq(k.analysis.total, 252, '1～10から5枚：252通り');
+  const m3 = makeGame({ players: 3, types: ['cpu', 'cpu', 'cpu'], levels: ['MAX', 'MAX', 'MAX'], king: true, seed: 12 });
+  startAll(m3);
+  const k3 = STR.knowledgeOf(m3.cpus[0], S4.CPU.makeContext(m3.g, 0), 1);
+  eq(k3.analysis.total, 126, '1～9から5枚：126通り');
 });
 
 test('K の攻撃で外れた数字は、見ていたCPUがすべて記憶する', function () {
   const m = makeGame({ players: 3, types: ['human', 'cpu', 'cpu'], levels: [null, 'MAX', 'MAX'], king: true, seed: 9 });
-  startAll(m, { 0: [2, 4, 6, 8] });
+  startAll(m, { 0: [2, 4, 6, 8, 9] });
   const g = m.g;
   g.beginTurn();
   const ks = [0, 1].map(function (o) { return g.center.find(function (x) { return x.ownerId === o && x.card.value === 'K'; }); });
@@ -941,17 +957,17 @@ test('K の攻撃で外れた数字は、見ていたCPUがすべて記憶する
   g.flipCenter(ks[1].index);
   g.resolveMemory();
   const v = g.players[1].hand[0].value;
-  const wrong = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(function (n) { return n !== v; }).slice(0, 3);
+  const wrong = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(function (n) { return n !== v; }).slice(0, 2);
   g.selectTarget(1, 0);
   wrong.forEach(function (n) { g.selectNumber(n); });
   const r = g.confirmAttack();
   eq([r.hit, r.guardUsed], [false, true]);
   const cpu = m.cpus[2];
   cpu.observe(S4.CPU.makeContext(g, 2));
-  eq(cpu.memory.failedGuesses(1).map(function (f) { return f.value; }).sort(), wrong.slice().sort(), '3つとも外れとして記憶');
+  eq(cpu.memory.failedGuesses(1).map(function (f) { return f.value; }).sort(), wrong.slice().sort(), '2つとも外れとして記憶');
 });
 
-test('キングルール：分かっている列（自分の列）には K が1枚ある、として2枚目を探す', function () {
+test('Secret5：分かっている列（自分の列）には K が1枚ある、として2枚目を探す', function () {
   const m = makeGame({ types: ['cpu', 'cpu'], levels: ['MAX', 'MAX'], king: true, seed: 3 });
   startAll(m);
   const g = m.g;
@@ -964,17 +980,61 @@ test('キングルール：分かっている列（自分の列）には K が1�
   ok(Math.abs(p - 1 / own.length) < 1e-9, '自分の列の K の確率 ' + p);
 });
 
-test('キングルール：CPU同士の対戦が全レベル・全人数で決着する（結果までスキップと同じ進め方）', function () {
+/** 連続攻撃の判断の場面を集める（CPU同士。fn(cpu, ctx, best, cont, g)） */
+function eachComboChoice(n, rule, levels, games, fn) {
+  for (let k = 0; k < games; k++) {
+    const m = makeGame({ players: n, rule: rule, levels: levels, seed: 500 + k, first: k % n });
+    const drv = startAll(m);
+    const g = m.g;
+    let steps = 0;
+    while (g.phase !== P.GAME_OVER && steps++ < 20000) {
+      if (g.phase === P.COMBO_CHOICE) {
+        const cur = g.currentPlayer.id;
+        const ctx = S4.CPU.makeContext(g, cur);
+        const opts = STR.attackOptions(m.cpus[cur], ctx).options;
+        const best = opts.reduce(function (a, o) { return Math.max(a, o.probability); }, 0);
+        const plan = drv.plan();
+        fn(m.cpus[cur], ctx, best, plan.cont, g);
+      }
+      drv.stepHeadless();
+    }
+  }
+}
+
+test('Lv.MAX（Secret5）：成功の見込みが50％以上なら連続攻撃、50％未満ならターン終了（2人・3人・タッグ戦）', function () {
+  eq(S4.cpuProfile('MAX').secret5ComboThreshold, 0.5);
+  ['1', '2', '3', '4', '5'].forEach(function (lv) { eq(S4.cpuProfile(lv).secret5ComboThreshold == null, true, 'Lv.' + lv + ' は従来どおり'); });
+  const seen = { cont: 0, stop: 0, mid: 0, half: 0 };
   [2, 3, 4].forEach(function (n) {
-    ['beginner', 'basic'].forEach(function (d) {
-      S4.CPU_LEVELS.forEach(function (lv, li) {
-        for (let k = 0; k < 4; k++) {
-          const m = makeGame({ players: n, rule: d, levels: new Array(n).fill(lv), king: true, seed: 100 + li * 10 + k, first: k % n });
-          const drv = startAll(m);
-          const res = drv.runToEnd({});
-          ok(res.finished, n + d + lv + ' finished');
-        }
-      });
+    eachComboChoice(n, 'secret5', new Array(n).fill('MAX'), 25, function (cpu, ctx, best, cont) {
+      eq(cont, best >= 0.5 - 1e-9, n + '人 best=' + best);
+      if (cont) seen.cont++; else seen.stop++;
+      if (best >= 0.5 && best < 0.7) seen.mid++;
+      if (Math.abs(best - 0.5) < 1e-9) seen.half++;
+    });
+  });
+  ok(seen.cont > 0 && seen.stop > 0 && seen.mid > 0, JSON.stringify(seen));
+  if (seen.half) ok(true, 'ちょうど50％で連続攻撃 ' + seen.half);
+});
+
+test('Lv.MAX（基本ルール）の連続攻撃は従来どおり（50％～70％未満の場面で必ず続けるわけではない）', function () {
+  let midStop = 0;
+  eachComboChoice(2, 'basic', ['MAX', 'MAX'], 30, function (cpu, ctx, best, cont) {
+    if (best >= 0.5 && best < 0.65 && !cont) midStop++;
+  });
+  ok(midStop > 0, '50％台でやめる場面がある ' + midStop);
+});
+
+test('Secret5：CPU同士の対戦が全レベル・全人数で決着する（結果までスキップと同じ進め方）', function () {
+  [2, 3, 4].forEach(function (n) {
+    S4.CPU_LEVELS.forEach(function (lv, li) {
+      for (let k = 0; k < 6; k++) {
+        const m = makeGame({ players: n, levels: new Array(n).fill(lv), king: true, seed: 100 + li * 10 + k, first: k % n });
+        const drv = startAll(m);
+        const res = drv.runToEnd({});
+        ok(res.finished, n + lv + ' finished');
+        ok(m.g.result.players.every(function (p) { return p.stats.maxCombo <= m.g.rule.maxCombo; }), 'max combo');
+      }
     });
   });
 });

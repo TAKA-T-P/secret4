@@ -1191,17 +1191,26 @@ function checkCards(g) {
       if (s.matched) ok(s.faceUp, 'matched face-up');
       vals.push(s.card.value);
     });
-    // キングルール（2.3.2）：K は各列に1枚（手札には入らない）
+    // Secret5（2.4.0）：K は各列に1枚（手札には入らない）
     eq(vals.filter(function (v) { return v === 'K'; }).length, g.rule.kingRule ? 1 : 0, 'K per row ' + p.suit);
     eq(vals.filter(function (v) { return v !== 'K'; }).sort(function (a, b) { return a - b; }), g.rule.numbers, 'card conservation ' + p.suit);
   });
 }
 const stats = {};
-/* ---------------- キングルール（2.3.2） ---------------- */
+/* ---------------- Secret5（2.4.0。2.3.2 のキングルールを置き換え） ---------------- */
+
+const S5_HANDS = {
+  2: [[2, 4, 6, 7, 9], [1, 3, 5, 8, 9]],
+  3: [[1, 3, 5, 7, 9], [2, 4, 6, 8, 9], [1, 2, 3, 8, 9]],
+  4: [[1, 3, 5, 7, 9], [2, 4, 6, 8, 9], [1, 2, 3, 8, 9], [3, 4, 5, 6, 7]]
+};
+function s5(n) {
+  return startedN(n || 2, { difficulty: 'secret5' }, S5_HANDS[n || 2]);
+}
 
 /** K のペアを揃えて攻撃フェーズまで進める（2人・1Pの番） */
-function kingPaired(opts) {
-  const g = started(Object.assign({ kingRule: true }, opts || {}));
+function kingPaired() {
+  const g = s5(2);
   eq(g.flipCenter(slotOf(g, 0, 'K').index).ok, true, 'flip K1');
   const r = g.flipCenter(slotOf(g, 1, 'K').index);
   eq([r.pair, r.king], [true, true], 'K pair');
@@ -1210,46 +1219,61 @@ function kingPaired(opts) {
   return g;
 }
 
-test('キングルール：各列に K が1枚ずつ加わる（2～4人・初心者／基本）。K は手札にできない', function () {
+test('Secret5：2人は1～10＋K・手札5枚・1列6枚・最大5 COMBO、3人・4人は1～9＋K・手札5枚・1列5枚・最大10 COMBO', function () {
+  const exp = { 2: [10, 6, 12, 5], 3: [9, 5, 15, 10], 4: [9, 5, 20, 10] };
   [2, 3, 4].forEach(function (n) {
-    ['beginner', 'basic'].forEach(function (d) {
-      const base = S4.getRule(n, d);
-      const rule = S4.getRule(n, d, { kingRule: true });
-      eq([rule.kingRule, base.kingRule], [true, false]);
-      eq(rule.fieldCardsPerPlayer, base.fieldCardsPerPlayer + 1, n + d + ' per row');
-      eq(rule.fieldCardCount, base.fieldCardCount + n);
-      eq([rule.maxNumber, rule.handSize, rule.maxCombo], [base.maxNumber, base.handSize, base.maxCombo], '数字・手札・最大コンボは同じ');
-      const hands = [[2, 4, 7, 8], [1, 3, 5, 8], [1, 2, 7, 8], [3, 4, 5, 6]].slice(0, n);
-      const g = new S4.Game({ playerCount: n, difficulty: d, firstPlayer: 0, rng: seededRng(7), kingRule: true });
-      for (let i = 0; i < n; i++) eq(g.setHand(i, hands[i]).ok, true, 'hand');
-      g.startBattle();
-      eq(g.center.length, rule.fieldCardCount);
-      for (let i = 0; i < n; i++) {
-        const row = slotsOf(g, i);
-        eq(row.length, rule.fieldCardsPerPlayer);
-        eq(row.filter(function (x) { return x.card.value === 'K'; }).length, 1, 'one K per row');
-        // K 以外は「使用数字 − 手札」
-        eq(row.map(function (x) { return x.card.value; }).filter(function (v) { return v !== 'K'; }).sort(function (a, b) { return a - b; }),
-          rule.numbers.filter(function (v) { return hands[i].indexOf(v) < 0; }));
-      }
-    });
+    const r = S4.getRule(n, 'secret5');
+    const b = S4.getRule(n, 'basic');
+    eq([r.maxNumber, r.fieldCardsPerPlayer, r.fieldCardCount, r.maxCombo], exp[n], n + '人');
+    eq([r.handSize, r.kingRule, r.kingGuessLimit, r.difficulty], [5, true, 2, 'secret5']);
+    eq(r.fieldCardsPerPlayer, b.fieldCardsPerPlayer, '場札の枚数は基本ルールと同じ');
+    eq([b.handSize, b.kingRule, b.kingGuessLimit], [4, false, 0], '基本ルールは従来どおり');
+    eq([S4.getRule(n, 'beginner').handSize, S4.getRule(n, 'beginner').kingRule], [4, false]);
   });
-  const g = newGame({ kingRule: true });
-  eq(g.setHand(0, [1, 2, 3, 'K']).ok, false, 'K は手札にできない');
-  eq(g.settings.kingRule, true);
-  eq(newGame().rule.kingRule, false, '既定は OFF');
+  eq(S4.DIFFICULTIES, ['beginner', 'basic', 'secret5']);
+  // 2.3.2 の kingRule オプションは無視（基本ルールに K は入らない）
+  eq(S4.getRule(2, 'basic', { kingRule: true }).kingRule, false);
+  eq(newGame({ kingRule: true }).rule.kingRule, false);
 });
 
-test('キングルール：K のペアでガードと K の効果（KING GET）。ふつうのペアでは K の効果はない', function () {
+test('Secret5：各列に K が1枚・残りは「使用数字 − 手札5枚」。K は手札にできず、4枚・6枚の手札も不可', function () {
+  [2, 3, 4].forEach(function (n) {
+    const g = s5(n);
+    const rule = g.rule;
+    eq(g.center.length, rule.fieldCardCount);
+    for (let i = 0; i < n; i++) {
+      const row = slotsOf(g, i);
+      eq(row.length, rule.fieldCardsPerPlayer);
+      eq(row.filter(function (x) { return x.card.value === 'K'; }).length, 1, 'one K per row');
+      eq(row.map(function (x) { return x.card.value; }).filter(function (v) { return v !== 'K'; }).sort(function (a, b) { return a - b; }),
+        rule.numbers.filter(function (v) { return S5_HANDS[n][i].indexOf(v) < 0; }));
+      eq(g.players[i].hand.length, 5);
+    }
+  });
+  const g = newGame({ difficulty: 'secret5' });
+  eq(g.setHand(0, [1, 2, 3, 4, 'K']).ok, false, 'K は手札にできない');
+  eq(g.setHand(0, [1, 2, 3, 4]).ok, false, '4枚は不可');
+  eq(g.setHand(0, [1, 2, 3, 4, 5, 6]).ok, false, '6枚は不可');
+  eq(g.setHand(0, [1, 2, 3, 4, 11]).ok, false, '範囲外');
+  eq(g.setHand(0, [10, 2, 6, 4, 8]).ok, true);
+  eq(g.players[0].hand.map(function (x) { return x.value; }), [2, 4, 6, 8, 10], '小さい順');
+  eq(g.settings.kingRule, true);
+  for (let k = 0; k < 50; k++) {
+    const h = S4.Cards.randomHand(S4.getRule(3, 'secret5'), seededRng(k));
+    eq(h.length, 5);
+    ok(h.every(function (v) { return v >= 1 && v <= 9; }) && new Set(h).size === 5, 'random hand ' + h);
+  }
+});
+
+test('Secret5：K のペアでガードと K の効果（KING GET）。ふつうのペアでは K の効果はない', function () {
   const g = kingPaired();
   const me = g.players[0];
   eq([me.guardActive, me.kingActive, g.isKingAttack()], [true, true, true]);
   const log = g.publicLog.filter(function (e) { return e.type === 'pair'; });
   eq(log[log.length - 1].king, true, '公開ログに K のペア');
   eq(g.getPublicView(1).players[0].kingActive, true, 'K の効果は公開情報');
-  eq(g.getPublicView(1).kingRule, true);
-  // ふつうのペア
-  const g2 = started({ kingRule: true });
+  eq([g.getPublicView(1).kingRule, g.getPublicView(1).rule.kingGuessLimit], [true, 2]);
+  const g2 = s5(2);
   const pairSlots = (function () {
     for (let v = 1; v <= 10; v++) {
       const a = slotOf(g2, 0, v);
@@ -1265,36 +1289,38 @@ test('キングルール：K のペアでガードと K の効果（KING GET）�
   eq([g2.players[0].guardActive, g2.players[0].kingActive, g2.isKingAttack()], [true, false, false]);
 });
 
-test('キングルール：K の攻撃は数字を3つまで選べる（押すと選ぶ／外す・4つ目で最初の数字が外れる）', function () {
+test('Secret5：K の攻撃は数字を2つまで選べる（押すと選ぶ／外す・3つ目で最初の数字が外れる）', function () {
   const g = kingPaired();
   eq(g.selectTarget(1, 0).ok, true);
-  [3, 5, 7].forEach(function (n) { eq(g.selectNumber(n).ok, true); });
-  eq(g.declaredNumbers(), [3, 5, 7]);
-  eq(g.selectNumber(5).numbers, [3, 7], 'もう一度押すと外れる');
-  eq(g.selectNumber(9).numbers, [3, 7, 9]);
-  eq(g.selectNumber(2).numbers, [7, 9, 2], '4つ目は最初に選んだ数字と入れ替え');
+  [3, 5].forEach(function (n) { eq(g.selectNumber(n).ok, true); });
+  eq(g.declaredNumbers(), [3, 5]);
+  eq(g.selectNumber(5).numbers, [3], 'もう一度押すと外れる');
+  eq(g.selectNumber(9).numbers, [3, 9]);
+  eq(g.selectNumber(2).numbers, [9, 2], '3つ目は最初に選んだ数字と入れ替え');
+  eq(g.selectNumber(7).numbers, [2, 7]);
+  eq(g.declaredNumbers().length, 2, '3つ以上にはならない');
   eq(g.selectNumber(11).ok, false, '範囲外');
-  // 相手を選び直すと数字は選び直し
+  eq(g.selectNumber('K').ok, false, 'K は宣言できない');
   eq(g.selectTarget(1, 1).ok, true);
-  eq(g.declaredNumbers(), []);
+  eq(g.declaredNumbers(), [], '相手を選び直すと数字も選び直し');
   eq(g.confirmAttack().ok, false, '数字を選ばないと攻撃できない');
   g.selectNumber(4);
   eq(g.cancelAttack().ok, true);
   eq(g.turn.selectedNumbers, [], 'キャンセルで消える');
 });
 
-test('キングルール：どれか1つが当たれば成功。結果の数字は当たった数字、宣言した数字は公開ログに残る', function () {
+test('Secret5：どちらかが当たれば成功（攻撃・成功・コンボは1回ずつ）。宣言した数字は公開ログに残る。2回目からは数字1つ', function () {
   const g = kingPaired();
-  // 2Pの手札 [1,3,5,8]：2枚目は 3
+  // 2Pの手札 [1,3,5,8,9]：2枚目は 3
   g.selectTarget(1, 1);
-  [2, 3, 4].forEach(function (n) { g.selectNumber(n); });
+  [2, 3].forEach(function (n) { g.selectNumber(n); });
   const r = g.confirmAttack();
-  eq([r.hit, r.number, r.numbers, r.king, r.guardUsed], [true, 3, [2, 3, 4], true, false]);
+  eq([r.hit, r.number, r.numbers, r.king, r.guardUsed, r.combo], [true, 3, [2, 3], true, false, 1]);
+  eq([g.players[0].stats.attacks, g.players[0].stats.hits], [1, 1], '1回の攻撃・1回の成功');
   eq(g.players[1].hand[1].revealed, true);
   const e = g.publicLog[g.publicLog.length - 1];
-  eq([e.type, e.hit, e.number, e.numbers, e.king], ['attack', true, 3, [2, 3, 4], true]);
+  eq([e.type, e.hit, e.number, e.numbers, e.king], ['attack', true, 3, [2, 3], true]);
   eq([g.players[0].kingActive, g.players[0].guardActive], [false, false], 'K の効果とガードは最初の攻撃で消える');
-  // 連続攻撃はふつうの1つの数字
   g.proceedAfterAttack();
   g.continueAttack();
   eq(g.isKingAttack(), false);
@@ -1302,61 +1328,87 @@ test('キングルール：どれか1つが当たれば成功。結果の数字�
   g.selectNumber(4);
   eq(g.selectNumber(6).ok, true);
   eq(g.declaredNumbers(), [6], '2回目の攻撃は数字1つ（選び直し）');
+  eq(g.setKingNumbers([6, 7]).ok, false, '2回目は setKingNumbers も不可');
   const r2 = g.confirmAttack();
   eq([r2.hit, r2.king, r2.numbers, r2.guardUsed], [false, false, [6], false]);
   g.proceedAfterAttack();
   eq(g.phase, P.PENALTY_SELECT, 'K の効果のない攻撃の失敗はペナルティ');
+  // ペナルティは5枚のうち裏向きのカードから
+  const can = [0, 1, 2, 3, 4].filter(function (i) { return g.canSelectPenaltyCard(i); });
+  eq(can, [0, 1, 2, 3, 4], '5枚目もペナルティにえらべる');
 });
 
-test('キングルール：3つともはずれたらガード（ペナルティなし・ターン終了）', function () {
+test('Secret5：2つともはずれたらガード（ペナルティなし・ターン終了）', function () {
   const g = kingPaired();
   g.selectTarget(1, 0); // 1
-  [2, 4, 6].forEach(function (n) { g.selectNumber(n); });
+  [2, 4].forEach(function (n) { g.selectNumber(n); });
   const r = g.confirmAttack();
-  eq([r.hit, r.guardUsed, r.number, r.numbers], [false, true, 2, [2, 4, 6]]);
+  eq([r.hit, r.guardUsed, r.number, r.numbers], [false, true, 2, [2, 4]]);
   g.proceedAfterAttack();
   eq(g.phase, P.TURN_END);
   eq(g.players[0].hand.every(function (x) { return !x.revealed; }), true, 'ペナルティなし');
+  eq([g.players[0].stats.attacks, g.players[0].stats.hits], [1, 0]);
   g.nextTurn();
   eq(g.players[0].kingActive, false);
 });
 
-test('キングルール：setKingNumbers（CPU用）は K の攻撃だけ・重複／範囲外／4つ以上は不可', function () {
+test('Secret5：setKingNumbers（CPU用）は K の攻撃だけ・重複／範囲外／3つ以上は不可', function () {
   const g = kingPaired();
   g.selectTarget(1, 2);
   eq(g.setKingNumbers([5, 5]).ok, false, '重複');
-  eq(g.setKingNumbers([1, 2, 3, 4]).ok, false, '4つ');
+  eq(g.setKingNumbers([1, 2, 5]).ok, false, '3つ');
   eq(g.setKingNumbers([0]).ok, false, '範囲外');
+  eq(g.setKingNumbers(['K']).ok, false, 'K');
   eq(g.setKingNumbers([]).ok, false, '0個');
   eq(g.setKingNumbers([6, 5]).ok, true);
   eq(g.confirmAttack().hit, true, '5 が当たる');
-  const g2 = started({ kingRule: true });
-  skipMemory(g2);
-  if (!g2.players[0].kingActive) {
-    g2.selectTarget(1, 0);
-    eq(g2.setKingNumbers([1]).ok, false, 'K の効果がないときは使えない');
+});
+
+test('Secret5：PERFECT は手札5枚すべて裏向き、TEAM PERFECT はチーム10枚。脱落は5枚すべて表', function () {
+  const g = s5(2);
+  const opp = g.players[1];
+  // 1Pが2Pの5枚をすべて当てる（最大5 COMBO）
+  toAttack(g);
+  for (let k = 0; k < 5; k++) {
+    if (k > 0) { g.proceedAfterAttack(); eq(g.continueAttack().ok, true); }
+    const r = (function () { g.selectTarget(1, k); g.selectNumber(opp.hand[k].value); return g.confirmAttack(); })();
+    eq([r.hit, r.combo], [true, k + 1]);
+    if (k < 4) eq(opp.eliminated, false, '4枚表ではまだ脱落しない');
   }
+  eq(opp.eliminated, true);
+  eq(g.phase, P.GAME_OVER);
+  eq([g.result.perfect, g.result.handSize, g.result.players[0].stats.maxCombo], [true, 5, 5]);
 });
 
-test('キングルールOFFでは K はなく、数字は1つだけ（従来どおり）', function () {
-  const g = started();
-  eq(g.center.some(function (x) { return x.card.value === 'K'; }), false);
-  skipMemory(g);
-  g.selectTarget(1, 0);
-  g.selectNumber(3);
-  g.selectNumber(5);
-  eq(g.declaredNumbers(), [5]);
-  eq(g.isKingAttack(), false);
+test('Secret5：K が手札にないので、相手の手札の推理（推論）は K を候補にしない', function () {
+  const g = s5(3);
+  const v = g.getPublicView(0);
+  eq(v.rule.numbers.indexOf('K'), -1);
+  eq(v.rule.numbers.length, 9);
 });
 
-function randomPlay(n, diff, seed, king) {
+test('基本ルール・初心者ルールでは K はなく、数字は1つだけ（従来どおり）', function () {
+  ['basic', 'beginner'].forEach(function (d) {
+    const g = started({ difficulty: d }, [2, 4, 7, 8], [1, 3, 5, 8]);
+    eq(g.center.some(function (x) { return x.card.value === 'K'; }), false);
+    skipMemory(g);
+    g.selectTarget(1, 0);
+    g.selectNumber(3);
+    g.selectNumber(5);
+    eq(g.declaredNumbers(), [5]);
+    eq(g.isKingAttack(), false);
+    eq(g.setKingNumbers([3, 5]).ok, false);
+  });
+});
+
+function randomPlay(n, diff, seed) {
   const rng = seededRng(seed);
-  const g = new S4.Game({ playerCount: n, difficulty: diff, firstPlayer: 'random', rng: rng, kingRule: !!king });
+  const g = new S4.Game({ playerCount: n, difficulty: diff, firstPlayer: 'random', rng: rng });
   for (let i = 0; i < n; i++) g.setHand(i, S4.Cards.randomHand(g.rule, rng));
   g.startBattle();
   const slotIds = g.center.map(function (s) { return s.slotId + '/' + s.ownerId; }).join();
   const MAX_TURNS = 400;
-  const key = n + diff + (king ? '+K' : '');
+  const key = n + diff;
   const st = stats[key] = stats[key] || { games: 0, skips: 0, singles: 0, turns: 0, maxCombo: 0 };
   let steps = 0;
   let lastTeam = null;
@@ -1418,7 +1470,7 @@ function randomPlay(n, diff, seed, king) {
       case P.ATTACK_RESULT: g.proceedAfterAttack(); break;
       case P.COMBO_CHOICE: if (rng() < 0.7) g.continueAttack(); else g.endTurn(); break;
       case P.PENALTY_SELECT: {
-        const c = [0, 1, 2, 3].filter(function (i) { return g.canSelectPenaltyCard(i); });
+        const c = g.players[cur].hand.map(function (_, i) { return i; }).filter(function (i) { return g.canSelectPenaltyCard(i); });
         g.selectPenaltyCard(c[Math.floor(rng() * c.length)]);
         g.confirmPenalty();
         break;
@@ -1469,9 +1521,20 @@ function randomPlay(n, diff, seed, king) {
   });
 });
 
-[[2, 'basic'], [3, 'basic'], [4, 'basic'], [2, 'beginner']].forEach(function (c) {
-  test('ランダム通しプレイ（キングルール） ' + c[0] + '人・' + c[1] + ' × 300局（seed固定）', function () {
-    for (let i = 0; i < 300; i++) randomPlay(c[0], c[1], 77000 + 1000 * c[0] + i, true);
+[2, 3, 4].forEach(function (n) {
+  test('ランダム通しプレイ（Secret5） ' + n + '人 × 500局（seed固定）', function () {
+    for (let i = 0; i < 500; i++) {
+      const g = randomPlay(n, 'secret5', 77000 + 1000 * n + i);
+      g.players.forEach(function (p) { eq(p.hand.length, 5); });
+      // PERFECT／TEAM PERFECT は勝者（チーム）の手札が5枚（10枚）すべて裏向きのときだけ
+      const res = g.result;
+      if (g.isTeamBattle()) {
+        const wt = res.teams.find(function (t) { return t.won; });
+        eq(res.teamPerfectWin, wt.remainingCards === 10, 'team perfect');
+      } else {
+        eq(res.perfect, res.players[res.winnerId].remaining === 5, 'perfect');
+      }
+    }
   });
 });
 

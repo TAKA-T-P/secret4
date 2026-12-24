@@ -288,6 +288,85 @@ test('DOUBLE KNOCKOUT：同じターンに自分の攻撃で2人撃破したと�
 
 /* ---------- 記録の対象・二重記録の防止 ---------- */
 
+/* ---------- Secret5（2.4.0）：最高コンボ数とコンボの実績だけ対象外 ---------- */
+
+test('Secret5：勝利数・形式別・CPU別・攻撃成功・撃破・PERFECT WIN は記録し、最高コンボ数は更新しない', function () {
+  const g = newGame(['3'], 'secret5');
+  finishOff(g, 0, 1);
+  eq([g.result.players[0].stats.maxCombo, g.result.perfect], [5, true], '実際は5 COMBO・PERFECT');
+  const d = R.evaluate(g, 0);
+  eq([d.won, d.format, d.duelCpu, d.hits, d.maxCombo, d.knockouts, d.specials.perfectWin], [true, 'duel', '3', 5, 0, 1, 1]);
+  const before = Object.assign(R.empty(), { maxCombo: 2 });
+  const r = R.apply(before, d);
+  eq([r.wins, r.winsByFormat.duel, r.duelWinsByCpu['3'], r.totalHits, r.totalKnockouts, r.specials.perfectWin], [1, 1, 1, 5, 1, 1]);
+  eq(r.maxCombo, 2, '最高コンボ数はそのまま（下がらない）');
+});
+
+test('Secret5：3人対戦・タッグ戦の 9・10 COMBO も最高コンボ数に入らない。TEAM PERFECT は10枚', function () {
+  const g = newGame(['1', '1'], 'secret5');
+  finishOff(g, 0, 1);
+  finishOff(g, 0, 2);
+  eq(g.result.players[0].stats.maxCombo, 10, '10 COMBO');
+  const r = total(R.evaluate(g, 0));
+  eq([r.wins, r.winsByFormat.triple, r.totalHits, r.totalKnockouts, r.maxCombo, r.specials.perfectWin, r.specials.doubleKnockout], [1, 1, 10, 2, 0, 1, 1]);
+  const t = newGame(['1', '1', '1'], 'secret5');
+  finishOff(t, 0, 1);
+  finishOff(t, 0, 3);
+  const rt = total(R.evaluate(t, 0));
+  eq([rt.wins, rt.winsByFormat.tag, rt.maxCombo, rt.specials.teamPerfectWin], [1, 1, 0, 1]);
+  eq(t.result.teams.find((x) => x.won).remainingCards, 10);
+});
+
+test('Secret5：コンボの実績（C07～C10）は獲得しない。ほかの実績は獲得できる。H04（真の完全勝利）は基本ルールだけ', function () {
+  const g = newGame(['MAX', 'MAX'], 'secret5');
+  finishOff(g, 0, 1);
+  finishOff(g, 0, 2);
+  const ids = S4.Achievements.newlyMet(total(R.evaluate(g, 0)), undefined, []);
+  ['C07', 'C08', 'C09', 'C10'].forEach((id) => ok(ids.indexOf(id) < 0, id + ' ' + ids));
+  ok(ids.length > 0, '勝利などの実績は獲得 ' + ids);
+  ok(ids.indexOf('F01') >= 0, 'PERFECT WIN の実績 ' + ids);
+  const d = newGame(['MAX'], 'secret5');
+  finishOff(d, 0, 1);
+  const rd = total(R.evaluate(d, 0));
+  eq([rd.specials.perfectWin, rd.challenges.perfectVsMaxWins], [1, 0], 'Secret5 は真の完全勝利に数えない');
+  ok(S4.Achievements.newlyMet(rd, undefined, []).indexOf('H04') < 0);
+  // 基本ルールなら同じ対戦でコンボの実績を獲得する（比較）
+  const b = newGame(['1', '1']);
+  finishOff(b, 0, 1);
+  finishOff(b, 0, 2);
+  const bi = S4.Achievements.newlyMet(total(R.evaluate(b, 0)), undefined, []);
+  ['C07', 'C08', 'C09', 'C10'].forEach((id) => ok(bi.indexOf(id) >= 0, 'basic ' + id));
+});
+
+test('Secret5：獲得済みのコンボの実績・最高コンボ数は消えない。保存・二重記録の防止も同じ', function () {
+  const st = C.newStore(C.fakeStorage());
+  const b = newGame(['1']);
+  finishOff(b, 0, 1);
+  R.finalize(R.createSession('cpu', b), b, st, X);
+  eq(st.state.records.maxCombo, 4);
+  const got = st.state.achievements.unlockedIds.filter((id) => /^C(07|08|09)$/.test(id)).sort();
+  eq(got, ['C07', 'C08', 'C09']);
+  const g = newGame(['1', '1'], 'secret5');
+  finishOff(g, 0, 1);
+  const s = R.createSession('cpu', g);
+  finishOff(g, 0, 2);
+  ok(R.finalize(s, g, st, X));
+  for (let i = 0; i < 3; i++) eq(R.finalize(s, g, st, X), null, '二重に記録しない');
+  eq([st.state.records.maxCombo, st.state.records.wins, st.state.records.totalHits], [4, 2, 14]);
+  eq(st.state.achievements.unlockedIds.filter((id) => /^C(07|08|09)$/.test(id)).sort(), got, '獲得済みは残る');
+  ok(st.state.achievements.unlockedIds.indexOf('C10') < 0, 'C10 は獲得しない');
+});
+
+test('Secret5：対戦の途中で設定が変わっても、対戦を作ったときのルールで記録する', function () {
+  const g = newGame(['1'], 'secret5');
+  const s = R.createSession('cpu', g);
+  finishOff(g, 0, 1);
+  const st = C.newStore(C.fakeStorage());
+  ok(R.finalize(s, g, st, X));
+  eq(st.state.records.maxCombo, 0);
+  eq(R.evaluate(g, 0).maxCombo, 0);
+});
+
 test('記録の対象：CPU対戦・名探偵への道だけ。みんなで対戦（人間1人＋CPU）・チュートリアルは対象外', function () {
   const run = (mode) => {
     const ls = C.fakeStorage();

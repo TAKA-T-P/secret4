@@ -168,6 +168,7 @@
       failedGuessMemoryLimit: Infinity,
       attackTopK: 1,
       comboThreshold: 0.70,
+      secret5ComboThreshold: 0.50, // Secret5（2.4.0）：成功の見込みが50％以上なら連続攻撃（初心者・基本ルールは 0.70 のまま）
       handStrategy: 'styles',
       penaltyStrategy: 'minInfo',
       flipStrategy: 'strategic',

@@ -70,7 +70,7 @@
       } else if (ph === P.ATTACK_TARGET || ph === P.ATTACK_NUMBER) {
         const a = cpu.decideAttack(ctx);
         plan = a && { kind: 'attack', actor: actor, target: a.targetPlayerId, cardIndex: a.handIndex, number: a.guess, probability: a.probability };
-        if (plan && a.guesses) plan.numbers = a.guesses.slice(); // キングルール：K の攻撃で宣言する数字
+        if (plan && a.guesses) plan.numbers = a.guesses.slice(); // Secret5：K の攻撃で宣言する数字
       } else if (ph === P.COMBO_CHOICE) {
         plan = { kind: 'combo', actor: actor, cont: cpu.decideCombo(ctx) };
       } else if (ph === P.PENALTY_SELECT) {

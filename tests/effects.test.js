@@ -188,9 +188,16 @@ test('特別勝利: 判定は結果を変更しない（読み取りのみ）', 
   eq(JSON.stringify(r), before);
 });
 
-test('コンボ演出: 1～8（8以上は8）のタイトルと文言（4 COMBO は「完全解読」ではない）', function () {
-  eq([1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return S4.Special.comboInfo(n).title; }),
-    ['HIT！', '2 COMBO！', '3 COMBO！', '4 COMBO！', '5 COMBO！', '6 COMBO！', '7 COMBO！', '8 COMBO！', '8 COMBO！']);
+test('コンボ演出: 1～10 のタイトルと文言（4 COMBO は「完全解読」ではない。9・10 は数字だけ正しく、演出は 8 と同じ）', function () {
+  eq([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return S4.Special.comboInfo(n).title; }),
+    ['HIT！', '2 COMBO！', '3 COMBO！', '4 COMBO！', '5 COMBO！', '6 COMBO！', '7 COMBO！', '8 COMBO！', '9 COMBO！', '10 COMBO！']);
+  eq([9, 10].map(function (n) { return S4.Special.comboInfo(n).sub; }), ['究極の完全解読！', '究極の完全解読！']);
+  eq([9, 10].map(function (n) { return S4.Special.comboInfo(n).tier; }), [8, 8], '演出の段階は 8 が最大');
+  eq(S4.Special.comboInfo(8), { title: '8 COMBO！', sub: '究極の完全解読！', tier: 8 });
+  // 勝利演出のバッジも正しい数字（Secret5 の 10 COMBO）
+  eq(['combo4', 'combo8', 'combo9', 'combo10'].map(S4.Special.badgeLabel), ['4 COMBO', '8 COMBO', '9 COMBO', '10 COMBO']);
+  const res = { battleType: 'free', winnerId: 0, players: [{ id: 0, type: 'human', won: true, remaining: 3, stats: { maxCombo: 10, knockouts: 2 } }, { id: 1 }, { id: 2 }], perfect: false };
+  ok(S4.Special.evaluate(res, {}).badges.indexOf('combo10') >= 0, 'combo10 badge');
   eq([1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return S4.Special.comboInfo(n).sub; }),
     ['推理成功！', '連続推理成功！', '鋭い推理力！', '驚異の推理力！', '見事な読み！', '超絶推理！', '真実はここにある！', '究極の完全解読！']);
   eq([1, 4, 5, 8].map(function (n) { return S4.Special.comboInfo(n).tier; }), [1, 4, 5, 8]);

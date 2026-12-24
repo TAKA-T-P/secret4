@@ -33,8 +33,6 @@
     lastPlayerCount: 2,
     lastVersusTypes: ['human', 'human', 'human', 'human'],
     lastVersusLevels: [null, LV(), LV(), LV()],
-    lastKingRule: false, // キングルール（2.3.2）：みんなで対戦
-    lastCpuKingRule: false, // キングルール（2.3.2）：CPU対戦
     // CPU対戦
     lastCpuPlayerCount: 2,
     lastCpuDifficulty: S4.DEFAULT_SETTINGS.difficulty,
@@ -51,6 +49,9 @@
 
   function validLevel(v) {
     return (S4.CPU_LEVELS || []).indexOf(String(v)) >= 0;
+  }
+  function validDifficulty(v) {
+    return (S4.DIFFICULTIES || ['beginner', 'basic']).indexOf(v) >= 0;
   }
   function validFirst(v, count) {
     return v === 'random' || (Number.isInteger(v) && v >= 0 && v < count);
@@ -81,7 +82,9 @@
     if (typeof data.furiganaEnabled === 'boolean') out.furiganaEnabled = data.furiganaEnabled;
     if (S4.CPU_SPEEDS && S4.CPU_SPEEDS[data.cpuSpeed]) out.cpuSpeed = data.cpuSpeed;
 
-    if (data.lastDifficulty === 'beginner' || data.lastDifficulty === 'basic') out.lastDifficulty = data.lastDifficulty;
+    // ルール：初心者／基本／Secret5（2.4.0）。2.3.2 のキングルールの ON/OFF（lastKingRule・lastCpuKingRule）は読まない
+    // （ON でも Secret5 には変えない。次に保存したときに消える）
+    if (validDifficulty(data.lastDifficulty)) out.lastDifficulty = data.lastDifficulty;
     if (S4.SUPPORTED_PLAYER_COUNTS.indexOf(data.lastPlayerCount) >= 0) out.lastPlayerCount = data.lastPlayerCount;
     if (validFirst(data.lastFirstPlayer, out.lastPlayerCount)) out.lastFirstPlayer = data.lastFirstPlayer;
     if (Array.isArray(data.lastVersusTypes)) {
@@ -91,12 +94,10 @@
     out.lastVersusLevels = levelsOf(data.lastVersusLevels);
 
     if (S4.SUPPORTED_PLAYER_COUNTS.indexOf(data.lastCpuPlayerCount) >= 0) out.lastCpuPlayerCount = data.lastCpuPlayerCount;
-    if (data.lastCpuDifficulty === 'beginner' || data.lastCpuDifficulty === 'basic') out.lastCpuDifficulty = data.lastCpuDifficulty;
+    if (validDifficulty(data.lastCpuDifficulty)) out.lastCpuDifficulty = data.lastCpuDifficulty;
     if (validFirst(data.lastCpuFirstPlayer, out.lastCpuPlayerCount)) out.lastCpuFirstPlayer = data.lastCpuFirstPlayer;
     if (validLevel(data.lastCpuLevel)) out.lastCpuLevel = String(data.lastCpuLevel);
     out.lastCpuLevels = levelsOf(data.lastCpuLevels);
-    if (typeof data.lastKingRule === 'boolean') out.lastKingRule = data.lastKingRule;
-    if (typeof data.lastCpuKingRule === 'boolean') out.lastCpuKingRule = data.lastCpuKingRule;
     return out;
   }
 
@@ -109,7 +110,7 @@
     if (volumeOf(next.bgmVolume) == null) next.bgmVolume = DEFAULTS.bgmVolume; else next.bgmVolume = volumeOf(next.bgmVolume);
     if (volumeOf(next.seVolume) == null) next.seVolume = DEFAULTS.seVolume; else next.seVolume = volumeOf(next.seVolume);
     if (EFFECT_MODES.indexOf(next.effectMode) < 0) next.effectMode = DEFAULTS.effectMode;
-    ['bgmEnabled', 'seEnabled', 'cpuSpeechEnabled', 'furiganaEnabled', 'lastKingRule', 'lastCpuKingRule'].forEach(function (k) { next[k] = !!next[k]; });
+    ['bgmEnabled', 'seEnabled', 'cpuSpeechEnabled', 'furiganaEnabled'].forEach(function (k) { next[k] = !!next[k]; });
     try {
       root.localStorage && root.localStorage.setItem(KEY, JSON.stringify(next));
     } catch (e) {

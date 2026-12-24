@@ -55,7 +55,6 @@
           mode: 'versus',
           playerCount: pr.lastPlayerCount,
           difficulty: pr.lastDifficulty,
-          kingRule: pr.lastKingRule,
           firstPlayer: pr.lastFirstPlayer,
           names: names.slice(),
           types: pr.lastVersusTypes.slice(),
@@ -66,7 +65,6 @@
           mode: 'cpu',
           playerCount: pr.lastCpuPlayerCount,
           difficulty: pr.lastCpuDifficulty,
-          kingRule: pr.lastCpuKingRule,
           firstPlayer: pr.lastCpuFirstPlayer,
           names: names.slice(),
           types: ['human', 'cpu', 'cpu', 'cpu'],
@@ -369,7 +367,6 @@
         this.prefs = S4.Storage.save({
           lastCpuPlayerCount: s.playerCount,
           lastCpuDifficulty: s.difficulty,
-          lastCpuKingRule: !!s.kingRule,
           lastCpuFirstPlayer: s.firstPlayer,
           lastCpuLevels: s.levels.slice(),
           lastCpuLevel: s.lastLevel || this.prefs.lastCpuLevel
@@ -377,7 +374,6 @@
       } else {
         this.prefs = S4.Storage.save({
           lastDifficulty: s.difficulty,
-          lastKingRule: !!s.kingRule,
           lastFirstPlayer: s.firstPlayer,
           lastPlayerCount: s.playerCount,
           // 観戦モード（1PもCPU）は保存しない。次に起動したときは1Pが人間で、2P～4Pは観戦モードにする前の設定
@@ -429,9 +425,8 @@
     createGame: function (s, lineup) {
       this.game = new S4.Game({
         playerCount: s.playerCount,
-        difficulty: s.difficulty,
-        // キングルール（2.3.2）は CPU対戦・みんなで対戦だけ（名探偵への道・勝ち抜きバトル・チュートリアルでは使わない）
-        kingRule: (this.mode === 'cpu' || this.mode === 'versus') && !!s.kingRule,
+        // Secret5（2.4.0）は CPU対戦・みんなで対戦だけ（名探偵への道・勝ち抜きバトル・チュートリアルは、それぞれの決まったルール）
+        difficulty: (this.mode === 'cpu' || this.mode === 'versus' || s.difficulty !== 'secret5') ? s.difficulty : 'basic',
         firstPlayer: s.firstPlayer,
         names: lineup.map(function (p) { return p.name; }),
         types: lineup.map(function (p) { return p.type; }),
@@ -548,6 +543,7 @@
         team: team,
         enemyTeam: enemyTeam,
         teamFirst: teamFirst,
+        handSize: game.rule.handSize,
         rotation: rotation,
         onReady: showHand,
         onQuit: quit

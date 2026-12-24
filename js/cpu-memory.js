@@ -54,7 +54,7 @@
         // 獲得されたカードの位置は選べなくなるので位置記憶から外す（数字は獲得済みペアとして公開されている）
         this.centerMemory = this.centerMemory.filter(function (m) { return e.slots.indexOf(m.slotId) < 0; });
       } else if (e.type === 'attack' && !e.hit) {
-        // キングルール（2.3.2）：K の攻撃で宣言した数字は、すべて外れとして覚える
+        // Secret5：K の攻撃で宣言した数字は、すべて外れとして覚える
         const self = this;
         (e.numbers || [e.number]).forEach(function (n) { self._rememberFailed(e.defender, e.cardIndex, n, e.turn, seenAt); });
       }

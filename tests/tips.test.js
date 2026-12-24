@@ -37,11 +37,13 @@ test('10ページ・タイトルの順番・解説役（指示書 §6・§7）',
   eq(T.map((t) => S4.cpuCharacter(t.speaker).name), ['ピコ', 'ピコ', 'ミミ', 'ミミ', 'フォックス', 'フォックス', 'ウルフ', 'ウルフ', 'アウル', 'ファントム']);
   T.forEach((t) => ok(t.text.length >= 3 && t.point && t.diagram, t.title));
 });
-test('あそびかたは7項目・42ページ（2.3.2 でキングルールの1ページを追加）。心得は最後の項目', () => {
+const CPU_PAGES = ['CPU対戦・混合対戦', 'CPUの強さ・設定', 'Secret5 ― 5枚の秘密を守りぬけ！', 'Kのペアをそろえよう！'];
+test('あそびかたは7項目・43ページ（2.4.0 でキングルールの1ページを Secret5 の2ページに）。心得は最後の項目', () => {
   const c = S4.HOWTO_CATEGORIES;
   eq(c.map((x) => x.id), ['basic', 'attack', 'three', 'tag', 'cpu', 'mission', 'tips']);
-  eq(c.map((x) => x.pages.length), [9, 6, 3, 7, 4, 3, 10]);
-  eq(c[4].pages.map((p) => S4.HOWTO_SLIDES[p].title), ['CPU対戦・混合対戦', 'CPUの強さ・設定', 'キングルール', '勝ち抜きバトル']);
+  eq(c.map((x) => x.pages.length), [9, 6, 3, 7, 5, 3, 10]);
+  eq(c[4].pages.map((p) => S4.HOWTO_SLIDES[p].title), CPU_PAGES.concat(['勝ち抜きバトル']));
+  ok(!S4.HOWTO_SLIDES.some((s) => s.title === 'キングルール'), 'キングルールのページはない');
   eq(c.filter((x) => x.tips).map((x) => x.id), ['tips']);
   eq(c[6].pages.map((p) => S4.HOWTO_SLIDES[p].tip), T);
   ok(c.slice(0, 6).every((x) => x.pages.every((p) => !S4.HOWTO_SLIDES[p].tip)));
@@ -53,25 +55,37 @@ test('勝ち抜きバトルのページは STAGE EX が出てから（2.3.2）�
   const saved = S4.MissionStore;
   try {
     delete S4.MissionStore; // 名探偵への道の記録が読めないとき
-    eq(titles(), ['CPU対戦・混合対戦', 'CPUの強さ・設定', 'キングルール']);
+    eq(titles(), CPU_PAGES);
     S4.MissionStore = { progress: () => ({ exUnlocked: false }) };
-    eq(titles(), ['CPU対戦・混合対戦', 'CPUの強さ・設定', 'キングルール']);
+    eq(titles(), CPU_PAGES);
     ok(S4.howtoDesc(cpu).indexOf('勝ち抜き') < 0, S4.howtoDesc(cpu));
     S4.MissionStore = { progress: () => { throw new Error('broken'); } };
-    eq(titles().length, 3);
+    eq(titles().length, 4);
     S4.MissionStore = { progress: () => ({ exUnlocked: true }) };
-    eq(titles(), ['CPU対戦・混合対戦', 'CPUの強さ・設定', 'キングルール', '勝ち抜きバトル']);
+    eq(titles(), CPU_PAGES.concat(['勝ち抜きバトル']));
     ok(S4.howtoDesc(cpu).indexOf('勝ち抜きバトル') >= 0);
     c.filter((x) => x !== cpu).forEach((x) => { eq(S4.howtoPages(x), x.pages, x.id); eq(S4.howtoDesc(x), x.desc, x.id); });
   } finally {
     if (saved) S4.MissionStore = saved; else delete S4.MissionStore;
   }
 });
-test('キングルールのページ：設定の説明（S4.KING_RULE_HELP）と同じ効果を書いている', () => {
-  const s = S4.HOWTO_SLIDES.find((x) => x.title === 'キングルール');
-  const t = s.text.join('').replace(/<[^>]+>/g, '');
-  ['各列', 'K（キング）', '手札にはなりません', 'KING GET！', '最初の攻撃だけ', '数字を3つまで', 'ガードでノーダメージ', '名探偵への道・勝ち抜きバトルでは使えません'].forEach((w) => ok(t.indexOf(w) >= 0, w));
-  eq(S4.KING_RULE_HELP.items.length, 3);
+test('Secret5 のページ：手札5枚・各列の K・最大10 COMBO・遊べるモード、K の効果（数字2つまで・ガード）と記録の注意書き', () => {
+  const text = (title) => S4.HOWTO_SLIDES.find((x) => x.title === title).text.join('').replace(/<[^>]+>/g, '');
+  const t1 = text(CPU_PAGES[2]);
+  ['手札が4枚から5枚に増える', '連続攻撃の大チャンス', 'K（キング）', '各列にKが1枚', 'Kは手札にはえらべません', '最大10 COMBO', '「CPU対戦」「みんなで対戦」'].forEach((w) => ok(t1.indexOf(w) >= 0, w));
+  const t2 = text(CPU_PAGES[3]);
+  ['KとKのペア', '最初の攻撃', '数字を2つまで', 'どちらかが当たれば攻撃成功', 'ガードで自分のカードを守れる', '2回目からの攻撃はいつもどおり',
+    '※Secret5でのコンボ数は、探偵ファイルの最高コンボ数やコンボに関する実績には反映されません。'].forEach((w) => ok(t2.indexOf(w) >= 0, w));
+  ok(t2.indexOf('3つ') < 0, '3つまで の説明は残っていない');
+  // 設定画面の「？」の説明も同じ効果
+  const help = [S4.SECRET5_HELP.lead].concat(S4.SECRET5_HELP.items, [S4.SECRET5_HELP.note]).join('');
+  ['手札は5枚', 'Kは手札にはえらべません', '数字を2つまで', 'ガードでノーダメージ', '最大10 COMBO'].forEach((w) => ok(help.indexOf(w) >= 0, w));
+});
+test('Secret5 の追加で誤りになる説明（必ず4枚・最大8 COMBO）に補足がある', () => {
+  const all = S4.HOWTO_SLIDES.map((s) => (s.text || []).join('')).join('').replace(/<[^>]+>/g, '');
+  ok(all.indexOf('Secret5ルールだけは5枚') >= 0, '手札の枚数');
+  ok(all.indexOf('Secret5ルールでは5 COMBO・10 COMBOまで') >= 0, '最大コンボ');
+  ok(all.indexOf('どの人数でも、秘密の数字（手札）は1人4枚です。') < 0);
 });
 test('手札はすべて4枚・小さい順・使う数字の範囲内', () => {
   const list = [[8, d(1).after], [8, d(2).hand], [8, d(3).hand], [8, d(3).answer], [10, d(8).hand]]

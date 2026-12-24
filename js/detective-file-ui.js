@@ -68,7 +68,10 @@
 
   /** 2つのタブの一番下に表示する説明 */
   function note() {
-    return h('p', { class: 'df-note', ruby: 'CPU対戦と名探偵への道の成果を記録します。勝てなかった対戦での成功も、ちゃんと数えます。' });
+    return h('div', { class: 'df-notes' }, [
+      h('p', { class: 'df-note', ruby: 'CPU対戦と名探偵への道の成果を記録します。勝てなかった対戦での成功も、ちゃんと数えます。' }),
+      h('p', { class: 'df-note df-note-secret5', ruby: 'Secret5での対戦も、勝利数や推理の成功などが記録されます。ただし、最高コンボ数とコンボに関する実績は記録の対象になりません。' })
+    ]);
   }
 
   /* ---------------- プレイ記録 ---------------- */
@@ -107,10 +110,10 @@
           return row('cpu-' + lv, ch.name, r.duelWinsByCpu[lv], '勝', ch.icon);
         })),
         section('特別な成果', null, [
-          row('perfectWin', 'PERFECT WIN', s.perfectWin, '回', null, '手札を4枚残して勝利する'),
+          row('perfectWin', 'PERFECT WIN', s.perfectWin, '回', null, '自分の手札を1枚も表にせずに勝利する'),
           row('miracleWin', 'MIRACLE WIN', s.miracleWin, '回', null, '手札が残り1枚で勝利する'),
           row('giantKilling', 'GIANT KILLING', s.giantKilling, '回', null, 'ファントムのいる相手に勝利する'),
-          row('teamPerfectWin', 'TEAM PERFECT WIN', s.teamPerfectWin, '回', null, 'チームの手札を8枚残して勝利する'),
+          row('teamPerfectWin', 'TEAM PERFECT WIN', s.teamPerfectWin, '回', null, 'チームの手札を1枚も表にせずに勝利する'),
           row('teamMiracleWin', 'TEAM MIRACLE WIN', s.teamMiracleWin, '回', null, 'チームの手札が残り1枚で勝利する'),
           row('teamComeback', 'TEAM COMEBACK', s.teamComeback, '回', null, 'チームの1人が脱落した状態で勝利する'),
           row('doubleKnockout', 'DOUBLE KNOCKOUT', s.doubleKnockout, '回', null, '1ターンに相手を2人脱落させる')
@@ -220,6 +223,7 @@
         S4.AchievementEffects.rarityTag(def.rarity),
         h('h3', { class: 'dd-name', ruby: def.name }),
         secret ? h('p', { class: 'dd-desc is-secret', text: A.SECRET_TEXT }) : h('p', { class: 'dd-desc', ruby: def.description }),
+        A.note(def) ? h('p', { class: 'dd-note', ruby: A.note(def) }) : null,
         got ? h('div', { class: 'dd-got' }, [h('b', { ruby: '達成済み' })]) : h('div', { class: 'dd-progress', dataset: { kind: p.kind } }, [
           p.now ? h('div', { class: 'dd-now', ruby: p.now }) : null,
           p.ratio == null ? null : bar(Math.min(p.value, p.target), p.target, '今の進み具合'),

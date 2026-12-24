@@ -10,10 +10,10 @@
     name: 'シークレット4（フォー）',
     nameEn: 'SECRET 4',
     catchCopy: '記憶×推理×駆け引き ― 相手の秘密を見破れ！',
-    version: '2.3.0'
+    version: '2.4.0'
   };
 
-  /** 手札の枚数 */
+  /** 手札の枚数（初心者ルール・基本ルール。Secret5 は5枚：ルールの handSize を使う） */
   S4.HAND_SIZE = 4;
 
   /** プレイヤーごとのマーク・テーマカラー（将来4人まで使用） */
@@ -24,11 +24,14 @@
     { key: 'diamond', symbol: '♦', label: 'ダイヤ', color: 'gold', hex: '#f2b830' }
   ];
 
-  S4.DIFFICULTY = { BEGINNER: 'beginner', BASIC: 'basic' };
+  S4.DIFFICULTY = { BEGINNER: 'beginner', BASIC: 'basic', SECRET5: 'secret5' };
+  /** 対戦設定で選べるルール（Secret5 は CPU対戦・みんなで対戦だけ。2.4.0） */
+  S4.DIFFICULTIES = ['beginner', 'basic', 'secret5'];
 
   S4.DIFFICULTY_INFO = {
     beginner: { label: '初心者ルール', comment: 'はじめて遊ぶ人におすすめ！' },
-    basic: { label: '基本ルール', comment: '記憶と推理で真剣勝負！' }
+    basic: { label: '基本ルール', comment: '記憶と推理で真剣勝負！' },
+    secret5: { label: 'Secret5', comment: '5枚の秘密を守りながら、キングの力で相手の秘密を見破ろう！' }
   };
 
   /**
@@ -36,11 +39,13 @@
    * 場札はプレイヤーごと（マークごと）の列に分かれる。1列の枚数 = maxNumber − 手札枚数。
    *   battleType  duel（1対1）／free（3人の個人戦）／tag（2対2のタッグ戦）
    *   suits       使用するマーク（配列の順番 = プレイヤー番号）
+   * Secret5（2.4.0）：手札5枚（handSize）＋各列に K を1枚（king）。K のペアの最初の攻撃は数字2つまで（kingGuessLimit）。
    */
+  const SECRET5 = function (maxNumber) { return { maxNumber: maxNumber, handSize: 5, king: true, kingGuessLimit: 2 }; };
   S4.RULES_BY_PLAYER_COUNT = {
-    2: { battleType: 'duel', suits: ['spade', 'heart'], beginner: { maxNumber: 8 }, basic: { maxNumber: 10 } },
-    3: { battleType: 'free', suits: ['spade', 'heart', 'diamond'], beginner: { maxNumber: 8 }, basic: { maxNumber: 9 } },
-    4: { battleType: 'tag', suits: ['spade', 'heart', 'club', 'diamond'], beginner: { maxNumber: 8 }, basic: { maxNumber: 9 } }
+    2: { battleType: 'duel', suits: ['spade', 'heart'], beginner: { maxNumber: 8 }, basic: { maxNumber: 10 }, secret5: SECRET5(10) },
+    3: { battleType: 'free', suits: ['spade', 'heart', 'diamond'], beginner: { maxNumber: 8 }, basic: { maxNumber: 9 }, secret5: SECRET5(9) },
+    4: { battleType: 'tag', suits: ['spade', 'heart', 'club', 'diamond'], beginner: { maxNumber: 8 }, basic: { maxNumber: 9 }, secret5: SECRET5(9) }
   };
 
   /** 対戦形式の表示名 */
@@ -171,10 +176,11 @@
    *   fieldCardCount       場札の総枚数（centerCount は旧名の別名）
    *   memoryRule           神経衰弱の2枚目の条件：differentRow（異なる列）／differentTeam（異なるチーム）
    *   maxCombo             理論上の最大コンボ数（相手の裏向きカードの合計）
-   *   kingRule             キングルール（2.3.2）。各列の場札に「K」が1枚加わる（fieldCardsPerPlayer が1増える）
-   * @param {{kingRule?:boolean}} [options]
+   *   kingRule             K のカードを使うか（Secret5 だけ。2.4.0）。各列の場札に「K」が1枚加わる
+   *   kingGuessLimit       K のペアを揃えたターンの最初の攻撃で、1枚のカードに宣言できる数字の数（K を使わないルールは0）
+   * K を使うかはルール（difficulty）だけで決まる。2.3.2 のキングルールの ON/OFF（options.kingRule）は 2.4.0 で廃止し、渡されても使わない。
    */
-  S4.getRule = function getRule(playerCount, difficulty, options) {
+  S4.getRule = function getRule(playerCount, difficulty) {
     const byCount = S4.RULES_BY_PLAYER_COUNT[playerCount];
     if (!byCount) throw new Error('Unsupported player count: ' + playerCount);
     const base = byCount[difficulty];
@@ -182,8 +188,8 @@
     const maxNumber = base.maxNumber;
     const numbers = [];
     for (let n = 1; n <= maxNumber; n++) numbers.push(n);
-    const handSize = S4.HAND_SIZE;
-    const king = !!(options && options.kingRule);
+    const handSize = base.handSize || S4.HAND_SIZE;
+    const king = !!base.king;
     const perPlayer = maxNumber - handSize + (king ? 1 : 0);
     const battleType = byCount.battleType;
     const tag = battleType === 'tag';
@@ -203,28 +209,29 @@
       teams: teams,
       memoryRule: tag ? 'differentTeam' : 'differentRow',
       maxCombo: opponents * handSize,
-      kingRule: king
+      kingRule: king,
+      kingGuessLimit: king ? base.kingGuessLimit : 0
     };
   };
 
   /**
-   * キングルール（2.3.2・CPU対戦／みんなで対戦のオプション）。
+   * K（キング）のカード（Secret5 専用。2.4.0）。
    *   value    K のカードの値（数字ではない。手札には入らない）
-   *   guesses  K のペアを揃えたターンの最初の攻撃で、1枚のカードに宣言できる数字の数
-   * 名探偵への道・勝ち抜きバトル・チュートリアルでは使わない。
+   * 宣言できる数字の数はルールの kingGuessLimit（Secret5 は2）。
    */
-  S4.KING_RULE = { value: 'K', guesses: 3 };
+  S4.KING_RULE = { value: 'K' };
   S4.isKing = function isKing(v) { return v === S4.KING_RULE.value; };
 
-  /** キングルールの説明（対戦設定の「？」のポップアップ。ふりがなを付けて表示する） */
-  S4.KING_RULE_HELP = {
-    lead: '場札に「K（キング）」が加わる、いつもと少しちがう遊び方です。',
+  /** Secret5 の説明（対戦設定の「？」のポップアップ。ふりがなを付けて表示する。2.4.0） */
+  S4.SECRET5_HELP = {
+    lead: '手札が5枚になり、場札に「K（キング）」が加わる特別なルールです。',
     items: [
-      '場札の各列に、Kのカードが1枚ずつ加わります。',
-      'Kのペアをそろえると、そのターンの最初の攻撃だけ、1枚のカードに数字を3つまで言えます。全部はずれても、ガードでノーダメージです。',
-      '場札が1列に1枚ずつ増えるので、おぼえることも少し増えます。'
+      '手札は5枚。2人対戦は1～10、3人・4人対戦は1～9から5枚えらびます。',
+      '場札の各列に、Kのカードが1枚ずつ入ります。Kは手札にはえらべません。',
+      'Kのペアをそろえると、そのターンの最初の攻撃だけ、1枚のカードに数字を2つまで言えます。両方はずれても、ガードでノーダメージです。',
+      '3人対戦・タッグ戦では、最大10 COMBOまでつなげられます。'
     ],
-    note: '（キングルールは、名探偵への道・勝ち抜きバトルでは使えません。）'
+    note: '（Secret5は、CPU対戦とみんなで対戦で遊べます。最高コンボ数とコンボの実績には記録されません。）'
   };
 
   /** プレイヤー番号 → チームID（タッグ戦以外は null） */

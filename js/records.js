@@ -71,7 +71,9 @@
       format: FORMAT_OF[game.rule.battleType],
       duelCpu: null,
       hits: st.hits,
-      maxCombo: st.maxCombo,
+      // Secret5（2.4.0）のコンボは最高コンボ数に記録しない（コンボの実績 C07～C10 も、この記録から判定するので対象外になる）。
+      // ルールは対戦を作ったときに決まったもの（game.rule）を使う
+      maxCombo: game.rule.difficulty === 'secret5' ? 0 : st.maxCombo,
       pairs: st.pairs,
       guardBlocks: st.guardSuccesses,
       knockouts: st.knockouts,
@@ -94,7 +96,7 @@
     const allMax = foes.length > 0 && foes.every(isMaxCpu);
     if (d.format === 'duel') {
       if (foes[0].type === 'cpu') d.duelCpu = String(foes[0].level);
-      // 実績「真の完全勝利」：基本ルールだけ（初心者ルールは数えない）
+      // 実績「真の完全勝利」：基本ルールだけ（初心者ルール・Secret5 は数えない）
       d.challenges.perfectVsMaxWins = flag(allMax && d.specials.perfectWin && game.rule.difficulty === 'basic');
     } else if (d.format === 'triple') {
       d.challenges.tripleMaxWins = flag(allMax);

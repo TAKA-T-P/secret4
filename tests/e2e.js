@@ -319,7 +319,7 @@ async function run() {
     await page.locator('.title-btn[data-menu="howto"]').click();
     await page.waitForSelector('#screen-howto.is-active');
     const howtoTotal = await page.evaluate(() => S4.HOWTO_SLIDES.length);
-    check(howtoTotal === 40, 'howto has 40 slides (Ver.2.3.2：名探偵の心得の10ページ・キングルールの1ページを含む)');
+    check(howtoTotal === 41, 'howto has 41 slides (Ver.2.4.0：名探偵の心得の10ページ・Secret5 の2ページを含む)');
     // 項目の一覧（基本ルール・推理アタック・3人対戦・4人対戦・CPU対戦・名探偵への道）
     const cats = await page.evaluate(() => S4.HOWTO_CATEGORIES.map((c) => ({ id: c.id, n: c.pages.length })));
     check(cats.map((c) => c.id).join() === 'basic,attack,three,tag,cpu,mission,tips', 'howto categories ' + cats.map((c) => c.id).join());
@@ -587,8 +587,8 @@ async function run() {
     check(await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('secret4.settings.v1'));
       // 設定のみ（手札・中央カード・CPUの記憶は保存しない）
-      const allowed = 'bgmEnabled,bgmVolume,cpuSpeechEnabled,cpuSpeed,effectMode,furiganaEnabled,lastCpuDifficulty,lastCpuFirstPlayer,lastCpuKingRule,lastCpuLevel,lastCpuLevels,lastCpuPlayerCount,' +
-        'lastDifficulty,lastFirstPlayer,lastKingRule,lastPlayerCount,lastVersusLevels,lastVersusTypes,seEnabled,seVolume';
+      const allowed = 'bgmEnabled,bgmVolume,cpuSpeechEnabled,cpuSpeed,effectMode,furiganaEnabled,lastCpuDifficulty,lastCpuFirstPlayer,lastCpuLevel,lastCpuLevels,lastCpuPlayerCount,' +
+        'lastDifficulty,lastFirstPlayer,lastPlayerCount,lastVersusLevels,lastVersusTypes,seEnabled,seVolume';
       return s.lastDifficulty === 'beginner' && s.lastFirstPlayer === 1 && s.lastPlayerCount === 2 &&
         s.lastVersusTypes.join() === 'human,human,human,human' &&
         Object.keys(s).sort().join() === allowed;

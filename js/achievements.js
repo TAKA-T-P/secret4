@@ -78,16 +78,16 @@
   /* ---------- 獲得のヒント（未獲得の実績の詳細に表示） ---------- */
 
   const SPECIAL_HINT = {
-    perfectWin: '個人戦で、自分の手札4枚をすべて裏向きのまま勝利しよう！',
+    perfectWin: '個人戦で、自分の手札を1枚も表にせずに勝利しよう！',
     miracleWin: '個人戦で、残り1枚になってもあきらめずに勝利しよう！',
     giantKilling: 'ファントム（Lv.MAX）のいる相手に勝利しよう！',
-    teamPerfectWin: '味方と力を合わせ、チームの8枚すべてを守って勝利しよう！',
+    teamPerfectWin: '味方と力を合わせ、チームの手札を1枚も表にせずに勝利しよう！',
     teamMiracleWin: 'チームの残りが1枚だけでも、最後まであきらめずに勝利しよう！',
     teamComeback: 'チームの1人が脱落したところから、逆転勝利をつかもう！',
     doubleKnockout: '3人対戦やタッグ戦で、1ターンの連続攻撃で相手を2人倒そう！',
     tripleMaxWins: '3人対戦で、相手を2人ともファントムにして挑戦しよう！',
     tagVsDoubleMaxWins: 'タッグ戦で、相手チームを2人ともファントムにして挑戦しよう！（味方はだれでもOK）',
-    perfectVsMaxWins: '「基本ルール」でファントムと対戦し、4枚の秘密をすべて守りきろう！（初心者ルールは数えないよ）'
+    perfectVsMaxWins: '「基本ルール」でファントムと対戦し、4枚の秘密をすべて守りきろう！（初心者ルールとSecret5は数えないよ）'
   };
   function hint(c) {
     switch (c.type) {
@@ -188,8 +188,14 @@
     });
   }
 
+  /** 実績の詳細に添える注意書き（コンボの実績は Secret5 での達成を数えない。2.4.0） */
+  function note(def) {
+    return def && def.condition && def.condition.type === 'maxCombo' ? 'Secret5での達成は対象外' : null;
+  }
+
   S4.Achievements = {
     get: get,
+    note: note,
     ids: ids,
     rarity: rarity,
     rarityRank: rarityRank,

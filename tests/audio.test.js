@@ -386,7 +386,7 @@ test('効果音: 同じイベントで短時間に重複再生しない（別の
 });
 
 test('効果音: コンボ数で変化（1回目 hit／2～8連続 combo2～combo8、9以上は combo8）', function () {
-  eq([1, 2, 3, 4, 5, 6, 7, 8, 9].map(S4.Audio.comboSound), ['hit', 'combo2', 'combo3', 'combo4', 'combo5', 'combo6', 'combo7', 'combo8', 'combo8']);
+  eq([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(S4.Audio.comboSound), ['hit', 'combo2', 'combo3', 'combo4', 'combo5', 'combo6', 'combo7', 'combo8', 'combo8', 'combo8']); // Secret5 の 9・10 COMBO も combo8
 });
 
 test('効果音: combo5～combo8 は combo4 と同じ程度の長さ（対戦テンポを遅くしない）・音量は combo4 以下', function () {
@@ -608,18 +608,30 @@ test('設定: 対戦記録・手札・中央カード・CPUの記憶は保存し
   freshStorage();
   S4.Storage.save({ bgmVolume: 0.3 });
   const keys = Object.keys(JSON.parse(ctx.localStorage.getItem(S4.Storage.KEY))).sort().join();
-  // キングルールの ON/OFF（lastKingRule・lastCpuKingRule。2.3.2）も設定として保存する
-  eq(keys, 'bgmEnabled,bgmVolume,cpuSpeechEnabled,cpuSpeed,effectMode,furiganaEnabled,lastCpuDifficulty,lastCpuFirstPlayer,lastCpuKingRule,lastCpuLevel,lastCpuLevels,lastCpuPlayerCount,' +
-    'lastDifficulty,lastFirstPlayer,lastKingRule,lastPlayerCount,lastVersusLevels,lastVersusTypes,seEnabled,seVolume');
+  // 2.3.2 のキングルールの ON/OFF（lastKingRule・lastCpuKingRule）は 2.4.0 で廃止（保存しない）
+  eq(keys, 'bgmEnabled,bgmVolume,cpuSpeechEnabled,cpuSpeed,effectMode,furiganaEnabled,lastCpuDifficulty,lastCpuFirstPlayer,lastCpuLevel,lastCpuLevels,lastCpuPlayerCount,' +
+    'lastDifficulty,lastFirstPlayer,lastPlayerCount,lastVersusLevels,lastVersusTypes,seEnabled,seVolume');
 });
 
-test('設定: キングルールの ON/OFF は CPU対戦・みんなで対戦で別々に保存し、真偽値以外は OFF（2.3.2）', function () {
+test('設定: ルールは初心者／基本／Secret5 を CPU対戦・みんなで対戦で別々に保存。それ以外は既定（2.4.0）', function () {
   freshStorage();
-  eq([S4.Storage.load().lastKingRule, S4.Storage.load().lastCpuKingRule], [false, false], '既定は OFF');
-  S4.Storage.save({ lastCpuKingRule: true });
-  eq([S4.Storage.load().lastKingRule, S4.Storage.load().lastCpuKingRule], [false, true]);
-  freshStorage({ lastKingRule: 'yes', lastCpuKingRule: 1, lastDifficulty: 'basic' });
-  eq([S4.Storage.load().lastKingRule, S4.Storage.load().lastCpuKingRule], [false, false], '真偽値以外');
+  eq([S4.Storage.load().lastDifficulty, S4.Storage.load().lastCpuDifficulty], ['basic', 'basic'], '既定は基本ルール');
+  S4.Storage.save({ lastCpuDifficulty: 'secret5' });
+  eq([S4.Storage.load().lastDifficulty, S4.Storage.load().lastCpuDifficulty], ['basic', 'secret5']);
+  S4.Storage.save({ lastDifficulty: 'secret5', lastCpuDifficulty: 'beginner' });
+  eq([S4.Storage.load().lastDifficulty, S4.Storage.load().lastCpuDifficulty], ['secret5', 'beginner']);
+  freshStorage({ lastDifficulty: 'Secret5', lastCpuDifficulty: 'king' });
+  eq([S4.Storage.load().lastDifficulty, S4.Storage.load().lastCpuDifficulty], ['basic', 'basic'], '不正な値');
+});
+
+test('設定: 2.3.2 のキングルール ON は Secret5 に移行しない。古いキーは読まず、次の保存で消える（2.4.0）', function () {
+  freshStorage({ lastKingRule: true, lastCpuKingRule: true, lastDifficulty: 'beginner', lastCpuDifficulty: 'basic', seVolume: 0.4 });
+  const p = S4.Storage.load();
+  eq([p.lastDifficulty, p.lastCpuDifficulty, p.seVolume], ['beginner', 'basic', 0.4], 'ルール・ほかの設定はそのまま');
+  eq(['lastKingRule' in p, 'lastCpuKingRule' in p], [false, false]);
+  S4.Storage.save({ bgmVolume: 0.5 });
+  const raw = JSON.parse(ctx.localStorage.getItem(S4.Storage.KEY));
+  eq(['lastKingRule' in raw, 'lastCpuKingRule' in raw, raw.lastDifficulty, raw.lastCpuDifficulty], [false, false, 'beginner', 'basic']);
 });
 
 (async function run() {

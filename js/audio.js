@@ -133,7 +133,7 @@
       T(b)(520, 0, 0.08, { type: 'triangle', vol: 0.2, slideTo: 760 });
     },
     pair: function (b) { arp(T(b), [523, 659, 784, 1047], 0.07, 0.22, { type: 'triangle', vol: 0.45 }); },
-    /* キングルール（2.3.2）：K のペア。PAIR GET より1段高い上昇音に、低音・和音・きらめきを重ねる（約0.8秒） */
+    /* K のペア（2.3.2。2.4.0 から Secret5）。PAIR GET より1段高い上昇音に、低音・和音・きらめきを重ねる（約0.8秒） */
     kingGet: function (b) {
       const t = T(b);
       t(262, 0, 0.5, { type: 'triangle', vol: 0.22 });
@@ -371,7 +371,7 @@
     if (seBus && ctx) seBus.gain.setTargetAtTime(volume * CFG().seMasterGain, ctx.currentTime, 0.02);
   }
 
-  /** コンボ数に応じた効果音（1回目：hit／2～8連続：combo2～combo8） */
+  /** コンボ数に応じた効果音（1回目：hit／2～8連続：combo2～combo8。Secret5 の 9・10連続も combo8） */
   function comboSound(combo) {
     const n = Math.min(8, Math.floor(Number(combo) || 0));
     return n >= 2 ? 'combo' + n : 'hit';

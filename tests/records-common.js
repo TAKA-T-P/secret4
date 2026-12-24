@@ -55,6 +55,7 @@ function finish(title) {
 }
 
 const HANDS = [[1, 3, 5, 7], [2, 4, 6, 8], [1, 2, 7, 8], [3, 4, 5, 6]];
+const HANDS5 = [[1, 3, 5, 7, 9], [2, 4, 6, 8, 9], [1, 2, 7, 8, 9], [3, 4, 5, 6, 7]]; // Secret5（2.4.0）
 
 /** 人間は 1P（id 0）、残りはCPU。levels：2P以降のレベル */
 function newGame(levels, difficulty) {
@@ -63,7 +64,7 @@ function newGame(levels, difficulty) {
     playerCount: n, difficulty: difficulty || 'basic', firstPlayer: 0, rng: S4.CPU.seededRng(7), now: () => 0,
     types: ['human'].concat(levels.map(() => 'cpu')), levels: [null].concat(levels), names: ['YOU', 'a', 'b', 'c'].slice(0, n)
   });
-  for (let i = 0; i < n; i++) eq(g.setHand(i, HANDS[i]).ok, true);
+  for (let i = 0; i < n; i++) eq(g.setHand(i, (g.rule.handSize === 5 ? HANDS5 : HANDS)[i]).ok, true);
   g.startBattle();
   g.beginTurn();
   return g;

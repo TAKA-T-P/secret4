@@ -550,8 +550,8 @@ async function runConfig(browser, vp, cfg) {
   check(teams.roles === 0, label + ' no ally/enemy CPU tags without CPUs');
   await page.locator(`.choice-card[data-difficulty="${cfg.diff}"]`).click();
   const info = await page.locator(`.choice-card[data-difficulty="${cfg.diff}"]`).textContent();
-  // Ver.2.0.2：ルールのカードは「使用する数字」とコメントだけ
-  check(info.indexOf('使う数字：1～' + cfg.max) >= 0 && info.indexOf('場札：') < 0 && info.indexOf('使用カード：') < 0 && info.indexOf('1人の手札：') < 0, label + ' rule card info ' + info);
+  // Ver.2.4.0：ルールのカードは「手札N枚」・カードの形・使う数字だけ（場札・使用カードの行はない）
+  check(info.indexOf('手札4枚') >= 0 && info.indexOf('1～' + cfg.max) >= 0 && info.indexOf('場札：') < 0 && info.indexOf('使用カード：') < 0 && info.indexOf('1人の手札：') < 0, label + ' rule card info ' + info);
   // 長い名前・HTMLのような名前も文字として表示される
   await page.locator('.name-input').nth(0).fill('<b>X</b>長い名前のプレイヤー');
   await page.locator('#setup-first .seg-btn').nth(0).click(); // ランダム

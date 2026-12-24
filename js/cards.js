@@ -53,7 +53,7 @@
   }
 
   /**
-   * 場札を作成する（Ver.2.0.0）。プレイヤーごとに「使用数字 − 手札4枚」をそのプレイヤーの分だけシャッフルし、
+   * 場札を作成する（Ver.2.0.0）。プレイヤーごとに「使用数字 − 手札（4枚。Secret5 は5枚）」をそのプレイヤーの分だけシャッフルし、
    * マークごとの独立した列にする（異なるプレイヤーのカードは混ぜない）。
    * 配列はプレイヤー番号順・列内の位置順で、index は全体の通し番号（スロット番号）。
    * 位置は以後固定。ペアになった場札は card を残したまま matched=true・faceUp=true になる（Ver.2.0.2）。
@@ -64,7 +64,7 @@
       const inHand = {};
       p.hand.forEach(function (h) { inHand[h.value] = true; });
       const rest = rule.numbers.filter(function (n) { return !inHand[n]; }).map(function (n) { return createCard(p.suit, n); });
-      // キングルール（2.3.2）：各列に K を1枚加えてからシャッフルする
+      // Secret5（2.4.0）：各列に K を1枚加えてからシャッフルする
       if (rule.kingRule) rest.push(createCard(p.suit, S4.KING_RULE.value));
       shuffle(rest, rng).forEach(function (card, col) {
         slots.push({
@@ -85,7 +85,7 @@
 
   /**
    * 固定の場札（Ver.2.1.0：チュートリアル専用）。fixed = { プレイヤーID: [列の左から順の数字] }。
-   * 各プレイヤーの「使用数字 − 手札4枚」とちょうど一致する（重複・欠落・範囲外がない）場合だけ場札を作り、
+   * 各プレイヤーの「使用数字 − 手札（4枚。Secret5 は5枚）」とちょうど一致する（重複・欠落・範囲外がない）場合だけ場札を作り、
    * 一致しなければ null を返す（通常対戦は buildField でシャッフルする）。スロットの形は buildField と同じ。
    */
   function buildFixedField(rule, players, fixed) {
