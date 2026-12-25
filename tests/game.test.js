@@ -67,6 +67,12 @@ function startedN(n, opts, hands) {
   g.beginTurn();
   return g;
 }
+/** 連続攻撃の一般的な動きを見るテスト用：3人対戦の「先攻は最初のターンだけ連続攻撃なし」（2.4.1）を外す */
+function startedN3Combo() {
+  const g = startedN(3);
+  g.rule = Object.assign({}, g.rule, { firstTurnNoCombo: false });
+  return g;
+}
 function started(opts, h0, h1) {
   return startedN(2, opts, [h0 || [2, 4, 7, 9], h1 || [1, 3, 5, 8]]);
 }
@@ -647,7 +653,7 @@ test('連続攻撃: 上限なし・コンボ計測・失敗でペナルティ', 
   eq(g.phase, P.PENALTY_SELECT);
 });
 test('攻撃相手の固定は廃止：連続攻撃で別の相手に切り替えられ、コンボは継続（3人：A→B→A）', function () {
-  const g = startedN(3);
+  const g = startedN3Combo();
   toAttack(g);
   hitAndContinue(g, 1, 0);
   eq(g.canTarget(2, 0), true, '別の相手も選べる');
@@ -665,7 +671,7 @@ test('ミスした最初の攻撃の後も相手は固定されない（ガー�
   eq(g.phase, P.PENALTY_SELECT);
 });
 test('相手を脱落させても未決着なら連続攻撃できる（3人）', function () {
-  const g = startedN(3);
+  const g = startedN3Combo();
   revealAll(g, 1, 3);
   toAttack(g);
   const r = attack(g, 1, 3, 8);
@@ -693,7 +699,7 @@ test('勝敗確定後は連続攻撃・ターン切り替えができない', fu
   eq(g.selectTarget(1, 0).ok, false);
 });
 test('5～8 COMBO を記録できる（3人：8連続成功で決着）', function () {
-  const g = startedN(3);
+  const g = startedN3Combo();
   toAttack(g);
   let r;
   const order = [[1, 0], [2, 0], [1, 1], [2, 1], [1, 2], [2, 2], [1, 3], [2, 3]];
@@ -754,7 +760,7 @@ test('タッグ戦：1ターンで敵2人を撃破（DOUBLE KNOCKOUT 判定値�
 /* ======================= DOUBLE KNOCKOUT（Ver.2.0.1 §7・§20-3） ======================= */
 
 test('DOUBLE KNOCKOUT：同じターンの連続攻撃で相手を変えて2人撃破すると、2人目の撃破の攻撃でだけ成立', function () {
-  const g = startedN(3);
+  const g = startedN3Combo();
   revealAll(g, 1, 0);
   revealAll(g, 2, 3);
   toAttack(g);
@@ -766,7 +772,7 @@ test('DOUBLE KNOCKOUT：同じターンの連続攻撃で相手を変えて2人�
   eq(g.result.players[0].stats.knockouts, 2, '対戦全体の撃破数');
 });
 test('DOUBLE KNOCKOUT：脱落させた相手の後に別の相手へ複数回攻撃してから2人目を撃破しても成立', function () {
-  const g = startedN(3);
+  const g = startedN3Combo();
   revealAll(g, 1, 0);
   toAttack(g);
   hitAndContinue(g, 1, 0);
@@ -777,7 +783,7 @@ test('DOUBLE KNOCKOUT：脱落させた相手の後に別の相手へ複数回�
   eq([r.combo, r.turnKnockouts, r.doubleKnockout], [5, 2, true]);
 });
 test('DOUBLE KNOCKOUT：1ターンに1人の撃破・別々のターンの撃破では成立しない。ターン終了で初期化', function () {
-  const g = startedN(3);
+  const g = startedN3Combo();
   revealAll(g, 1, 0);
   revealAll(g, 2, 0);
   toAttack(g);
@@ -825,7 +831,7 @@ test('DOUBLE KNOCKOUT：2人対戦では成立しない／2人に攻撃成功し
   toAttack(g);
   const r = attack(g, 1, 3, 8);
   eq([r.gameOver, r.turnKnockouts, r.doubleKnockout], [true, 1, false]);
-  const g3 = startedN(3);
+  const g3 = startedN3Combo();
   toAttack(g3);
   hitAndContinue(g3, 1, 0);
   hitAndContinue(g3, 2, 0);
@@ -841,6 +847,71 @@ function pairTurn(g) {
   g.flipCenter(pr[0]); g.flipCenter(pr[1]); g.resolveMemory();
   eq(g.currentPlayer.guardActive, true, 'guard');
 }
+/* ---------- 3人対戦：先攻は最初のターンだけ連続攻撃なし（2.4.1） ---------- */
+test('3人対戦（2.4.1）：全ルールで firstTurnNoCombo。2人・4人・タッグ戦にはない', function () {
+  ['beginner', 'basic', 'secret5'].forEach(function (d) {
+    eq(S4.getRule(3, d).firstTurnNoCombo, true, '3人 ' + d);
+    eq(S4.getRule(2, d).firstTurnNoCombo, false, '2人 ' + d);
+    eq(S4.getRule(4, d).firstTurnNoCombo, false, '4人 ' + d);
+  });
+});
+test('3人対戦（2.4.1）：先攻の最初のターンは当ててもターン終了（連続攻撃の選択なし）。はずれは従来どおり', function () {
+  [0, 1, 2].forEach(function (fp) {
+    const g = startedN(3, { firstPlayer: fp });
+    eq(g.currentPlayerIndex, fp);
+    toAttack(g);
+    eq(g.isFirstTurnComboLocked(), true, '先攻の最初のターン');
+    const t = (fp + 1) % 3;
+    const r = attack(g, t, 0, g.players[t].hand[0].value);
+    eq([r.hit, r.combo, r.comboLocked], [true, 1, true]);
+    g.proceedAfterAttack();
+    eq(g.phase, P.TURN_END, '連続攻撃の選択に進まない');
+    eq(g.continueAttack().ok, false, '連続攻撃はできない');
+    eq(g.nextTurn().ok, true);
+    // 2番手（席の順で 1P→3P→2P）の最初のターンは連続攻撃できる
+    g.beginTurn();
+    eq(g.isFirstTurnComboLocked(), false, '2番手はロックなし');
+    toAttack(g);
+    const me = g.currentPlayerIndex;
+    const u = g.players.findIndex(function (p, i) { return i !== me && !p.eliminated; });
+    const ci = g.players[u].hand.findIndex(function (c) { return !c.revealed; });
+    const r2 = attack(g, u, ci, g.players[u].hand[ci].value);
+    eq([r2.hit, !!r2.comboLocked], [true, false]);
+    g.proceedAfterAttack();
+    eq(g.phase, P.COMBO_CHOICE, '2番手は連続攻撃を選べる');
+  });
+});
+test('3人対戦（2.4.1）：先攻も2回目のターンからは連続攻撃できる。はずれたときのガード・ペナルティは変わらない', function () {
+  const g = startedN(3);
+  toAttack(g);
+  const r0 = attack(g, 1, 0, g.players[1].hand[0].value === 1 ? 2 : 1);
+  eq(r0.hit, false);
+  g.proceedAfterAttack();
+  ok(g.phase === P.TURN_END || g.phase === P.PENALTY_SELECT, 'はずれは従来どおり');
+  while (g.currentPlayerIndex !== 0 || g.turnCount === 1) forceNext(g);
+  g.beginTurn();
+  eq(g.isFirstTurnComboLocked(), false);
+  toAttack(g);
+  const ci = g.players[1].hand.findIndex(function (c) { return !c.revealed; });
+  const r = attack(g, 1, ci, g.players[1].hand[ci].value);
+  eq([r.hit, !!r.comboLocked], [true, false]);
+  g.proceedAfterAttack();
+  eq(g.phase, P.COMBO_CHOICE);
+});
+test('3人対戦（2.4.1）：2人・4人対戦の先攻は最初のターンも連続攻撃できる', function () {
+  const g2 = started();
+  toAttack(g2);
+  eq(g2.isFirstTurnComboLocked(), false);
+  const r2 = attack(g2, 1, 0, g2.players[1].hand[0].value);
+  g2.proceedAfterAttack();
+  eq([r2.hit, g2.phase], [true, P.COMBO_CHOICE]);
+  const g4 = startedN(4);
+  toAttack(g4);
+  eq(g4.isFirstTurnComboLocked(), false);
+  const r4 = attack(g4, 1, 0, g4.players[1].hand[0].value);
+  g4.proceedAfterAttack();
+  eq([r4.hit, g4.phase], [true, P.COMBO_CHOICE]);
+});
 test('ガード: 最初の攻撃失敗はノーダメージでターン終了', function () {
   const g = started();
   pairTurn(g);
@@ -1219,14 +1290,14 @@ function kingPaired() {
   return g;
 }
 
-test('Secret5：2人は1～10＋K・手札5枚・1列6枚・最大5 COMBO、3人・4人は1～9＋K・手札5枚・1列5枚・最大10 COMBO', function () {
-  const exp = { 2: [10, 6, 12, 5], 3: [9, 5, 15, 10], 4: [9, 5, 20, 10] };
+test('Secret5：2人は1～10＋K・1列6枚・最大5 COMBO、3人は1～10＋K・1列6枚・最大10 COMBO（2.4.1）、4人は1～9＋K・1列5枚・最大10 COMBO。手札はどれも5枚', function () {
+  const exp = { 2: [10, 6, 12, 5], 3: [10, 6, 18, 10], 4: [9, 5, 20, 10] };
   [2, 3, 4].forEach(function (n) {
     const r = S4.getRule(n, 'secret5');
     const b = S4.getRule(n, 'basic');
     eq([r.maxNumber, r.fieldCardsPerPlayer, r.fieldCardCount, r.maxCombo], exp[n], n + '人');
     eq([r.handSize, r.kingRule, r.kingGuessLimit, r.difficulty], [5, true, 2, 'secret5']);
-    eq(r.fieldCardsPerPlayer, b.fieldCardsPerPlayer, '場札の枚数は基本ルールと同じ');
+    eq(r.fieldCardsPerPlayer, b.fieldCardsPerPlayer + (n === 3 ? 1 : 0), '場札の枚数は基本ルールと同じ（3人は数字が1つ多いので1枚多い）');
     eq([b.handSize, b.kingRule, b.kingGuessLimit], [4, false, 0], '基本ルールは従来どおり');
     eq([S4.getRule(n, 'beginner').handSize, S4.getRule(n, 'beginner').kingRule], [4, false]);
   });
@@ -1259,9 +1330,11 @@ test('Secret5：各列に K が1枚・残りは「使用数字 − 手札5枚」
   eq(g.players[0].hand.map(function (x) { return x.value; }), [2, 4, 6, 8, 10], '小さい順');
   eq(g.settings.kingRule, true);
   for (let k = 0; k < 50; k++) {
-    const h = S4.Cards.randomHand(S4.getRule(3, 'secret5'), seededRng(k));
+    const h = S4.Cards.randomHand(S4.getRule(4, 'secret5'), seededRng(k));
     eq(h.length, 5);
     ok(h.every(function (v) { return v >= 1 && v <= 9; }) && new Set(h).size === 5, 'random hand ' + h);
+    const h3 = S4.Cards.randomHand(S4.getRule(3, 'secret5'), seededRng(k));
+    ok(h3.every(function (v) { return v >= 1 && v <= 10; }) && new Set(h3).size === 5, '3人 random hand ' + h3);
   }
 });
 
@@ -1384,7 +1457,7 @@ test('Secret5：K が手札にないので、相手の手札の推理（推論�
   const g = s5(3);
   const v = g.getPublicView(0);
   eq(v.rule.numbers.indexOf('K'), -1);
-  eq(v.rule.numbers.length, 9);
+  eq(v.rule.numbers.length, 10);
 });
 
 test('基本ルール・初心者ルールでは K はなく、数字は1つだけ（従来どおり）', function () {

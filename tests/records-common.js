@@ -65,6 +65,8 @@ function newGame(levels, difficulty) {
     types: ['human'].concat(levels.map(() => 'cpu')), levels: [null].concat(levels), names: ['YOU', 'a', 'b', 'c'].slice(0, n)
   });
   for (let i = 0; i < n; i++) eq(g.setHand(i, (g.rule.handSize === 5 ? HANDS5 : HANDS)[i]).ok, true);
+  // 記録の数え方を見るテストなので、3人対戦の「先攻は最初のターンだけ連続攻撃なし」（2.4.1）は外す
+  g.rule = Object.assign({}, g.rule, { firstTurnNoCombo: false });
   g.startBattle();
   g.beginTurn();
   return g;

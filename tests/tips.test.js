@@ -79,7 +79,9 @@ test('Secret5 のページ：手札5枚・各列の K・最大10 COMBO・遊べ�
   ok(t2.indexOf('3つ') < 0, '3つまで の説明は残っていない');
   // 設定画面の「？」の説明も同じ効果
   const help = [S4.SECRET5_HELP.lead].concat(S4.SECRET5_HELP.items, [S4.SECRET5_HELP.note]).join('');
-  ['手札は5枚', 'Kは手札にはえらべません', '数字を2つまで', 'ガードでノーダメージ', '最大10 COMBO'].forEach((w) => ok(help.indexOf(w) >= 0, w));
+  ['手札が5枚', 'Kは手札にはえらべません', '数字を2つまで', 'ガードでノーダメージ'].forEach((w) => ok(help.indexOf(w) >= 0, w));
+  // 2.4.1：数字の範囲と最大コンボの項目は削除した
+  ['1～9から5枚', '最大10 COMBO'].forEach((w) => ok(help.indexOf(w) < 0, w + ' の項目はない'));
 });
 test('Secret5 の追加で誤りになる説明（必ず4枚・最大8 COMBO）に補足がある', () => {
   const all = S4.HOWTO_SLIDES.map((s) => (s.text || []).join('')).join('').replace(/<[^>]+>/g, '');

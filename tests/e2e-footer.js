@@ -109,6 +109,7 @@ async function run(browser, [name, w, h]) {
       const players = S4.buildLineup(S4.App.settings);
       const g = new S4.Game({ playerCount: c, difficulty: 'basic', players: players, names: players.map((x) => x.name), firstPlayer: 0 });
       g.players.forEach((x, k) => g.setHand(k, [1, 3, 5, 8]));
+      g.rule = Object.assign({}, g.rule, { firstTurnNoCombo: false }); // 1Pが1ターンで全員を当てて勝つため、3人対戦の先攻の制限（2.4.1）を外す
       g.startBattle();
       for (let k = 0; k < 500 && g.phase !== P.GAME_OVER; k++) {
         if (g.phase === P.TURN_START) g.beginTurn();

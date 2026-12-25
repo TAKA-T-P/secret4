@@ -10,7 +10,7 @@
     name: 'シークレット4（フォー）',
     nameEn: 'SECRET 4',
     catchCopy: '記憶×推理×駆け引き ― 相手の秘密を見破れ！',
-    version: '2.4.0'
+    version: '2.4.1'
   };
 
   /** 手札の枚数（初心者ルール・基本ルール。Secret5 は5枚：ルールの handSize を使う） */
@@ -40,11 +40,13 @@
    *   battleType  duel（1対1）／free（3人の個人戦）／tag（2対2のタッグ戦）
    *   suits       使用するマーク（配列の順番 = プレイヤー番号）
    * Secret5（2.4.0）：手札5枚（handSize）＋各列に K を1枚（king）。K のペアの最初の攻撃は数字2つまで（kingGuessLimit）。
+   *   3人対戦の Secret5 は 1～10（2.4.1。それまでは 1～9）。
+   * firstTurnNoCombo（3人対戦。2.4.1）：先攻（1番手）は最初のターンだけ連続攻撃できない（手番順の有利不利をやわらげる）。
    */
   const SECRET5 = function (maxNumber) { return { maxNumber: maxNumber, handSize: 5, king: true, kingGuessLimit: 2 }; };
   S4.RULES_BY_PLAYER_COUNT = {
     2: { battleType: 'duel', suits: ['spade', 'heart'], beginner: { maxNumber: 8 }, basic: { maxNumber: 10 }, secret5: SECRET5(10) },
-    3: { battleType: 'free', suits: ['spade', 'heart', 'diamond'], beginner: { maxNumber: 8 }, basic: { maxNumber: 9 }, secret5: SECRET5(9) },
+    3: { battleType: 'free', suits: ['spade', 'heart', 'diamond'], firstTurnNoCombo: true, beginner: { maxNumber: 8 }, basic: { maxNumber: 9 }, secret5: SECRET5(10) },
     4: { battleType: 'tag', suits: ['spade', 'heart', 'club', 'diamond'], beginner: { maxNumber: 8 }, basic: { maxNumber: 9 }, secret5: SECRET5(9) }
   };
 
@@ -178,6 +180,7 @@
    *   maxCombo             理論上の最大コンボ数（相手の裏向きカードの合計）
    *   kingRule             K のカードを使うか（Secret5 だけ。2.4.0）。各列の場札に「K」が1枚加わる
    *   kingGuessLimit       K のペアを揃えたターンの最初の攻撃で、1枚のカードに宣言できる数字の数（K を使わないルールは0）
+   *   firstTurnNoCombo     先攻（1番手）は最初のターンだけ連続攻撃できない（3人対戦の全ルール。2.4.1）
    * K を使うかはルール（difficulty）だけで決まる。2.3.2 のキングルールの ON/OFF（options.kingRule）は 2.4.0 で廃止し、渡されても使わない。
    */
   S4.getRule = function getRule(playerCount, difficulty) {
@@ -210,7 +213,8 @@
       memoryRule: tag ? 'differentTeam' : 'differentRow',
       maxCombo: opponents * handSize,
       kingRule: king,
-      kingGuessLimit: king ? base.kingGuessLimit : 0
+      kingGuessLimit: king ? base.kingGuessLimit : 0,
+      firstTurnNoCombo: !!byCount.firstTurnNoCombo
     };
   };
 
@@ -226,12 +230,10 @@
   S4.SECRET5_HELP = {
     lead: '手札が5枚になり、場札に「K（キング）」が加わる特別なルールです。',
     items: [
-      '手札は5枚。2人対戦は1～10、3人・4人対戦は1～9から5枚えらびます。',
       '場札の各列に、Kのカードが1枚ずつ入ります。Kは手札にはえらべません。',
-      'Kのペアをそろえると、そのターンの最初の攻撃だけ、1枚のカードに数字を2つまで言えます。両方はずれても、ガードでノーダメージです。',
-      '3人対戦・タッグ戦では、最大10 COMBOまでつなげられます。'
+      'Kのペアをそろえると、そのターンの最初の攻撃だけ、1枚のカードに数字を2つまで言えます。両方はずれても、ガードでノーダメージです。'
     ],
-    note: '（Secret5は、CPU対戦とみんなで対戦で遊べます。最高コンボ数とコンボの実績には記録されません。）'
+    note: '（Secret5は、CPU対戦・みんなで対戦と、勝ち抜きバトルの決勝戦で遊べます。最高コンボ数とコンボの実績には記録されません。）'
   };
 
   /** プレイヤー番号 → チームID（タッグ戦以外は null） */

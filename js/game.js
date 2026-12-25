@@ -388,6 +388,14 @@
       return !!this.rule.kingRule && !!cur && !!cur.kingActive && this.turn.attackCount === 0;
     }
 
+    /**
+     * 3人対戦（2.4.1）：今のターンが「先攻（1番手）の最初のターン」で、連続攻撃できないか。
+     * 当たったら連続攻撃の選択を出さずにターン終了する（はずれたときはいつもどおり）。
+     */
+    isFirstTurnComboLocked() {
+      return !!this.rule.firstTurnNoCombo && this.turnCount === 1 && this.currentPlayerIndex === this.firstPlayerIndex;
+    }
+
     /* ---------- フェーズ2：当てる ---------- */
 
     canTarget(playerIndex, cardIndex, actorId) {
@@ -522,7 +530,13 @@
         result.combo = this.turn.combo;
         result.value = card.value;
         result.complete = S4.Player.faceDownCount(defender) === 0;
-        this.turn.afterAttack = 'combo';
+        // 3人対戦（2.4.1）：先攻は最初のターンだけ連続攻撃できない。当たったらターン終了
+        if (this.isFirstTurnComboLocked()) {
+          result.comboLocked = true;
+          this.turn.afterAttack = 'turn_end';
+        } else {
+          this.turn.afterAttack = 'combo';
+        }
       } else if (guardApplies) {
         attacker.stats.guardSuccesses++;
         result.guardUsed = true;

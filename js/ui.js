@@ -241,7 +241,7 @@
 
     /**
      * ルール（2.4.0）：初心者ルール・基本ルール・Secret5 の3つを1行に並べる。
-     * カードは「ルール名・手札の枚数（カードの形）・使う数字」。その下に、えらんだルールのひとこと説明と「Secret5とは？」。
+     * カードは「ルール名・手札の枚数（カードの形）・使う数字」。その下に、えらんだルールのひとこと説明（Secret5 のときだけ「？」の説明ボタン）。
      */
     function drawDifficulty() {
       diffBox.innerHTML = '';
@@ -273,18 +273,20 @@
       });
     }
 
-    /** えらんだルールのひとこと説明と、Secret5 の説明（「？」）。1行に収める（2.4.0。2.3.2 のキングルールのスイッチの場所） */
+    /** えらんだルールのひとこと説明と、Secret5 の説明（「？」）。1行に収める（2.4.0。2.3.2 のキングルールのスイッチの場所）。
+     *  「？」は Secret5 をえらんでいるときだけ出し、文字は付けない（2.4.1） */
     function drawRuleNote() {
       const box = $('setup-rule-note');
       if (!box) return;
       box.innerHTML = '';
       const d = settings.difficulty;
       box.classList.toggle('is-secret5', d === 'secret5');
+      box.appendChild(h('span', { class: 'rule-note-text' }, [h('b', { text: S4.DIFFICULTY_INFO[d].label + '：' }), h('span', { ruby: S4.DIFFICULTY_INFO[d].comment })]));
+      if (d !== 'secret5') return;
       const help = h('button', { class: 'rule-help-btn', type: 'button', 'aria-label': 'Secret5の説明' }, [
-        h('span', { class: 'rule-help-text', text: 'Secret5とは' }), h('span', { class: 'rule-help-q', text: '？', 'aria-hidden': 'true' })
+        h('span', { class: 'rule-help-q', text: '？', 'aria-hidden': 'true' })
       ]);
       help.addEventListener('click', tap(function () { openSecret5Help(help); }));
-      box.appendChild(h('span', { class: 'rule-note-text' }, [h('b', { text: S4.DIFFICULTY_INFO[d].label + '：' }), h('span', { ruby: S4.DIFFICULTY_INFO[d].comment })]));
       box.appendChild(help);
     }
 

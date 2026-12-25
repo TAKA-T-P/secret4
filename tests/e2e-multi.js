@@ -874,6 +874,13 @@ async function sweep(page, cfg, label, shot) {
   const me = await G(page, () => S4.App.game.currentPlayerIndex);
   if ((await phase(page)) === 'memory_first') await flipMemory(page, cfg, false, false, label + ' ');
   check((await phase(page)) === 'attack_target' && (await G(page, () => S4.App.game.currentPlayerIndex)) === me, label + ' attack phase of first player');
+  if (!tag) {
+    // 3人対戦（2.4.1）：先攻の最初のターンは連続攻撃なし。案内を確かめてから、8 COMBO の確認のためにこの対戦だけルールを外す
+    // （ルールどおりの動きは、この後の firstTurnLock で確認する）
+    const note = await G(page, (m) => (document.querySelector(`.pa[data-player="${m}"] .pa-dock`) || document.body).textContent, me);
+    check(note.indexOf('最初のターンは1回だけ攻撃できます') >= 0, label + ' first-turn note shown: ' + note);
+    await G(page, () => { const g = S4.App.game; g.rule = Object.assign({}, g.rule, { firstTurnNoCombo: false }); });
+  }
   const en = await enemies(page);
   check(en.length === 2, label + ' two enemies ' + en.map((e) => e.id));
   const [A, B] = en.map((e) => e.id);
@@ -926,6 +933,42 @@ async function sweep(page, cfg, label, shot) {
   if (tag) check(st.teamPerfect && st.main === 'teamPerfect', label + ' TEAM PERFECT WIN ' + st.main);
   else check(st.perfect && st.main === 'perfect', label + ' PERFECT WIN ' + st.main);
   if (shot) await shot('11-sweep-win');
+  if (!tag) await firstTurnLock(page, cfg, label.replace(' [sweep]', '') + ' [first-turn lock]', shot);
+}
+
+/** 3人対戦（2.4.1）：先攻は最初のターンだけ連続攻撃なし。当てたら「TURN END」で次の人へ。2番手は連続攻撃を選べる */
+async function firstTurnLock(page, cfg, label, shot) {
+  await page.locator('.win-btn').click();
+  await page.waitForSelector('#screen-result.is-active .res-table');
+  await page.locator('.res-actions .btn-gold').click();
+  await page.waitForSelector('#screen-pass.is-active');
+  await chooseAllHands(page, cfg, null);
+  await page.waitForSelector('#screen-battle.is-active');
+  await waitIdle(page);
+  await G(page, () => { window.__banners = []; });
+  const me = await G(page, () => S4.App.game.currentPlayerIndex);
+  check(await G(page, () => S4.App.game.rule.firstTurnNoCombo === true), label + ' rule has firstTurnNoCombo');
+  if ((await phase(page)) === 'memory_first') await flipMemory(page, cfg, false, false, label + ' ');
+  check((await phase(page)) === 'attack_target', label + ' attack phase of first player');
+  const en = await enemies(page);
+  if (!(await attackOnce(page, en[0].id, en[0].cards[0], true))) return;
+  const st = await G(page, (m) => {
+    const g = S4.App.game;
+    return { cur: g.currentPlayerIndex, turn: g.turnCount, ph: g.phase, combo: g.players[m].stats.maxCombo,
+      banner: window.__banners.filter((b) => b.indexOf('TURN END') >= 0).join('|'), choice: document.querySelectorAll('.co-box [data-action="continue"]').length };
+  }, me);
+  check(st.banner.indexOf('先攻は最初のターンだけ連続攻撃なし') >= 0, label + ' TURN END banner: ' + st.banner);
+  check(st.cur !== me && st.turn === 2 && st.choice === 0 && st.combo === 1, label + ` turn passes without combo choice (P${st.cur + 1}, turn ${st.turn}, ${st.ph})`);
+  if (shot) await shot('12-first-turn-lock');
+  // 2番手の最初のターンは従来どおり（当てたら連続攻撃の選択）
+  await waitIdle(page);
+  if ((await phase(page)) === 'memory_first') await flipMemory(page, cfg, false, false, label + ' ');
+  if ((await phase(page)) !== 'attack_target') { check(false, label + ' second player attack phase: ' + (await phase(page))); return; }
+  const note = await G(page, () => { const g = S4.App.game; return document.querySelector(`.pa[data-player="${g.currentPlayerIndex}"] .pa-dock`).textContent; });
+  check(note.indexOf('最初のターンは1回だけ攻撃できます') < 0, label + ' no first-turn note for the second player');
+  const en2 = await enemies(page);
+  if (!(await attackOnce(page, en2[0].id, en2[0].cards[0], true))) return;
+  check((await phase(page)) === 'combo_choice', label + ' second player can choose combo');
 }
 
 async function run() {

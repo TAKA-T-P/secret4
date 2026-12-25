@@ -406,7 +406,7 @@ button {
 .choice-card.is-secret5 .cc-title { color: var(--gold); }
 .choice-card.is-secret5.is-selected .cc-title { color: var(--gold-3); }
 .choice-card.is-secret5 .cc-pip { background: linear-gradient(160deg, #6b4c12, #3a2806); border-color: rgba(242, 201, 76, 0.75); }
-/* えらんだルールのひとこと説明と「Secret5とは？」（1行） */
+/* えらんだルールのひとこと説明と、Secret5 のときだけ「？」（1行。2.4.1 から「？」だけ） */
 .rule-note {
   display: flex;
   align-items: center;
@@ -426,8 +426,10 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  justify-content: center;
+  min-width: 40px;
   min-height: 40px;
-  padding: 0 4px 0 8px;
+  padding: 0 5px;
   border-radius: 999px;
   border: 2px solid rgba(242, 201, 76, 0.55);
   background: rgba(255, 255, 255, 0.06);
@@ -475,7 +477,7 @@ button {
 @media (max-width: 359px) {
   .rule-note { gap: 6px; padding-left: 8px; }
   .rule-note-text { font-size: 12px; }
-  .rule-help-btn { font-size: 12px; padding-left: 6px; }
+  .rule-help-btn { min-width: 36px; padding: 0 4px; }
   .rule-help-q { width: 22px; height: 22px; font-size: 13px; }
 }
 @media (max-height: 560px) {

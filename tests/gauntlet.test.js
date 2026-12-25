@@ -34,8 +34,9 @@ function playAll(run, results) {
   return { log: log, out: null };
 }
 
-test('4回戦の形式：2人初心者 → 4人タッグ基本 → 3人基本 → 2人基本（決勝）。めくる枚数は 1・2・2・1 で合計6枚', function () {
-  eq(G.ROUNDS.map((r) => [r.playerCount, r.difficulty, r.draws]), [[2, 'beginner', 1], [4, 'basic', 2], [3, 'basic', 2], [2, 'basic', 1]]);
+test('4回戦の形式（2.4.1）：2人基本 → 4人タッグ基本 → 3人基本 → 2人 Secret5（決勝）。めくる枚数は 1・2・2・1 で合計6枚', function () {
+  eq(G.ROUNDS.map((r) => [r.playerCount, r.difficulty, r.draws]), [[2, 'basic', 1], [4, 'basic', 2], [3, 'basic', 2], [2, 'secret5', 1]]);
+  eq(G.ROUNDS.map((r) => r.rule), ['基本ルール', '基本ルール', '基本ルール', 'Secret5']);
   eq(G.ROUNDS.reduce((n, r) => n + r.draws, 0), 6);
   ok(G.ROUNDS[3].final && G.ROUNDS[1].ally);
   // ルールの定義が存在する
@@ -84,10 +85,10 @@ test('対戦設定：1回戦の相手が2回戦の味方（3P♣）。敵は2P�
   const run = G.create(seq(7));
   const { log } = playAll(run);
   const o = run.opponents;
-  eq([log[0].playerCount, log[0].difficulty, log[0].levels], [2, 'beginner', [null, o[0][0]]]);
+  eq([log[0].playerCount, log[0].difficulty, log[0].levels], [2, 'basic', [null, o[0][0]]]);
   eq([log[1].playerCount, log[1].difficulty, log[1].levels], [4, 'basic', [null, o[1][0], o[0][0], o[1][1]]]);
   eq([log[2].playerCount, log[2].difficulty, log[2].levels], [3, 'basic', [null, o[2][0], o[2][1]]]);
-  eq([log[3].playerCount, log[3].difficulty, log[3].levels], [2, 'basic', [null, o[3][0]]]);
+  eq([log[3].playerCount, log[3].difficulty, log[3].levels], [2, 'secret5', [null, o[3][0]]]);
   log.forEach((s) => eq([s.mode, s.firstPlayer, s.names[0]], ['cpu', 'random', 'YOU']));
   // 実際の対戦の並び：味方は人間と同じチーム、相手は敵チーム
   const lineup = S4.buildLineup(log[1]);

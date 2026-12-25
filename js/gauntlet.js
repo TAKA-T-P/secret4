@@ -19,10 +19,10 @@
 
   /** 各回戦。draws：めくるキャラカードの枚数。ally：1回戦の相手を味方にする */
   const ROUNDS = [
-    { id: 1, label: '1回戦', playerCount: 2, difficulty: 'beginner', draws: 1, format: '2人対戦', rule: '初心者ルール' },
+    { id: 1, label: '1回戦', playerCount: 2, difficulty: 'basic', draws: 1, format: '2人対戦', rule: '基本ルール' }, // 2.4.1：初心者ルール→基本ルール
     { id: 2, label: '2回戦', playerCount: 4, difficulty: 'basic', draws: 2, ally: true, format: '4人対戦（タッグ戦）', rule: '基本ルール' },
     { id: 3, label: '3回戦', playerCount: 3, difficulty: 'basic', draws: 2, format: '3人対戦', rule: '基本ルール' },
-    { id: 4, label: '決勝戦', playerCount: 2, difficulty: 'basic', draws: 1, final: true, format: '2人対戦', rule: '基本ルール' }
+    { id: 4, label: '決勝戦', playerCount: 2, difficulty: 'secret5', draws: 1, final: true, format: '2人対戦', rule: 'Secret5' } // 2.4.1：基本ルール→Secret5
   ];
   const LEVELS = ['1', '2', '3', '4', '5', 'MAX'];
 

@@ -284,7 +284,7 @@ async function run(browser, vp) {
     await page.locator('.df-tab[data-tab="records"]').click();
     check(await noteLast(), L + 'プレイ記録の一番下の説明');
     const desc = await page.locator('.df-row-desc').allTextContents();
-    check(desc.join('|') === '自分の手札を1枚も表にせずに勝利する|手札が残り1枚で勝利する|ファントムのいる相手に勝利する|チームの手札を1枚も表にせずに勝利する|チームの手札が残り1枚で勝利する|チームの1人が脱落した状態で勝利する|1ターンに相手を2人脱落させる', L + '特別な成果の説明 ' + desc.join('|'));
+    check(desc.join('|') === '（Secret5は対象外）|自分の手札を1枚も表にせずに勝利する|手札が残り1枚で勝利する|ファントムのいる相手に勝利する|チームの手札を1枚も表にせずに勝利する|チームの手札が残り1枚で勝利する|チームの1人が脱落した状態で勝利する|1ターンに相手を2人脱落させる', L + '特別な成果の説明 ' + desc.join('|'));
     await page.locator('[data-record="doubleKnockout"]').scrollIntoViewIfNeeded();
     await shot('records-special');
     const t = await page.locator('.df-body').textContent();

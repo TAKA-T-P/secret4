@@ -431,11 +431,13 @@ test('別の対戦の結果を誤って記録しない', function () {
 
 /* ---------- 実際のCPU対戦での照合 ---------- */
 
-test('実際の対戦（6構成×各40局）：公開ログから数え直した値と一致し、確定のタイミングも正しい', function () {
+test('実際の対戦（6構成×各40局・3人対戦は各160局）：公開ログから数え直した値と一致し、確定のタイミングも正しい', function () {
   let early = 0;
   let dko = 0;
   [['1'], ['MAX'], ['1', '1'], ['MAX', 'MAX'], ['1', '2', '3'], ['MAX', 'MAX', 'MAX']].forEach((levels, k) => {
-    for (let n = 0; n < 40; n++) {
+    // 3人対戦は DOUBLE KNOCKOUT の確認のため多めに（2.4.1：先攻の最初のターンは連続攻撃なしで、成立が少し減った）
+    const games = levels.length === 2 ? 160 : 40;
+    for (let n = 0; n < games; n++) {
       const all = ['3'].concat(levels);
       const g = new S4.Game({ playerCount: all.length, difficulty: 'basic', firstPlayer: n % all.length, types: all.map(() => 'cpu'), levels: all, names: all.map((x, i) => 'P' + i), rng: S4.CPU.seededRng(100 * k + n), now: () => 0 });
       const cpus = S4.CPU.setupCpus(g, all, 900 * k + n);
@@ -472,6 +474,7 @@ test('実際の対戦（6構成×各40局）：公開ログから数え直した
   });
   ok(early > 10, 'early=' + early);
   ok(dko > 0, 'dko=' + dko);
+  console.log('    （参考）DOUBLE KNOCKOUT ' + dko + '回・決着前に確定 ' + early + '回');
 });
 
 C.finish('累積プレイ記録');

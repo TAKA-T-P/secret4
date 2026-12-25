@@ -100,7 +100,7 @@
         ]),
         section('これまでの成果', null, [
           row('hits', '攻撃成功', r.totalHits, '回', '🔍'),
-          row('maxCombo', '最高コンボ', r.maxCombo, ' COMBO', '⚡'),
+          row('maxCombo', '最高コンボ', r.maxCombo, ' COMBO', '⚡', '（Secret5は対象外）'), // 2.4.1：Secret5 のコンボは記録しない
           row('pairs', 'そろえたペア', r.totalPairs, '組', '🃏'),
           row('guards', 'ガード成功', r.totalGuardBlocks, '回', '🛡️'),
           row('knockouts', '倒した相手', r.totalKnockouts, '人', '🎯')

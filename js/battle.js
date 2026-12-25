@@ -509,8 +509,9 @@
       const hand = g.rule.handSize; // 手札の枚数（Secret5 は5枚。2.4.0）
       const rowPad = FIELD_ROW_PAD;
       const lblW = FIELD_LABEL_W;
-      // 場札の正方形カードの最小の大きさ（3～4人対戦の1列は、Secret5 でも5枚）
-      const sqMin = 22;
+      // 場札の正方形カードの最小の大きさ。1列が6枚になる3人対戦の Secret5（2.4.1。1～10＋K）だけ、小さい画面に収めるため 18px まで小さくする
+      // （1列5枚以下は従来どおり 22px。2.3.2 のキングルールと同じ調整）
+      const sqMin = per > 5 ? 18 : 22;
 
       /** エリアの厚み（本人から見た高さ）と、必要な長さ（本人から見た幅） */
       function areaThick(mode, cw, sq) {
@@ -572,9 +573,18 @@
       if (!best) {
         // 非常に小さい画面：最小サイズで配置
         const cw = 24;
-        const sq = 22;
-        const A = areaThick('tall', cw, sq);
-        const midH = Math.max(100, H - boardPad - 2 * A - 2 * gap);
+        let sq = 22;
+        let A = areaThick('tall', cw, sq);
+        let midH = Math.max(100, H - boardPad - 2 * A - 2 * gap);
+        if (per > 5) {
+          // 1列6枚（3人対戦の Secret5）：上下の席の列が画面の幅に、左右の席の列が左右のエリアの長さに収まる大きさまで小さくする（14px まで）
+          const rowLen = function (q) { return lblW + rowPad + per * (q + gap); };
+          for (sq = 22; sq > 14; sq--) {
+            A = areaThick('tall', cw, sq);
+            midH = Math.max(100, H - boardPad - 2 * A - 2 * gap);
+            if (rowLen(sq) <= W - boardPad - areaPad && (!(hasL || hasR) || rowLen(sq) <= midH)) break;
+          }
+        }
         best = { m1: 'tall', m2: 'tall', cw: cw, ch: Math.round(cw * 1.4), sq: sq, A1: A, A2: A, midH: midH, regW: W - boardPad, sideLen: midH, sideFull: false, sideCol: 96 };
       }
       this.lay = best;
@@ -1082,6 +1092,7 @@
           if (guide) d.appendChild(h('div', { class: 'guide', text: guide }));
           if (ph === P.ATTACK_TARGET) {
             if (g.turn.memorySkipped) d.appendChild(h('div', { class: 'note', text: 'めくれる場札がないので、今回はめくりません' }));
+            else if (g.isFirstTurnComboLocked()) d.appendChild(h('div', { class: 'note', text: '最初のターンは1回だけ攻撃できます' }));
             // ガード中の案内バッジ（「ガード発動中！ 最初の攻撃は…」）は表示しない（Ver.2.1.0）。ガードは名前の横の GUARD で示す
           }
           if (this.multi) {
@@ -1797,6 +1808,11 @@
         await this._checkClimax();
         // 相手を脱落させても、決着していなければ連続攻撃を選べる（攻撃できる相手は全員）
         g.proceedAfterAttack();
+        if (r.comboLocked) {
+          // 3人対戦（2.4.1）：先攻の最初のターンは連続攻撃できないので、当たったらターン終了
+          await this._banner({ title: 'TURN END', sub: '先攻は最初のターンだけ連続攻撃なし', kind: 'turn', ms: T.BANNER_MS });
+          return this._toNextTurn();
+        }
         return this._awaitInput();
       }
 

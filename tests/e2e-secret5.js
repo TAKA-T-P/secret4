@@ -2,14 +2,14 @@
  *   node tests/e2e-secret5.js [webkit|chromium] [出力フォルダ]
  * 1. 対戦設定（CPU対戦・みんなで対戦）：「初心者ルール」「基本ルール」「Secret5」の3つが1行に並び、画面からはみ出さない
  *    （ふりがなON／OFF・11種類の画面）。Secret5 は手札5枚・Kカードあり。キングルールのスイッチはない。
- *    えらんだルールのひとこと説明と「Secret5とは？」が1行。説明のポップアップが画面内に収まり、閉じられる。
+ *    えらんだルールのひとこと説明と、Secret5 のときだけ「？」（文字なし。2.4.1）が1行。説明のポップアップが画面内に収まり、閉じられる。
  *    ルールは CPU対戦・みんなで対戦で別々に保存し、再読み込み後も残る。
  * 2. 作戦タイム：5枚えらぶ（「0 / 5」～「5 / 5」・「この5枚で決定！」・ランダムも5枚）。画面内に収まる。基本ルールは4枚のまま。
  * 3. 対戦画面：手札5枚・各列の K。すべての場札と手札が画面内に収まり、重ならない（CPU対戦 2～4人・みんなで対戦 2～4人・8種類の画面）。
  *    3～4人対戦の K の攻撃の宣言（「3・5」）・10 COMBO のバナーが切れない。
  * 4. K のペアを揃える操作：「KING GET！」→ ガードの案内 → 数字を2つまで選べる（3つ目で最初の数字が外れる）→ 攻撃。
  * 5. 結果の画面：10 COMBO・チーム残り手札「X / 10」・ELIMINATED の文言。
- * 6. 名探偵への道・勝ち抜きバトル・チュートリアルは、CPU対戦の設定が Secret5 でも Secret5 を使わない。
+ * 6. 名探偵への道・チュートリアルは、CPU対戦の設定が Secret5 でも Secret5 を使わない。勝ち抜きバトルは回戦ごとのルール（決勝戦だけ Secret5。2.4.1）。
  * 7. あそびかたの「CPU対戦」：Secret5 の2ページ（はみ出さない・ふりがなON／OFF）。勝ち抜きバトルのページは STAGE EX が出てから。
  */
 'use strict';
@@ -64,16 +64,19 @@ async function setup(browser, size, furigana) {
       const info = cards.map((c) => ({ d: c.dataset.difficulty, title: c.querySelector('.cc-title').textContent, hand: c.querySelector('.cc-hand-n').textContent,
         pips: c.querySelectorAll('.cc-pip').length, line: c.querySelector('.cc-line').textContent, king: !!c.querySelector('.cc-king'),
         kingText: c.querySelector('.cc-king') ? c.querySelector('.cc-king').textContent.replace(/^K/, '') : '', sel: c.classList.contains('is-selected') }));
-      // ひとこと説明と「Secret5とは？」の行
+      // ひとこと説明の行。「？」は Secret5 のときだけで、文字は「？」だけ（2.4.1）
       const nr = R(note); const kids = Array.from(note.children).map(R); const help = note.querySelector('.rule-help-btn');
+      const s5sel = note.classList.contains('is-secret5');
       const mid = (k) => (k.top + k.bottom) / 2;
-      if (kids.length !== 2) bad.push('説明の行の部品 ' + kids.length);
+      if (kids.length !== (s5sel ? 2 : 1)) bad.push('説明の行の部品 ' + kids.length);
+      if (!!help !== s5sel) bad.push('「？」は Secret5 のときだけ ' + !!help);
       if (kids.length === 2 && kids[1].left < kids[0].right - 1) bad.push('説明の行が横に並んでいない');
-      if (Math.abs(mid(R(help)) - mid(nr)) > 4) bad.push('「？」が行の中央にない');
+      if (help && Math.abs(mid(R(help)) - mid(nr)) > 4) bad.push('「？」が行の中央にない');
       if (nr.left < -0.5 || nr.right > innerWidth + 0.5) bad.push('説明の行がはみ出し');
       if (nr.top < cr[0].bottom - 1) bad.push('説明の行がルールの下にない');
-      if (R(help).height < 36) bad.push('「？」が押しにくい');
-      if (help.scrollWidth > help.clientWidth + 1) bad.push('「Secret5とは？」が切れる');
+      if (help && (R(help).height < 36 || R(help).width < 36)) bad.push('「？」が押しにくい');
+      if (help && help.textContent !== '？') bad.push('「？」の文字 ' + help.textContent);
+      if (help && help.scrollWidth > help.clientWidth + 1) bad.push('「？」が切れる');
       const txt = (e) => { const c = e.cloneNode(true); c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent; };
       return { bad, info, note: txt(note.querySelector('.rule-note-text')), king: !!document.querySelector('#setup-king, .king-switch'), noteS5: note.classList.contains('is-secret5') };
     });
@@ -104,9 +107,9 @@ async function setup(browser, size, furigana) {
       if (Array.from(box.querySelectorAll('li, p, h3')).some((e) => e.scrollWidth > e.clientWidth + 1)) bad.push('横に切れる');
       const c2 = box.cloneNode(true); c2.querySelectorAll('rt').forEach((x) => x.remove());
       const text = c2.textContent.replace(/\s+/g, '');
-      return { shown: true, bad, items: box.querySelectorAll('li').length, scroll: box.scrollHeight > box.clientHeight + 1, two: /数字を2つまで/.test(text), three: /3つ/.test(text), five: /手札は5枚/.test(text), title: box.querySelector('h3').textContent.trim(), ruby: Array.from(box.querySelectorAll('rt')).filter((x) => getComputedStyle(x).display !== 'none' && x.getBoundingClientRect().height > 0).length };
+      return { shown: true, bad, items: box.querySelectorAll('li').length, scroll: box.scrollHeight > box.clientHeight + 1, two: /数字を2つまで/.test(text), three: /3つ/.test(text), five: /手札が5枚/.test(text), gone: !/1～9から5枚|最大10 ?COMBO/.test(text), title: box.querySelector('h3').textContent.trim(), ruby: Array.from(box.querySelectorAll('rt')).filter((x) => getComputedStyle(x).display !== 'none' && x.getBoundingClientRect().height > 0).length };
     });
-    check(pop.shown && !pop.bad.length && pop.items === 4 && pop.two && !pop.three && pop.five && /Secret5/.test(pop.title), L + mode + ' 説明のポップアップ ' + JSON.stringify(pop));
+    check(pop.shown && !pop.bad.length && pop.items === 2 && pop.two && !pop.three && pop.five && pop.gone && /Secret5/.test(pop.title), L + mode + ' 説明のポップアップ ' + JSON.stringify(pop));
     check(furigana ? pop.ruby > 0 : pop.ruby === 0, L + mode + ' 説明のふりがな ' + pop.ruby);
     if (pop.scroll) console.log('    （参考）' + L + mode + ' 説明はスクロールして読む');
     await page.click('#modal .secret5-help-box .btn');
@@ -368,6 +371,7 @@ async function result(browser, size, count) {
     const g = new S4.Game({ playerCount: n, difficulty: 'secret5', firstPlayer: 0, types: ['human'].concat(new Array(n - 1).fill('cpu')), levels: [null].concat(new Array(n - 1).fill('3')) });
     const H = [[1, 3, 5, 7, 9], [2, 4, 6, 8, 9], [1, 2, 7, 8, 9], [3, 4, 5, 6, 7]];
     for (let i = 0; i < n; i++) g.setHand(i, H[i]);
+    g.rule = Object.assign({}, g.rule, { firstTurnNoCombo: false }); // 1ターンで全員を当てるため、3人対戦の先攻の制限（2.4.1）を外す
     g.startBattle();
     g.beginTurn();
     const nm = g.center.filter((s) => s.card.value !== 'K');
@@ -409,10 +413,16 @@ async function otherModes(browser) {
     A.startMission(S4.MISSION_STAGES[0]);
     out.mission = A.game.rule.difficulty;
     out.missionHand = A.game.rule.handSize;
+    // 勝ち抜きバトル（2.4.1）：ルールは回戦ごとに決まる（CPU対戦の設定は使わない）。1回戦は基本ルール、決勝戦だけ Secret5
     A.mode = 'gauntlet';
     const s = Object.assign({}, A.modeSettings.cpu);
-    A.createGame(s, S4.buildLineup(s));
-    out.gauntlet = A.game.rule.difficulty;
+    const run = S4.Gauntlet.create();
+    out.gauntlet = [0, 3].map(function (k) {
+      run.round = k; run.opponents[k] = ['3']; run.status = 'ready';
+      const gs = S4.Gauntlet.settings(run, 'YOU');
+      A.createGame(gs, S4.buildLineup(gs));
+      return A.game.rule.difficulty + ':' + A.game.rule.handSize;
+    }).join(',');
     A.mode = 'tutorial';
     A.createGame(s, S4.buildLineup(s));
     out.tutorial = A.game.rule.difficulty;
@@ -422,8 +432,8 @@ async function otherModes(browser) {
     A.endBattle();
     return out;
   });
-  check(r.cpuSetting === 'secret5' && r.versusSetting === 'secret5' && r.mission !== 'secret5' && r.missionHand === 4 && r.gauntlet === 'basic' && r.tutorial === 'basic' && JSON.stringify(r.cpu) === '["secret5",5,true]',
-    '名探偵への道・勝ち抜きバトル・チュートリアルでは Secret5 を使わない ' + JSON.stringify(r));
+  check(r.cpuSetting === 'secret5' && r.versusSetting === 'secret5' && r.mission !== 'secret5' && r.missionHand === 4 && r.gauntlet === 'basic:4,secret5:5' && r.tutorial === 'basic' && JSON.stringify(r.cpu) === '["secret5",5,true]',
+    '名探偵への道・チュートリアルでは Secret5 を使わない・勝ち抜きバトルは決勝戦だけ Secret5 ' + JSON.stringify(r));
   await page.close();
   // 2.3.2 のキングルール ON だけの保存データは、Secret5 にならない
   const p2 = await open(browser, [390, 844], true, { lastCpuDifficulty: 'basic', lastKingRule: true, lastCpuKingRule: true });

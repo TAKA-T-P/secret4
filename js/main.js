@@ -425,8 +425,8 @@
     createGame: function (s, lineup) {
       this.game = new S4.Game({
         playerCount: s.playerCount,
-        // Secret5（2.4.0）は CPU対戦・みんなで対戦だけ（名探偵への道・勝ち抜きバトル・チュートリアルは、それぞれの決まったルール）
-        difficulty: (this.mode === 'cpu' || this.mode === 'versus' || s.difficulty !== 'secret5') ? s.difficulty : 'basic',
+        // Secret5（2.4.0）は CPU対戦・みんなで対戦と、勝ち抜きバトルの決勝戦（2.4.1）だけ（名探偵への道・チュートリアルは、それぞれの決まったルール）
+        difficulty: (this.mode === 'cpu' || this.mode === 'versus' || this.mode === 'gauntlet' || s.difficulty !== 'secret5') ? s.difficulty : 'basic',
         firstPlayer: s.firstPlayer,
         names: lineup.map(function (p) { return p.name; }),
         types: lineup.map(function (p) { return p.type; }),

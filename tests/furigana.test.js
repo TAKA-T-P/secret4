@@ -39,6 +39,7 @@ S4.TUTORIAL_CONFIG.learned.forEach(add);
 add(S4.SECRET5_HELP.lead); S4.SECRET5_HELP.items.forEach(add); add(S4.SECRET5_HELP.note); // Secret5 の説明（2.4.0）
 S4.DIFFICULTIES.forEach((d) => add(S4.DIFFICULTY_INFO[d].comment)); // ルールのひとこと説明
 add('Secret5での対戦も、勝利数や推理の成功などが記録されます。ただし、最高コンボ数とコンボに関する実績は記録の対象になりません。'); // 探偵ファイル（2.4.0）
+add('（Secret5は対象外）'); // 探偵ファイルのプレイ記録の最高コンボ（2.4.1）
 add('Secret5での達成は対象外');
 S4.MISSION_CHAPTERS.forEach((c) => add(c.title));
 S4.MISSION_STAGES.forEach((s) => { add(s.name); add('「' + s.message + '」'); S4.Mission.missionList(s).forEach((m) => { add(m.kind); add(m.text); }); });

@@ -5,7 +5,7 @@
  *   1. 解放：STAGE EX をクリアするまで「⚔」は出ない。CPU対戦の設定だけに、スピーカーの左に出る（みんなで対戦には出ない）
  *   2. 確認：「推理力と運で優勝を目指せ！…」いいえで閉じる／はいで抽選の画面へ
  *   3. 抽選：裏向き6枚。めくったカードは表向きで残り、同じカードはめくれない。枚数をめくると開始ボタン
- *   4. 4連勝の通し（実際の対戦）：2人初心者 → タッグ（味方は1回戦の相手）→ 3人 → 2人基本 → CONGRATULATION! → H07 を獲得
+ *   4. 4連勝の通し（実際の対戦）：2人基本 → タッグ（味方は1回戦の相手）→ 3人 → 2人 Secret5（2.4.1）→ CONGRATULATION! → H07 を獲得
  *   5. 負け：GAME OVER・もう一度挑戦は1回戦から・メニューに「やり直す」がない
  *   6. STAGE EX の初回クリア：ミッションリザルトのアイテム獲得の後と、ストーリーのアイテム獲得の後に
  *      「CPU対戦で「勝ち抜きバトル」が遊べるようになりました。」。事件ファイルから読み直すときは出さない
@@ -280,7 +280,7 @@ async function run(browser, vp, full) {
     }
     await page.locator('.gt-start').click();
     const g = await page.waitForFunction(() => S4.App.game && S4.App.game.players.map((p) => p.level), null, { timeout: 10000 }).then((h) => h.jsonValue());
-    const exp = [[2, 'beginner'], [4, 'basic'], [3, 'basic'], [2, 'basic']][r];
+    const exp = [[2, 'basic'], [4, 'basic'], [3, 'basic'], [2, 'secret5']][r];
     const rule = await page.evaluate(() => [S4.App.game.players.length, S4.App.game.rule.difficulty]);
     check(JSON.stringify(rule) === JSON.stringify(exp), L + (r + 1) + '回戦の形式 ' + rule);
     if (r === 1) check(g[2] === opp0, L + '2回戦の味方（3P）は1回戦の相手');

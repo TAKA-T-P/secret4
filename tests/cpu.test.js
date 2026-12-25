@@ -944,7 +944,11 @@ test('Secret5 の推理：手札5枚の組み合わせで推定し、K は候補
   const m3 = makeGame({ players: 3, types: ['cpu', 'cpu', 'cpu'], levels: ['MAX', 'MAX', 'MAX'], king: true, seed: 12 });
   startAll(m3);
   const k3 = STR.knowledgeOf(m3.cpus[0], S4.CPU.makeContext(m3.g, 0), 1);
-  eq(k3.analysis.total, 126, '1～9から5枚：126通り');
+  eq(k3.analysis.total, 252, '3人対戦も1～10から5枚：252通り（2.4.1）');
+  const m4 = makeGame({ players: 4, types: ['cpu', 'cpu', 'cpu', 'cpu'], levels: ['MAX', 'MAX', 'MAX', 'MAX'], king: true, seed: 12 });
+  startAll(m4);
+  const k4 = STR.knowledgeOf(m4.cpus[0], S4.CPU.makeContext(m4.g, 0), 1);
+  eq(k4.analysis.total, 126, '4人対戦は1～9から5枚：126通り');
 });
 
 test('K の攻撃で外れた数字は、見ていたCPUがすべて記憶する', function () {
