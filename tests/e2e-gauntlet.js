@@ -284,6 +284,36 @@ async function run(browser, vp, full) {
     const rule = await page.evaluate(() => [S4.App.game.players.length, S4.App.game.rule.difficulty]);
     check(JSON.stringify(rule) === JSON.stringify(exp), L + (r + 1) + '回戦の形式 ' + rule);
     if (r === 1) check(g[2] === opp0, L + '2回戦の味方（3P）は1回戦の相手');
+    // 決勝戦（Secret5）の作戦タイムだけ、右上に「？」（2.4.1）。押すと Secret5 の説明が開き、とじると作戦タイムに戻る
+    await active(page, 'hand');
+    const hq = await page.evaluate(() => {
+      const b = document.querySelector('#hand-inner .hs-rule-help'); if (!b) return { n: 0 };
+      const R = (e) => e.getBoundingClientRect(); const q = R(b); const bad = [];
+      if (q.left < 0 || q.top < 0 || q.right > innerWidth || q.bottom > innerHeight) bad.push('画面の外');
+      if (q.left < innerWidth / 2 || q.top > innerHeight / 3) bad.push('右上でない');
+      if (q.width < 36 || q.height < 36) bad.push('小さい ' + q.width + 'x' + q.height);
+      document.querySelectorAll('#hand-inner .hs-head > *, #hand-inner .hs-card, #hand-inner .btn').forEach((e) => {
+        const r = R(e); if (!r.width) return;
+        if (r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top) bad.push('重なる ' + e.className);
+      });
+      return { n: document.querySelectorAll('#hand-inner .hs-rule-help').length, text: b.textContent.trim(), bad };
+    });
+    if (r < 3) check(hq.n === 0, L + (r + 1) + '回戦の作戦タイムに「？」がない');
+    else {
+      check(hq.n === 1 && hq.text === '？' && !hq.bad.length, L + '決勝戦の作戦タイムの右上に「？」 ' + JSON.stringify(hq));
+      await page.waitForTimeout(400);
+      await shot('06b-final-hand');
+      await page.locator('#hand-inner .hs-rule-help').click();
+      await page.waitForSelector('#modal:not([hidden]) .secret5-help-box', { timeout: 5000 });
+      const pop = await page.evaluate(() => { const x = document.querySelector('#modal .secret5-help-box'); const c = x.cloneNode(true); c.querySelectorAll('rt').forEach((e) => e.remove()); return { li: x.querySelectorAll('li').length, t: c.textContent.replace(/\s+/g, '') }; });
+      check(pop.li === 2 && /Secret5/.test(pop.t) && /数字を2つまで/.test(pop.t), L + '決勝戦の「？」で Secret5 の説明 ' + JSON.stringify(pop));
+      await page.waitForTimeout(400);
+      await shot('06c-final-help');
+      await page.locator('#modal .secret5-help-box .btn').click();
+      await page.waitForSelector('#modal', { state: 'hidden', timeout: 5000 });
+      const back = await page.evaluate(() => [document.activeElement && document.activeElement.classList.contains('hs-rule-help'), document.querySelectorAll('#hand-inner .hs-card').length]);
+      check(back[0] && back[1] === 10, L + 'とじると作戦タイムに戻る ' + back);
+    }
     await battle(page, true, L + (r + 1) + '回戦 ');
     if (r < 3) {
       await active(page, 'result');

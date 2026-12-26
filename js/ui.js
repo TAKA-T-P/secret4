@@ -177,6 +177,27 @@
 
   /* ---------------- 対戦設定 ---------------- */
 
+  /** Secret5 の説明（ポップアップ。対戦設定と、勝ち抜きバトルの決勝戦の作戦タイムの「？」から）。閉じたら「？」に戻る */
+  function openSecret5Help(from) {
+    const H = S4.SECRET5_HELP;
+    const close = h('button', { class: 'btn btn-gold menu-item', type: 'button', text: 'とじる' });
+    close.addEventListener('click', tap(function () {
+      closeModal();
+      if (from) from.focus();
+    }));
+    const box = openModal([
+      h('h3', { class: 'modal-title' }, [h('span', { class: 'king-mark', 'aria-hidden': 'true', text: 'K' }), ' Secret5']),
+      h('p', { class: 'king-help-lead', ruby: H.lead }),
+      h('ul', { class: 'king-help-list' }, H.items.map(function (t) { return h('li', { ruby: t }); })),
+      h('p', { class: 'king-help-note', ruby: H.note }),
+      close
+    ]);
+    box.classList.add('king-help-box', 'secret5-help-box');
+    // 低い画面では中身をスクロールして読む。開いたときは見出しから読めるように、フォーカスでスクロールさせない
+    close.focus({ preventScroll: true });
+    box.scrollTop = 0;
+  }
+
   /**
    * 対戦設定画面。mode = 'versus'（みんなで対戦）／'cpu'（CPU対戦）。
    * settings: { mode, playerCount, difficulty, firstPlayer, names[4], types[4], levels[4] }
@@ -288,27 +309,6 @@
       ]);
       help.addEventListener('click', tap(function () { openSecret5Help(help); }));
       box.appendChild(help);
-    }
-
-    /** Secret5 の説明（ポップアップ）。閉じたら「？」に戻る */
-    function openSecret5Help(from) {
-      const H = S4.SECRET5_HELP;
-      const close = h('button', { class: 'btn btn-gold menu-item', type: 'button', text: 'とじる' });
-      close.addEventListener('click', tap(function () {
-        closeModal();
-        if (from) from.focus();
-      }));
-      const box = openModal([
-        h('h3', { class: 'modal-title' }, [h('span', { class: 'king-mark', 'aria-hidden': 'true', text: 'K' }), ' Secret5']),
-        h('p', { class: 'king-help-lead', ruby: H.lead }),
-        h('ul', { class: 'king-help-list' }, H.items.map(function (t) { return h('li', { ruby: t }); })),
-        h('p', { class: 'king-help-note', ruby: H.note }),
-        close
-      ]);
-      box.classList.add('king-help-box', 'secret5-help-box');
-      // 低い画面では中身をスクロールして読む。開いたときは見出しから読めるように、フォーカスでスクロールさせない
-      close.focus({ preventScroll: true });
-      box.scrollTop = 0;
     }
 
     function drawFirst() {
@@ -1056,7 +1056,7 @@
       ]);
     }
     inner.appendChild(h('div', { class: 'hs-wrap color-' + player.color + (o.team ? ' team-' + o.team.id : '') }, [
-      h('div', { class: 'hs-head' }, [
+      h('div', { class: 'hs-head' + (o.ruleHelp ? ' has-help' : '') }, [
         o.total > 1 ? h('span', { class: 'hs-progress', text: 'PLAYER ' + (o.index + 1) + ' / ' + o.total }) : null,
         o.team ? h('span', { class: 'hs-team team-' + o.team.id, text: o.team.label }) : null,
         h('span', { class: 'hs-badge' }, [h('b', { text: player.symbol }), ' ' + player.name]),
@@ -1070,6 +1070,14 @@
         h('div', { class: 'hs-actions' }, [tut ? null : h('div', { class: 'hs-sub-actions' }, [random, reset, quit]), confirm])
       ])
     ]));
+    // 勝ち抜きバトルの決勝戦（Secret5）：右上の「？」でルールの説明を開く（2.4.1）
+    if (o.ruleHelp) {
+      const help = h('button', { class: 'rule-help-btn hs-rule-help', type: 'button', 'aria-label': 'Secret5の説明' }, [
+        h('span', { class: 'rule-help-q', text: '？', 'aria-hidden': 'true' })
+      ]);
+      help.addEventListener('click', tap(function () { openSecret5Help(help); }));
+      inner.appendChild(help);
+    }
     update();
     return { refresh: update, selected: function () { return Array.from(selected).sort(function (a, b) { return a - b; }); } };
   }

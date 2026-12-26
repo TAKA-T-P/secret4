@@ -915,6 +915,14 @@ button {
   gap: clamp(8px, 2vh, 18px);
 }
 .hs-head { text-align: center; }
+/* 勝ち抜きバトルの決勝戦（Secret5）の作戦タイム：右上の「？」（2.4.1）。見出しの文字と重ならないよう、両側をあける */
+.hs-rule-help {
+  position: absolute;
+  top: calc(10px + var(--safe-t));
+  right: calc(10px + var(--safe-r));
+  z-index: 2;
+}
+.hs-head.has-help { padding: 0 44px; }
 .hs-badge {
   display: inline-flex;
   align-items: center;

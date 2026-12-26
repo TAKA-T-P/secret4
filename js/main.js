@@ -523,6 +523,7 @@
           onQuit: humans.length === 1 ? quit : null,
           quitLabel: mission ? '詳細に戻る' : (gauntlet ? 'もどる' : null),
           quitAria: mission ? 'ステージ詳細に戻る' : (gauntlet ? '対戦相手の画面に戻る' : null),
+          ruleHelp: gauntlet && game.rule.difficulty === 'secret5', // 決勝戦の作戦タイムの「？」（2.4.1）
           onConfirm: function (values) {
             if (self.game !== game) return;
             const r = game.setHand(index, values);
