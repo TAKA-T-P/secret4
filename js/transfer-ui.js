@@ -81,6 +81,7 @@
       ['stars', '通常★', s.stars + '／' + s.starTotal],
       ['exStars', 'EX★', s.exStars + '／' + s.exStarTotal],
       ['maxCombo', '最高コンボ', s.maxCombo + ' COMBO'],
+      ['maxComboSecret5', '最高コンボ（Secret5）', s.maxComboSecret5 + ' COMBO'],
       ['rank', '探偵ランク', rankText(s.rank)],
       ['exCleared', 'EXステージ', s.exCleared ? 'クリア済み' : 'まだ'],
       ['tutorial', 'チュートリアル', s.tutorial ? 'クリア済み' : 'まだ']
@@ -305,7 +306,7 @@
         h('div', { class: 'tr-done-ja', ruby: undo ? '直前の記録に戻しました！' : 'データ引き継ぎ完了！' }),
         undo ? null : h('p', { ruby: 'これまでの冒険の記録を引き継いだよ！' })
       ]),
-      summaryList(T.current().summary, ['wins', 'achievements', 'stages', 'stars', 'exStars', 'maxCombo', 'rank']),
+      summaryList(T.current().summary, ['wins', 'achievements', 'stages', 'stars', 'exStars', 'maxCombo', 'maxComboSecret5', 'rank']),
       h('div', { class: 'tr-buttons tr-done-buttons' }, [
         button('btn-gold', '探偵ファイルを開く', 'to-detective', handlers.onDetective),
         button('btn-ghost', '名探偵への道へ', 'to-mission', handlers.onMission),

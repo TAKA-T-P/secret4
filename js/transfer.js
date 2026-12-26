@@ -48,6 +48,7 @@
       exStars: pr.exStars,
       exStarTotal: 3,
       maxCombo: data.records.records.maxCombo,
+      maxComboSecret5: data.records.records.maxComboSecret5 || 0,
       rank: pr.rank,
       exCleared: pr.exCleared,
       tutorial: data.tutorial.completed
@@ -109,6 +110,7 @@
     lost(anyLess(r.duelWinsByCpu, q.duelWinsByCpu), 'ライバル別の勝利数');
     less('攻撃成功', r.totalHits, q.totalHits, '回');
     less('最高コンボ', r.maxCombo, q.maxCombo, ' COMBO');
+    less('最高コンボ（Secret5）', r.maxComboSecret5 || 0, q.maxComboSecret5 || 0, ' COMBO');
     less('そろえたペア', r.totalPairs, q.totalPairs, '組');
     less('ガード成功', r.totalGuardBlocks, q.totalGuardBlocks, '回');
     less('倒した相手', r.totalKnockouts, q.totalKnockouts, '人');

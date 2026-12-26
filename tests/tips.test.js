@@ -75,7 +75,7 @@ test('Secret5 のページ：手札5枚・各列の K・最大10 COMBO・遊べ�
   ['手札が4枚から5枚に増える', '連続攻撃の大チャンス', 'K（キング）', '各列にKが1枚', 'Kは手札にはえらべません', '最大10 COMBO', '「CPU対戦」「みんなで対戦」'].forEach((w) => ok(t1.indexOf(w) >= 0, w));
   const t2 = text(CPU_PAGES[3]);
   ['KとKのペア', '最初の攻撃', '数字を2つまで', 'どちらかが当たれば攻撃成功', 'ガードで自分のカードを守れる', '2回目からの攻撃はいつもどおり',
-    '※Secret5でのコンボ数は、探偵ファイルの最高コンボ数やコンボに関する実績には反映されません。'].forEach((w) => ok(t2.indexOf(w) >= 0, w));
+    '※Secret5での最高コンボは、探偵ファイルに初心者・基本ルールとは別に記録されます。'].forEach((w) => ok(t2.indexOf(w) >= 0, w));
   ok(t2.indexOf('3つ') < 0, '3つまで の説明は残っていない');
   // 設定画面の「？」の説明も同じ効果
   const help = [S4.SECRET5_HELP.lead].concat(S4.SECRET5_HELP.items, [S4.SECRET5_HELP.note]).join('');

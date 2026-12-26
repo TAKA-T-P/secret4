@@ -240,7 +240,7 @@ async function run(browser, vp) {
     await page.locator('.df-cat[data-category="mission"]').click();
     check((await ids()).join() === 'G01,G02,G03,G04,G05,G06,G07,H05,G08,G09,G10,H06', L + '名探偵への道の並び順 ' + await ids());
     // 一番下の説明（2.4.0：Secret5 の記録の説明を2つ目に加えた）
-    const noteLast = () => page.evaluate(() => { const b = document.querySelector('.df-body'); const ns = b.querySelectorAll('.df-note'); const t = (e) => { const c = e.cloneNode(true); c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent; }; return ns.length === 2 && b.lastElementChild.matches('.df-notes') && /^CPU対戦と名探偵への道の成果を記録します。/.test(t(ns[0])) && t(ns[1]) === 'Secret5での対戦も、勝利数や推理の成功などが記録されます。ただし、最高コンボ数とコンボに関する実績は記録の対象になりません。'; });
+    const noteLast = () => page.evaluate(() => { const b = document.querySelector('.df-body'); const ns = b.querySelectorAll('.df-note'); const t = (e) => { const c = e.cloneNode(true); c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent; }; return ns.length === 2 && b.lastElementChild.matches('.df-notes') && /^CPU対戦と名探偵への道の成果を記録します。/.test(t(ns[0])) && t(ns[1]) === 'Secret5での対戦も、ほかのルールと同じように記録されます。最高コンボだけは、初心者・基本ルールとは別に記録します。'; });
     check(await noteLast(), L + '実績コレクションの一番下の説明');
     await page.locator('.df-notes').scrollIntoViewIfNeeded();
     await shot('category-mission');
@@ -284,13 +284,14 @@ async function run(browser, vp) {
     await page.locator('.df-tab[data-tab="records"]').click();
     check(await noteLast(), L + 'プレイ記録の一番下の説明');
     const desc = await page.locator('.df-row-desc').allTextContents();
-    check(desc.join('|') === '（Secret5は対象外）|自分の手札を1枚も表にせずに勝利する|手札が残り1枚で勝利する|ファントムのいる相手に勝利する|チームの手札を1枚も表にせずに勝利する|チームの手札が残り1枚で勝利する|チームの1人が脱落した状態で勝利する|1ターンに相手を2人脱落させる', L + '特別な成果の説明 ' + desc.join('|'));
+    check(desc.join('|') === '初心者・基本ルール|Secret5ルール|自分の手札を1枚も表にせずに勝利する|手札が残り1枚で勝利する|ファントムのいる相手に勝利する|チームの手札を1枚も表にせずに勝利する|チームの手札が残り1枚で勝利する|チームの1人が脱落した状態で勝利する|1ターンに相手を2人脱落させる', L + '特別な成果の説明 ' + desc.join('|'));
     await page.locator('[data-record="doubleKnockout"]').scrollIntoViewIfNeeded();
     await shot('records-special');
     const t = await page.locator('.df-body').textContent();
     check(/ここには、これからの君の成果が記録されるよ/.test(t), L + '記録なしの案内');
     check(!/敗|勝率|失敗|総対戦/.test(t), L + '敗北・勝率・失敗を表示しない');
-    check(await page.locator('.df-row').count() === 21 && await noOverflow(page), L + 'プレイ記録の項目 ' + await page.locator('.df-row').count());
+    // 2.4.1：最高コンボは「初心者・基本ルール」と「Secret5ルール」の2行（21 → 22項目）
+    check(await page.locator('.df-row').count() === 22 && await page.locator('[data-record="maxComboSecret5"]').count() === 1 && await noOverflow(page), L + 'プレイ記録の項目 ' + await page.locator('.df-row').count());
     await page.locator('#detective-inner .back-btn').click();
     await active(page, 'title');
     check((await saved(page)) === null || (await saved(page)).records.wins === 0, L + '見ただけでは記録が変わらない');

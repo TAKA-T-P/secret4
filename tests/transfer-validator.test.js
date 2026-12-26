@@ -86,6 +86,9 @@ test('累積記録：負の数・小数・文字列・巨大な数・不足・�
   reject('余分2', (d) => { d.records.extra = 1; });
   reject('9 COMBO', (d) => { d.records.records.maxCombo = 9; });
   [1, 5, 6, 7, 8].forEach((n) => eq(check(base, (p) => { p.data.records.records.maxCombo = n; }), null, n + ' COMBO'));
+  // Secret5 の最高コンボ（2.4.1）：1～10 は通る。0・11・不正な値は断る（項目がないのは 2.4.0 以前の正しい形）
+  [1, 5, 10].forEach((n) => eq(check(base, (p) => { p.data.records.records.maxComboSecret5 = n; }), null, 'Secret5 ' + n + ' COMBO'));
+  [0, 11, -1, 1.5, '3', null, true].forEach((v) => reject('Secret5 ' + v, (d) => { d.records.records.maxComboSecret5 = v; }));
 });
 
 test('累積記録：集計上ありえない関係を断る', function () {
@@ -99,6 +102,12 @@ test('累積記録：集計上ありえない関係を断る', function () {
   reject('攻撃成功より撃破が多い', r((x) => { x.totalKnockouts = x.totalHits + 1; }));
   reject('ペアよりガードが多い', r((x) => { x.totalGuardBlocks = x.totalPairs + 1; }));
   reject('攻撃成功0でコンボあり', r((x) => { x.totalHits = x.totalKnockouts = 0; }));
+  reject('攻撃成功0で Secret5 のコンボあり', r((x) => { x.maxCombo = x.totalHits = x.totalKnockouts = 0; x.maxComboSecret5 = 3; }));
+  reject('攻撃成功より Secret5 のコンボが多い', r((x) => { x.maxComboSecret5 = Math.min(10, x.totalHits + 1); x.totalHits = x.maxComboSecret5 - 1; x.totalKnockouts = Math.min(x.totalKnockouts, x.totalHits); x.maxCombo = Math.min(x.maxCombo, x.totalHits); }));
+  // 2.4.0 で Secret5 だけを遊んだ記録：攻撃成功はあるが最高コンボは0（Secret5 のコンボを記録しなかった）。正しい記録として通す
+  const s5 = SAMPLES.初期状態();
+  Object.assign(s5.records.records, { wins: 0, totalHits: 3, maxCombo: 0 });
+  eq(check(s5), null, '攻撃成功ありで最高コンボ0');
   // 特別勝利は同時に成り立つので、合計が勝利数を超えても正しい
   const d = SAMPLES.初期状態();
   Object.assign(d.records.records, { wins: 1, totalHits: 4, maxCombo: 4, totalKnockouts: 1 });

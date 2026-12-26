@@ -56,6 +56,15 @@
       state.records.maxCombo = S4.Records.MAX_COMBO;
       repaired = true;
     }
+    // Secret5 の最高コンボ（2.4.1）：1以上のときだけある項目。ない記録（2.4.0 以前）はそのまま正しい形
+    const src = data.records && typeof data.records === 'object' ? data.records : {};
+    if ('maxComboSecret5' in src) {
+      const v = src.maxComboSecret5;
+      if (Number.isSafeInteger(v) && v >= 1) {
+        state.records.maxComboSecret5 = Math.min(v, S4.Records.MAX_COMBO_SECRET5);
+        if (v > S4.Records.MAX_COMBO_SECRET5) repaired = true;
+      } else repaired = true;
+    }
     const list = function (v, allowed) {
       if (!Array.isArray(v)) { repaired = true; return []; }
       const out = v.filter(function (x, i) { return allowed.indexOf(x) >= 0 && v.indexOf(x) === i; });

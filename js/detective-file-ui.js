@@ -70,7 +70,7 @@
   function note() {
     return h('div', { class: 'df-notes' }, [
       h('p', { class: 'df-note', ruby: 'CPU対戦と名探偵への道の成果を記録します。勝てなかった対戦での成功も、ちゃんと数えます。' }),
-      h('p', { class: 'df-note df-note-secret5', ruby: 'Secret5での対戦も、勝利数や推理の成功などが記録されます。ただし、最高コンボ数とコンボに関する実績は記録の対象になりません。' })
+      h('p', { class: 'df-note df-note-secret5', ruby: 'Secret5での対戦も、ほかのルールと同じように記録されます。最高コンボだけは、初心者・基本ルールとは別に記録します。' })
     ]);
   }
 
@@ -100,7 +100,9 @@
         ]),
         section('これまでの成果', null, [
           row('hits', '攻撃成功', r.totalHits, '回', '🔍'),
-          row('maxCombo', '最高コンボ', r.maxCombo, ' COMBO', '⚡', '（Secret5は対象外）'), // 2.4.1：Secret5 のコンボは記録しない
+          // 最高コンボは「初心者・基本ルール」と「Secret5ルール」で別々に表示する（2.4.1）
+          row('maxCombo', '最高コンボ', r.maxCombo, ' COMBO', '⚡', '初心者・基本ルール'),
+          row('maxComboSecret5', '最高コンボ', r.maxComboSecret5 || 0, ' COMBO', '⚡', 'Secret5ルール'),
           row('pairs', 'そろえたペア', r.totalPairs, '組', '🃏'),
           row('guards', 'ガード成功', r.totalGuardBlocks, '回', '🛡️'),
           row('knockouts', '倒した相手', r.totalKnockouts, '人', '🎯')
@@ -223,7 +225,6 @@
         S4.AchievementEffects.rarityTag(def.rarity),
         h('h3', { class: 'dd-name', ruby: def.name }),
         secret ? h('p', { class: 'dd-desc is-secret', text: A.SECRET_TEXT }) : h('p', { class: 'dd-desc', ruby: def.description }),
-        A.note(def) ? h('p', { class: 'dd-note', ruby: A.note(def) }) : null,
         got ? h('div', { class: 'dd-got' }, [h('b', { ruby: '達成済み' })]) : h('div', { class: 'dd-progress', dataset: { kind: p.kind } }, [
           p.now ? h('div', { class: 'dd-now', ruby: p.now }) : null,
           p.ratio == null ? null : bar(Math.min(p.value, p.target), p.target, '今の進み具合'),

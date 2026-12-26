@@ -489,7 +489,7 @@ async function howto(browser, size, furigana, state) {
     if (S5_PAGES.indexOf(r.title) >= 0) {
       check(furigana ? r.ruby > 0 : r.ruby === 0, L + r.title + ' ふりがな ' + r.ruby);
       check(r.kings >= 1, L + r.title + ' K のカードの絵 ' + r.kings);
-      if (r.title === S5_PAGES[1]) check(r.text.indexOf('※Secret5でのコンボ数は、探偵ファイルの最高コンボ数やコンボに関する実績には反映されません。') >= 0, L + '注意書き');
+      if (r.title === S5_PAGES[1]) check(r.text.indexOf('※Secret5での最高コンボは、探偵ファイルに初心者・基本ルールとは別に記録されます。') >= 0, L + '注意書き');
       await page.waitForTimeout(150);
       await page.screenshot({ path: path.join(outDir, engineName + '-howto-secret5-' + (S5_PAGES.indexOf(r.title) + 1) + '-' + size.join('x') + (furigana ? '' : '-off') + '.png'), fullPage: false });
     }

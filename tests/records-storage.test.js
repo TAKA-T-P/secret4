@@ -100,6 +100,24 @@ test('不正な値：負の数・小数・文字列・巨大な数は0、最高�
   eq(x.specials.perfectWin, 0);
 });
 
+test('Secret5 の最高コンボ（2.4.1）：ない記録はそのまま正しい形・1～10は残す・10より上は10・0や不正な値は取り除く', function () {
+  const base = RS.emptyState();
+  eq(RS.sanitize(JSON.parse(JSON.stringify(base))).repaired, false, '項目なし（2.4.0 以前の記録）');
+  ok(!('maxComboSecret5' in RS.sanitize(base).state.records));
+  [1, 5, 10].forEach((n) => {
+    const d = RS.emptyState(); d.records.maxComboSecret5 = n;
+    const r = RS.sanitize(d);
+    eq([r.repaired, r.state.records.maxComboSecret5], [false, n], n + ' COMBO');
+  });
+  const big = RS.emptyState(); big.records.maxComboSecret5 = 50;
+  eq([RS.sanitize(big).repaired, RS.sanitize(big).state.records.maxComboSecret5], [true, 10]);
+  [0, -1, 1.5, '3', null, true].forEach((v) => {
+    const d = RS.emptyState(); d.records.maxComboSecret5 = v;
+    const r = RS.sanitize(d);
+    ok(r.repaired && !('maxComboSecret5' in r.state.records), 'v=' + v);
+  });
+});
+
 test('実績ID：定義にないID・重複・獲得していないNEWを取り除く', function () {
   const d = RS.emptyState();
   d.achievements.unlockedIds = ['A01', 'A01', 'Z99', 5, 'C10'];

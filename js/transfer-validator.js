@@ -69,7 +69,10 @@
     need(sp.giantKilling <= r.wins, 'GIANT KILLING');
     need(ch.tripleMaxWins <= f.triple && ch.tagVsDoubleMaxWins <= f.tag, 'Lv.MAX×2 への勝利');
     need(ch.perfectVsMaxWins <= r.duelWinsByCpu.MAX && ch.perfectVsMaxWins <= sp.perfectWin, 'Lv.MAX への PERFECT WIN');
-    need(r.maxCombo <= r.totalHits && (r.maxCombo > 0) === (r.totalHits > 0), '最高コンボ');
+    // 最高コンボ：初心者・基本ルールと Secret5（2.4.1）。2.4.0 は Secret5 のコンボを記録しなかったので、
+    // 攻撃成功があっても最高コンボが0の記録はありうる（コンボがあれば攻撃成功がある、だけを確かめる）
+    const s5 = r.maxComboSecret5 || 0;
+    need(r.maxCombo <= r.totalHits && s5 <= r.totalHits, '最高コンボ');
     need(r.totalKnockouts <= r.totalHits && sp.doubleKnockout * 2 <= r.totalKnockouts, '撃破');
     need(r.totalGuardBlocks <= r.totalPairs, 'ガード');
     // 獲得済みの実績は、攻略記録をリセットした後も残る仕様。今の記録から条件を確かめられなくても断らない

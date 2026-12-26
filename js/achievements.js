@@ -40,7 +40,8 @@
     tagWins: function (c, r) { return r.winsByFormat.tag; },
     cpuWins: function (c, r) { return r.duelWinsByCpu[c.level]; },
     hits: function (c, r) { return r.totalHits; },
-    maxCombo: function (c, r) { return r.maxCombo; },
+    // コンボの実績は、初心者・基本ルールと Secret5 の最高コンボの高いほうで判定する（2.4.1。2.4.0 は Secret5 を数えなかった）
+    maxCombo: function (c, r) { return Math.max(r.maxCombo, r.maxComboSecret5 || 0); },
     knockouts: function (c, r) { return r.totalKnockouts; },
     pairs: function (c, r) { return r.totalPairs; },
     guardBlocks: function (c, r) { return r.totalGuardBlocks; },
@@ -98,7 +99,7 @@
       case 'cpuWins': return '2人対戦で「' + S4.cpuCharacter(c.level).name + '」に挑戦してみよう！';
       case 'hits': return '勝てなかった対戦での攻撃成功も、ちゃんと数えるよ。';
       case 'maxCombo': return c.target >= 5
-        ? '2人対戦では最大4 COMBO。3人対戦やタッグ戦で、' + c.target + ' COMBOに挑戦してみよう！'
+        ? '2人対戦では最大4 COMBO（Secret5は5 COMBO）。3人対戦やタッグ戦で、' + c.target + ' COMBOに挑戦してみよう！'
         : '推理に成功したら「連続攻撃する」をえらんで、続けて当ててみよう！';
       case 'knockouts': return '自分の攻撃で相手の最後の1枚を当てると、倒した人数が増えるよ。';
       case 'pairs': return '場札の数字を覚えて、同じ数字のペアをそろえよう！';
@@ -188,14 +189,8 @@
     });
   }
 
-  /** 実績の詳細に添える注意書き（コンボの実績は Secret5 での達成を数えない。2.4.0） */
-  function note(def) {
-    return def && def.condition && def.condition.type === 'maxCombo' ? 'Secret5での達成は対象外' : null;
-  }
-
   S4.Achievements = {
     get: get,
-    note: note,
     ids: ids,
     rarity: rarity,
     rarityRank: rarityRank,

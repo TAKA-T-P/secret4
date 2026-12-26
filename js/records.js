@@ -24,6 +24,7 @@
   const SPECIAL_KEYS = ['perfectWin', 'miracleWin', 'giantKilling', 'teamPerfectWin', 'teamMiracleWin', 'teamComeback', 'doubleKnockout'];
   const CHALLENGE_KEYS = ['tripleMaxWins', 'tagVsDoubleMaxWins', 'perfectVsMaxWins'];
   const MAX_COMBO = 8;
+  const MAX_COMBO_SECRET5 = 10; // Secret5 の最高コンボ（2.4.1。3人対戦・タッグ戦で最大10 COMBO）
 
   function zeros(keys) {
     const o = {};
@@ -71,9 +72,10 @@
       format: FORMAT_OF[game.rule.battleType],
       duelCpu: null,
       hits: st.hits,
-      // Secret5（2.4.0）のコンボは最高コンボ数に記録しない（コンボの実績 C07～C10 も、この記録から判定するので対象外になる）。
+      // 最高コンボは「初心者・基本ルール」と「Secret5」で別々に記録する（2.4.1。2.4.0 は Secret5 を記録しなかった）。
       // ルールは対戦を作ったときに決まったもの（game.rule）を使う
       maxCombo: game.rule.difficulty === 'secret5' ? 0 : st.maxCombo,
+      maxComboSecret5: game.rule.difficulty === 'secret5' ? st.maxCombo : 0,
       pairs: st.pairs,
       guardBlocks: st.guardSuccesses,
       knockouts: st.knockouts,
@@ -122,6 +124,9 @@
     add(r, 'totalGuardBlocks', d.guardBlocks);
     add(r, 'totalKnockouts', d.knockouts);
     r.maxCombo = Math.min(MAX_COMBO, Math.max(r.maxCombo, d.maxCombo));
+    // Secret5 の最高コンボは、1回でも記録したときだけ項目を付ける（これまでの記録・引き継ぎコードの形を変えない。2.4.1）
+    const s5 = Math.min(MAX_COMBO_SECRET5, d.maxComboSecret5 || 0);
+    if (s5 > (r.maxComboSecret5 || 0)) r.maxComboSecret5 = s5;
     SPECIAL_KEYS.forEach(function (k) { add(r.specials, k, d.specials[k]); });
     CHALLENGE_KEYS.forEach(function (k) { add(r.challenges, k, d.challenges[k]); });
     return r;
@@ -155,6 +160,7 @@
     SPECIAL_KEYS: SPECIAL_KEYS,
     CHALLENGE_KEYS: CHALLENGE_KEYS,
     MAX_COMBO: MAX_COMBO,
+    MAX_COMBO_SECRET5: MAX_COMBO_SECRET5,
     empty: empty,
     evaluate: evaluate,
     apply: apply,
